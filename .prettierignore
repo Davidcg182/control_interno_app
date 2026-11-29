@@ -1,0 +1,5 @@
+pnpm-lock.yaml
+tmp/
+services/
+# Prose is hand-formatted: compact tables, emphasis with *
+*.md

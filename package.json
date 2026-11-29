@@ -1,0 +1,41 @@
+{
+  "name": "control-interno",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@9.15.9",
+  "engines": {
+    "node": ">=24.12"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "boundaries": "depcruise --config .dependency-cruiser.cjs --output-type err modules packages apps",
+    "test": "vitest run",
+    "check:extractor": "uv --directory services/extractor run ruff check . && uv --directory services/extractor run ruff format --check . && uv --directory services/extractor run mypy src tests && uv --directory services/extractor run pytest -q",
+    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm boundaries && pnpm test && pnpm check:extractor",
+    "prepare": "simple-git-hooks"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "21.2.4",
+    "@commitlint/config-conventional": "21.2.4",
+    "@commitlint/lint": "21.2.4",
+    "@commitlint/load": "21.2.4",
+    "@commitlint/types": "21.3.0",
+    "@eslint/js": "10.0.1",
+    "@types/node": "24.19.4",
+    "dependency-cruiser": "18.9.0",
+    "eslint": "10.15.0",
+    "eslint-config-prettier": "10.1.9",
+    "jiti": "2.7.0",
+    "prettier": "3.10.1",
+    "simple-git-hooks": "2.14.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.1"
+  },
+  "simple-git-hooks": {
+    "commit-msg": "pnpm exec commitlint --edit $1"
+  }
+}

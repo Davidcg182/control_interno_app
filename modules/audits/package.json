@@ -1,0 +1,11 @@
+{
+  "name": "@app/audits",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./contracts": "./contracts/index.ts",
+    "./application": "./application/index.ts",
+    "./infrastructure": "./infrastructure/index.ts"
+  }
+}

@@ -1,0 +1,87 @@
+# Glosario del dominio (español → código)
+
+**Regla:** todo identificador del código (clases, tipos, tablas, columnas, rutas, capacidades) va en
+inglés y sale de este glosario. Si un término no está, se agrega aquí **antes** de usarlo en el
+código, en la misma feature. Los documentos (decisiones, planes) siguen en español y sus nombres de
+código son conceptuales: `entidad_id` en el documento es `entity_id` en el código.
+
+Los valores de enumeraciones van en `snake_case`; los tipos y clases en `PascalCase`.
+
+## Plataforma
+
+| Español | Código | Nota |
+|---|---|---|
+| Entidad (alcaldía, inquilino) | `Entity`, `entity_id` | Llave de aislamiento y de RLS |
+| Usuario | `User` | La llave no es el correo |
+| Identidad externa vinculada | `ExternalIdentity` | Proveedor + sujeto OIDC |
+| Módulo | `Module` | Clave: `audits`. Las de módulos futuros se deciden al crearlos. `contracts` está ocupado: es la carpeta de los esquemas de la API de cada módulo (sugerencia para Contratación: `procurement`) |
+| Capacidad | `Capability` | Formato `<module>:<resource>:<action>`; ver un módulo es `<module>:access` |
+| Rol | `Role` | Dato por entidad; agrupa capacidades |
+| Bitácora (solo escritura) | `ActivityLog`, `ActivityLogEntry` | No `AuditLog`: "audit" ya es el dominio |
+| Origen del dato | `origin`: `ai`, `auditor`, `auditee` |  |
+| Quién lo registró | `recorded_by` | Distinto de `origin` |
+| Plantilla / formato oficial | `FormTemplate`, `FormTemplateVersion` | Código (`FO-EM-05`), versión, vigencia |
+| Esquema de campos del formato | `FormSchema` | JSONB |
+| Calendario de días hábiles | `BusinessCalendar`, `Holiday` |  |
+| Almacenamiento de objetos | `ObjectStorage` | Puerto |
+| Historial de cambios por fila | `RecordChange` (tabla `record_changes`) | Quién creó o actualizó qué fila de qué tabla y cuándo. Lo viejo se archiva en BigQuery. Distinto de `ActivityLog` |
+| Archivo del historial de cambios | `RecordChangeArchive` | Puerto; adaptador hacia BigQuery |
+| Clave de idempotencia | `IdempotencyKey` (tabla `idempotency_keys`) | Clave, hash de la respuesta y vencimiento; se depura a diario |
+
+## Módulo de Auditorías
+
+| Español | Código | Nota |
+|---|---|---|
+| Auditoría | `Audit` |  |
+| Tipo de auditoría | `AuditType`: `internal_control`, `quality`, `occupational_health_safety` | MVP: solo `internal_control` (Control Interno de Gestión) |
+| Expediente | `Dossier` | Datos, documentos y evidencias de una auditoría |
+| Participación en la auditoría | `AuditParticipant` | Usuario + auditoría + papel |
+| Auditor líder / acompañante | `role`: `lead_auditor`, `auditor` | Papel dentro de la auditoría, no rol de plataforma |
+| Auditado / líder del proceso | `Auditee`, `ProcessOwner` |  |
+| Secretario de Evaluación y Control | `HeadOfInternalControl` |  |
+| Proceso auditado / dependencia | `AuditedProcess`, `OrganizationalUnit` |  |
+| Plan de auditoría (FO-EM-03) | `AuditPlan` |  |
+| Objetivo / alcance / criterio | `objective`, `scope`, `AuditCriterion` |  |
+| Lista de verificación (FO-EM-04) | `Checklist`, `ChecklistItem` |  |
+| Ciclo PHVA | `PdcaPhase`: `plan`, `do`, `check`, `act` |  |
+| Evidencia | `Evidence` | Con origen, página o región, quién la cargó y *hash* |
+| Fragmento recuperable (RAG) | `Chunk` |  |
+| Cita | `Citation` | Apunta a un `Chunk` de evidencia o de norma |
+| Hallazgo | `Finding` |  |
+| Ciclo de vida del hallazgo | `FindingStatus`: `proposed`, `approved`, `active`, `withdrawn`, `reclassified` |  |
+| Condición / criterio / causa / efecto | `condition`, `criterion`, `cause`, `effect` | Causa y efecto opcionales |
+| Clasificación del hallazgo | `FindingType` | Catálogo configurable por entidad |
+| · No conformidad (real / potencial) | `nonconformity`, `potential_nonconformity` |  |
+| · Observación | `observation` | Va a la Matriz de Riesgos (FO-DE-11) |
+| · Aspecto por mejorar | `improvement_area` |  |
+| · Aspecto relevante (buena práctica) | `good_practice` |  |
+| · Oportunidad de mejora | `improvement_opportunity` |  |
+| Informe de auditoría (FO-EM-05) | `AuditReport` |  |
+| Estado del informe | `ReportStatus`: `draft`, `preliminary`, `in_dispute`, `final` |  |
+| Informe ejecutivo | `ExecutiveSummary` | Posterior al MVP |
+| Controversia | `Dispute` |  |
+| Respuesta del auditado | `AuditeeResponse` |  |
+| Respuesta de Evaluación y Control | `AuditorResponse` |  |
+| Decisión sobre la controversia | `DisputeDecision`: `upheld`, `withdrawn`, `reclassified` | Mantener, eliminar o reclasificar |
+| Plan de mejoramiento (FO-EM-15) | `ImprovementPlan` |  |
+| Acción del plan | `ImprovementAction` |  |
+| Tipo de acción | `ActionType`: `correction`, `corrective_action`, `improvement_action` |  |
+| Importancia | `ActionPriority`: `high`, `medium`, `low` |  |
+| Análisis de causas | `RootCauseAnalysis` | Método, número y fecha del acta |
+| Concepto del auditor sobre el plan | `ImprovementPlanReview` |  |
+| Revisión determinista (regla) | `ComplianceCheck`, `severity`: `error`, `warning` |  |
+
+## IA y conocimiento
+
+| Español | Código | Nota |
+|---|---|---|
+| Propuesta de la IA | `AiProposal` | Se aplica, edita o rechaza |
+| Decisión del auditor sobre la propuesta | `ProposalDecision`: `applied`, `edited`, `rejected` |  |
+| Instrucciones versionadas de la IA | `PromptVersion` |  |
+| Corpus normativo | `RegulatoryCorpus` |  |
+| Documento del corpus / fuente oficial | `CorpusDocument`, `CorpusSource` |  |
+| Versión candidata / curador | `candidate` (estado), `Curator` |  |
+| Extractor de contenido | `ContentExtractor` | Puerto hacia el servicio de Python |
+| Recuperador de fragmentos | `ChunkRetriever.searchSimilar(query, filters)` |  |
+| Conjunto de evaluación | `EvalSet`, `EvalCase` |  |
+| Seudonimizar | `pseudonymize` |  |

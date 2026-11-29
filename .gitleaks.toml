@@ -1,0 +1,9 @@
+title = "control-interno"
+
+[extend]
+useDefault = true
+
+# Only test fixtures may hold fake credentials; real code and docs stay fully scanned.
+[[allowlists]]
+description = "Test fixtures under tooling/"
+paths = ['''(^|/)tooling/.+/fixtures/''']

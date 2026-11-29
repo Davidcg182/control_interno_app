@@ -1,0 +1,37 @@
+# Planning workspace and local data never enter git
+tmp/
+
+node_modules/
+.pnpm-store/
+.venv/
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+coverage/
+*.tsbuildinfo
+
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.claude/settings.local.json
+
+# Office documents and PDFs may hold personal data; only official templates are versioned
+*.doc
+*.docx
+*.xls
+*.xlsx
+*.ppt
+*.pptx
+*.pdf
+!**/templates/**/*.docx
+!**/templates/**/*.xlsx
+
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.log
