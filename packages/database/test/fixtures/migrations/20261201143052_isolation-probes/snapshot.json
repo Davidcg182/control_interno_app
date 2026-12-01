@@ -1,0 +1,98 @@
+{
+  "type": "base",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "38962e9f-8e0e-43fa-8567-3e831f56d235",
+  "prevIds": ["00000000-0000-0000-0000-000000000000"],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "isolation_probes"],
+      "writes": [
+        "s|tbl|public.isolation_probes",
+        "n|tbl|public.isolation_probes",
+        "e|tbl|public.isolation_probes",
+        "n|rel|public.isolation_probes",
+        "n|type|public.isolation_probes",
+        "n|rel|public.isolation_probes_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": ["table", "public", "isolation_probes"],
+      "writes": [
+        "s|pol|public.isolation_probes.entity_isolation",
+        "n|pol|public.isolation_probes.entity_isolation",
+        "e|pol|public.isolation_probes.entity_isolation"
+      ],
+      "reads": ["n|tbl|public.isolation_probes", "n|sch|public", "e|rls|public.isolation_probes"]
+    }
+  ],
+  "ddl": [
+    {
+      "schema": "public",
+      "name": "isolation_probes",
+      "isRlsEnabled": true,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "table": "isolation_probes",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "gen_random_uuid()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "isolation_probes",
+      "name": "label",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "isolation_probes",
+      "name": "entity_id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "isolation_probes",
+      "name": "isolation_probes_pkey",
+      "columns": ["id"],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "isolation_probes",
+      "name": "entity_isolation",
+      "as": "PERMISSIVE",
+      "for": "ALL",
+      "roles": ["public"],
+      "using": "entity_id = nullif(current_setting('app.entity_id', true), '')::uuid",
+      "withCheck": "entity_id = nullif(current_setting('app.entity_id', true), '')::uuid",
+      "entityType": "policies"
+    }
+  ]
+}

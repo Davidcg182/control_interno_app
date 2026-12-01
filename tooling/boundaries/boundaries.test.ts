@@ -35,6 +35,7 @@ const rejected: [from: string, rule: string][] = [
   ['apps/api/src/routes/imports-infrastructure.ts', 'api-infrastructure-only-root'],
   ['apps/api/src/routes/imports-domain.ts', 'api-no-domain'],
   ['packages/kernel/imports-npm.ts', 'kernel-no-external'],
+  ['packages/database/imports-module.ts', 'packages-no-inward'],
   ['modules/a/application/cycle-left.ts', 'no-circular'],
 ];
 

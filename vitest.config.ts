@@ -1,8 +1,26 @@
 import { defineConfig } from 'vitest/config';
 
+const fixtures = 'tooling/**/fixtures/**';
+
 export default defineConfig({
   test: {
-    include: ['{modules,packages,apps,tooling}/**/*.test.ts'],
-    exclude: ['**/node_modules/**', 'tooling/**/fixtures/**'],
+    projects: [
+      {
+        test: {
+          name: 'unit',
+          include: ['{modules,packages,apps,tooling}/**/*.test.ts'],
+          exclude: ['**/node_modules/**', fixtures, '**/*.int.test.ts'],
+        },
+      },
+      {
+        test: {
+          name: 'integration',
+          include: ['{modules,packages,apps}/**/*.int.test.ts'],
+          exclude: ['**/node_modules/**'],
+          globalSetup: ['packages/database/test/global-setup.ts'],
+          testTimeout: 30_000,
+        },
+      },
+    ],
   },
 });

@@ -12,8 +12,19 @@ Node 24.12 o superior, pnpm 9 (corepack lo toma de `packageManager`), Python 3.1
 ```bash
 pnpm install                                # dependencias e instalación del hook commit-msg
 uv sync --directory services/extractor      # entorno de Python del extractor
-pnpm check                                  # el gate: debe terminar en 0
+pnpm check                                  # el gate: debe terminar en 0 (necesita Docker)
 ```
+
+## Base de datos local
+
+```bash
+cp .env.example .env    # y cambia las contraseñas de ejemplo
+pnpm db:up              # Postgres 18 + pgvector en 127.0.0.1:5432
+pnpm db:setup           # rol de aplicación, migraciones y verificación de roles
+```
+
+`pnpm db:down` la detiene sin borrar el volumen (`docker compose down -v` sí lo borra). Roles, patrón
+de tabla y pruebas de integración: `packages/database/README.md`.
 
 ## Scripts
 
@@ -23,7 +34,10 @@ pnpm check                                  # el gate: debe terminar en 0
 | `pnpm typecheck` | `tsc --noEmit`: no hay compilación, Node 24 ejecuta los `.ts` quitándoles los tipos |
 | `pnpm lint` / `pnpm format` | ESLint con tipos y Prettier (el Markdown se formatea a mano) |
 | `pnpm boundaries` | Límites entre capas y módulos con dependency-cruiser (`.dependency-cruiser.cjs`) |
-| `pnpm test` | Vitest |
+| `pnpm test` | Vitest: proyectos `unit` e `integration` (Postgres real con Testcontainers) |
+| `pnpm db:up` / `pnpm db:down` | Levanta o detiene Postgres en Docker Compose |
+| `pnpm db:setup` | `bootstrap-roles`, `migrate` y `verify-roles`; idempotente |
+| `pnpm db:generate` / `pnpm db:migrate` | Genera una migración de los `*.schema.ts` de los módulos / la aplica |
 | `pnpm check:extractor` | ruff, `ruff format --check`, mypy estricto y pytest en `services/extractor` |
 
 ## Commits

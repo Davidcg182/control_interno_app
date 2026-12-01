@@ -1,0 +1,98 @@
+# @app/database
+
+Cliente de Postgres, patrón de tabla aislada por entidad y el único historial de migraciones.
+Es la **segunda barrera** de aislamiento (RLS); la primera es el filtro por `entity_id` de cada
+repositorio. El porqué: `docs/diseno/002-F0-02-postgres-aislamiento.md`.
+
+## Qué publica
+
+| Entrada | Qué es |
+|---|---|
+| `@app/database/client` | `createDatabase(url, { maxConnections })` → `{ db, close }` (pool de `pg` + Drizzle) y `withEntityContext(db, entityId, fn)` |
+| `@app/database/schema` | `entityScopedTable(name, columns)` |
+
+Solo lo importa el `infrastructure/` de los módulos (y la raíz de composición). El paquete no
+importa módulos ni apps (regla `packages-no-inward`).
+
+## Roles
+
+| Rol | Para qué | Dónde se crea |
+|---|---|---|
+| `app_owner` (`DATABASE_OWNER_URL`) | Dueño de la base y de las tablas; corre migraciones y semillas. Salta el RLS por ser dueño | Local: `docker/init/01-owner.sh`. Neon: el rol dueño del proyecto |
+| `app_runtime` (`DATABASE_URL`) | La aplicación. `NOSUPERUSER NOBYPASSRLS NOINHERIT`, sin ser dueño de nada: siempre bajo RLS | `scripts/bootstrap-roles.ts` |
+
+Los roles no están en las migraciones: las migraciones solo dan permisos (privilegios por defecto
+sobre lo que cree el dueño).
+
+## Orden de arranque
+
+```bash
+pnpm db:up      # Postgres 18 + pgvector en Docker (compose.yaml)
+pnpm db:setup   # bootstrap-roles → migrate → verify-roles
+```
+
+- `bootstrap-roles` crea o actualiza `app_runtime` con la contraseña de `DATABASE_URL`. Falla si ese
+  URL no usa `app_runtime`.
+- `migrate` aplica `migrations/` con el rol dueño.
+- `verify-roles` (solo lectura) pregunta a la base quién es cada URL y falla si la aplicación sería
+  superusuario, tendría `BYPASSRLS`, sería dueña de una tabla o el mismo rol que el dueño, o si
+  alguna tabla con `entity_id` no tiene RLS o una política que lea `app.entity_id`.
+
+Las tres son idempotentes: se pueden repetir en cada despliegue.
+
+## Crear una tabla
+
+Toda tabla de negocio se declara en `modules/<m>/infrastructure/**/<nombre>.schema.ts` con
+`entityScopedTable`:
+
+```ts
+import { text, uuid } from 'drizzle-orm/pg-core';
+import { entityScopedTable } from '@app/database/schema';
+
+export const findings = entityScopedTable('findings', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  title: text('title').notNull(),
+});
+```
+
+`pnpm db:generate` produce en una sola migración la columna `entity_id`, `ENABLE ROW LEVEL SECURITY`
+y la política `entity_isolation`. La política falla cerrada: sin `app.entity_id` no se ve ni se
+escribe nada. Hasta que exista el primer `*.schema.ts` de un módulo (F0-03), `db:generate` responde
+`No schema files found`.
+
+Una migración a mano: `pnpm --filter @app/database exec drizzle-kit generate --custom --name=<nombre>`.
+
+## Consultar
+
+Toda consulta de la aplicación va dentro de `withEntityContext`, que abre una transacción y fija
+`app.entity_id` solo para ella (`set_config(..., true)`, compatible con el pooler de Neon):
+
+```ts
+const rows = await withEntityContext(db, entityId, (tx) =>
+  tx.select().from(findings).where(eq(findings.entityId, entityId)),
+);
+```
+
+El filtro explícito sigue siendo obligatorio (primera barrera); el RLS cubre el día que se olvide.
+
+## Pruebas de integración
+
+Archivos `*.int.test.ts` en cualquier `modules/`, `packages/` o `apps/`: los corre el proyecto
+`integration` de Vitest dentro de `pnpm check` y necesitan Docker. `test/global-setup.ts` levanta
+**un** contenedor por corrida con la misma imagen de Compose y lo prepara con los mismos scripts del
+despliegue; los archivos corren en paralelo.
+
+- Usa `newEntityId()` para cada entidad de la prueba: no se limpian tablas entre pruebas, el propio
+  aislamiento separa los datos.
+- `runtimeDatabase()` da el cliente de la aplicación; `ownerPool()` siembra y recuenta sin RLS.
+- La tabla `isolation_probes` y su historial viven en `test/fixtures/` (tabla de migraciones
+  `__drizzle_fixture_migrations`) y nunca entran a `migrations/`. Para regenerarla:
+  `pnpm --filter @app/database exec drizzle-kit generate --config=test/fixtures/drizzle.fixtures.config.ts`.
+
+`pnpm vitest --project unit` corre solo las pruebas sin base de datos.
+
+## Neon
+
+Pendiente de la feature de despliegue: confirmar en una rama de Neon que el rol dueño corre los tres
+scripts y `CREATE EXTENSION vector`, y si tiene `BYPASSRLS` (no afecta a la aplicación, que corre con
+`app_runtime`).

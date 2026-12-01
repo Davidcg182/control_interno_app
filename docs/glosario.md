@@ -28,6 +28,20 @@ Los valores de enumeraciones van en `snake_case`; los tipos y clases en `PascalC
 | Archivo del historial de cambios | `RecordChangeArchive` | Puerto; adaptador hacia BigQuery |
 | Clave de idempotencia | `IdempotencyKey` (tabla `idempotency_keys`) | Clave, hash de la respuesta y vencimiento; se depura a diario |
 
+## Datos y aislamiento
+
+Identificadores técnicos de `packages/database`. Por qué y cómo se usan: `packages/database/README.md`.
+
+| Español | Código | Nota |
+|---|---|---|
+| Política de aislamiento por entidad | `entity_isolation` | Nombre de la política de RLS de cada tabla con `entity_id` |
+| Entidad de la transacción en curso | `app.entity_id` | Ajuste de Postgres que lee la política; dura solo la transacción |
+| Ejecutar dentro del contexto de una entidad | `withEntityContext` | Abre la transacción y fija `app.entity_id` |
+| Tabla aislada por entidad | `entityScopedTable` | Agrega `entity_id`, el RLS y la política en la misma migración |
+| Rol dueño de la base | `app_owner` | Corre migraciones y semillas; en Neon, el rol dueño del proyecto |
+| Rol de la aplicación | `app_runtime` | Sin `BYPASSRLS` y sin ser dueño de nada |
+| Tabla de prueba del aislamiento | `isolation_probes` | Solo en pruebas; nunca en las migraciones reales |
+
 ## Módulo de Auditorías
 
 | Español | Código | Nota |

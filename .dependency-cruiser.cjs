@@ -46,6 +46,13 @@ module.exports = {
       to: { pathNot: '^packages/kernel/', dependencyTypesNot: ['core'] },
     },
     {
+      name: 'packages-no-inward',
+      comment: 'Technical packages sit below modules and apps; they never depend on them.',
+      severity: 'error',
+      from: { path: '^packages/' },
+      to: { path: '^(modules|apps)/' },
+    },
+    {
       name: 'no-unresolvable',
       comment: 'An undeclared workspace package does not resolve, so path rules cannot see it.',
       severity: 'error',
