@@ -1,0 +1,1047 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "f0431fed-10ec-41cb-9f59-c6058df44ce6",
+  "prevIds": ["30cfc233-f197-4ecf-ab2e-9abeb5951682"],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": ["enum", "public", "user_status"],
+      "writes": [
+        "s|enum|public.user_status",
+        "n|enum|public.user_status",
+        "e|enum|public.user_status",
+        "n|type|public.user_status"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "entities"],
+      "writes": [
+        "s|tbl|public.entities",
+        "n|tbl|public.entities",
+        "e|tbl|public.entities",
+        "n|rel|public.entities",
+        "n|type|public.entities",
+        "n|rel|public.entities_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "external_identities"],
+      "writes": [
+        "s|tbl|public.external_identities",
+        "n|tbl|public.external_identities",
+        "e|tbl|public.external_identities",
+        "n|rel|public.external_identities",
+        "n|type|public.external_identities",
+        "n|rel|public.external_identities_pkey",
+        "n|rel|public.external_identities_issuer_subject_unique"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "role_capabilities"],
+      "writes": [
+        "s|tbl|public.role_capabilities",
+        "n|tbl|public.role_capabilities",
+        "e|tbl|public.role_capabilities",
+        "n|rel|public.role_capabilities",
+        "n|type|public.role_capabilities",
+        "n|rel|public.role_capabilities_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "roles"],
+      "writes": [
+        "s|tbl|public.roles",
+        "n|tbl|public.roles",
+        "e|tbl|public.roles",
+        "n|rel|public.roles",
+        "n|type|public.roles",
+        "n|rel|public.roles_pkey",
+        "n|rel|public.roles_entity_name_unique",
+        "n|rel|public.roles_id_entity_unique"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "user_roles"],
+      "writes": [
+        "s|tbl|public.user_roles",
+        "n|tbl|public.user_roles",
+        "e|tbl|public.user_roles",
+        "n|rel|public.user_roles",
+        "n|type|public.user_roles",
+        "n|rel|public.user_roles_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "users"],
+      "writes": [
+        "s|tbl|public.users",
+        "n|tbl|public.users",
+        "e|tbl|public.users",
+        "n|rel|public.users",
+        "n|type|public.users",
+        "n|rel|public.users_pkey",
+        "n|rel|public.users_id_entity_unique"
+      ],
+      "reads": ["n|sch|public", "n|enum|public.user_status"]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "external_identities"],
+      "writes": [
+        "s|fk|public.external_identities.external_identities_user_fk",
+        "n|fk|public.external_identities.external_identities_user_fk",
+        "e|fk|public.external_identities.external_identities_user_fk",
+        "n|con|public.external_identities.external_identities_user_fk"
+      ],
+      "reads": [
+        "n|tbl|public.external_identities",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.external_identities.user_id",
+        "n|col|public.external_identities.entity_id",
+        "n|col|public.users.id",
+        "n|col|public.users.entity_id",
+        "e|uniqueness|public.users.entity_id.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "role_capabilities"],
+      "writes": [
+        "s|fk|public.role_capabilities.role_capabilities_role_fk",
+        "n|fk|public.role_capabilities.role_capabilities_role_fk",
+        "e|fk|public.role_capabilities.role_capabilities_role_fk",
+        "n|con|public.role_capabilities.role_capabilities_role_fk"
+      ],
+      "reads": [
+        "n|tbl|public.role_capabilities",
+        "n|sch|public",
+        "n|tbl|public.roles",
+        "n|sch|public",
+        "n|col|public.role_capabilities.role_id",
+        "n|col|public.role_capabilities.entity_id",
+        "n|col|public.roles.id",
+        "n|col|public.roles.entity_id",
+        "e|uniqueness|public.roles.entity_id.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "roles"],
+      "writes": [
+        "s|fk|public.roles.roles_entity_fk",
+        "n|fk|public.roles.roles_entity_fk",
+        "e|fk|public.roles.roles_entity_fk",
+        "n|con|public.roles.roles_entity_fk"
+      ],
+      "reads": [
+        "n|tbl|public.roles",
+        "n|sch|public",
+        "n|tbl|public.entities",
+        "n|sch|public",
+        "n|col|public.roles.entity_id",
+        "n|col|public.entities.entity_id",
+        "e|uniqueness|public.entities.entity_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "user_roles"],
+      "writes": [
+        "s|fk|public.user_roles.user_roles_user_fk",
+        "n|fk|public.user_roles.user_roles_user_fk",
+        "e|fk|public.user_roles.user_roles_user_fk",
+        "n|con|public.user_roles.user_roles_user_fk"
+      ],
+      "reads": [
+        "n|tbl|public.user_roles",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.user_roles.user_id",
+        "n|col|public.user_roles.entity_id",
+        "n|col|public.users.id",
+        "n|col|public.users.entity_id",
+        "e|uniqueness|public.users.entity_id.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "user_roles"],
+      "writes": [
+        "s|fk|public.user_roles.user_roles_role_fk",
+        "n|fk|public.user_roles.user_roles_role_fk",
+        "e|fk|public.user_roles.user_roles_role_fk",
+        "n|con|public.user_roles.user_roles_role_fk"
+      ],
+      "reads": [
+        "n|tbl|public.user_roles",
+        "n|sch|public",
+        "n|tbl|public.roles",
+        "n|sch|public",
+        "n|col|public.user_roles.role_id",
+        "n|col|public.user_roles.entity_id",
+        "n|col|public.roles.id",
+        "n|col|public.roles.entity_id",
+        "e|uniqueness|public.roles.entity_id.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "users"],
+      "writes": [
+        "s|fk|public.users.users_entity_fk",
+        "n|fk|public.users.users_entity_fk",
+        "e|fk|public.users.users_entity_fk",
+        "n|con|public.users.users_entity_fk"
+      ],
+      "reads": [
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|tbl|public.entities",
+        "n|sch|public",
+        "n|col|public.users.entity_id",
+        "n|col|public.entities.entity_id",
+        "e|uniqueness|public.entities.entity_id"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": ["table", "public", "entities"],
+      "writes": [
+        "s|pol|public.entities.entity_isolation",
+        "n|pol|public.entities.entity_isolation",
+        "e|pol|public.entities.entity_isolation"
+      ],
+      "reads": ["n|tbl|public.entities", "n|sch|public", "e|rls|public.entities"]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": ["table", "public", "external_identities"],
+      "writes": [
+        "s|pol|public.external_identities.entity_isolation",
+        "n|pol|public.external_identities.entity_isolation",
+        "e|pol|public.external_identities.entity_isolation"
+      ],
+      "reads": [
+        "n|tbl|public.external_identities",
+        "n|sch|public",
+        "e|rls|public.external_identities"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": ["table", "public", "role_capabilities"],
+      "writes": [
+        "s|pol|public.role_capabilities.entity_isolation",
+        "n|pol|public.role_capabilities.entity_isolation",
+        "e|pol|public.role_capabilities.entity_isolation"
+      ],
+      "reads": ["n|tbl|public.role_capabilities", "n|sch|public", "e|rls|public.role_capabilities"]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": ["table", "public", "roles"],
+      "writes": [
+        "s|pol|public.roles.entity_isolation",
+        "n|pol|public.roles.entity_isolation",
+        "e|pol|public.roles.entity_isolation"
+      ],
+      "reads": ["n|tbl|public.roles", "n|sch|public", "e|rls|public.roles"]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": ["table", "public", "user_roles"],
+      "writes": [
+        "s|pol|public.user_roles.entity_isolation",
+        "n|pol|public.user_roles.entity_isolation",
+        "e|pol|public.user_roles.entity_isolation"
+      ],
+      "reads": ["n|tbl|public.user_roles", "n|sch|public", "e|rls|public.user_roles"]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": ["table", "public", "users"],
+      "writes": [
+        "s|pol|public.users.entity_isolation",
+        "n|pol|public.users.entity_isolation",
+        "e|pol|public.users.entity_isolation"
+      ],
+      "reads": ["n|tbl|public.users", "n|sch|public", "e|rls|public.users"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "entities",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "external_identities",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "role_capabilities",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "roles",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "user_roles",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "users",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "user_status",
+        "values": ["active", "disabled"],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entities",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entities",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entities",
+        "name": "entity_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "external_identities",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "external_identities",
+        "name": "user_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "external_identities",
+        "name": "issuer",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "external_identities",
+        "name": "subject",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "external_identities",
+        "name": "linked_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "external_identities",
+        "name": "entity_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "role_capabilities",
+        "name": "role_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "role_capabilities",
+        "name": "capability",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "role_capabilities",
+        "name": "entity_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "roles",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "roles",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "roles",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "roles",
+        "name": "entity_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_roles",
+        "name": "user_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_roles",
+        "name": "role_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_roles",
+        "name": "entity_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "users",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "users",
+        "name": "display_name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "users",
+        "name": "email",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "users",
+        "name": "status",
+        "type": "user_status",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "users",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "users",
+        "name": "entity_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "external_identities",
+        "name": "external_identities_user_fk",
+        "nameExplicit": true,
+        "columns": ["user_id", "entity_id"],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": ["id", "entity_id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "role_capabilities",
+        "name": "role_capabilities_role_fk",
+        "nameExplicit": true,
+        "columns": ["role_id", "entity_id"],
+        "schemaTo": "public",
+        "tableTo": "roles",
+        "columnsTo": ["id", "entity_id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "roles",
+        "name": "roles_entity_fk",
+        "nameExplicit": true,
+        "columns": ["entity_id"],
+        "schemaTo": "public",
+        "tableTo": "entities",
+        "columnsTo": ["entity_id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_roles",
+        "name": "user_roles_user_fk",
+        "nameExplicit": true,
+        "columns": ["user_id", "entity_id"],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": ["id", "entity_id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_roles",
+        "name": "user_roles_role_fk",
+        "nameExplicit": true,
+        "columns": ["role_id", "entity_id"],
+        "schemaTo": "public",
+        "tableTo": "roles",
+        "columnsTo": ["id", "entity_id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "users",
+        "name": "users_entity_fk",
+        "nameExplicit": true,
+        "columns": ["entity_id"],
+        "schemaTo": "public",
+        "tableTo": "entities",
+        "columnsTo": ["entity_id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entities",
+        "name": "entities_pkey",
+        "columns": ["entity_id"],
+        "nameExplicit": true,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "role_capabilities",
+        "name": "role_capabilities_pkey",
+        "columns": ["role_id", "capability"],
+        "nameExplicit": true,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_roles",
+        "name": "user_roles_pkey",
+        "columns": ["user_id", "role_id"],
+        "nameExplicit": true,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "external_identities",
+        "name": "external_identities_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "roles",
+        "name": "roles_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "users",
+        "name": "users_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "external_identities",
+        "name": "external_identities_issuer_subject_unique",
+        "nameExplicit": true,
+        "columns": ["issuer", "subject"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "roles",
+        "name": "roles_entity_name_unique",
+        "nameExplicit": true,
+        "columns": ["entity_id", "name"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "roles",
+        "name": "roles_id_entity_unique",
+        "nameExplicit": true,
+        "columns": ["id", "entity_id"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "users",
+        "name": "users_id_entity_unique",
+        "nameExplicit": true,
+        "columns": ["id", "entity_id"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entities",
+        "name": "entity_isolation",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": ["public"],
+        "using": "entity_id = nullif(current_setting('app.entity_id', true), '')::uuid",
+        "withCheck": "entity_id = nullif(current_setting('app.entity_id', true), '')::uuid",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "external_identities",
+        "name": "entity_isolation",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": ["public"],
+        "using": "entity_id = nullif(current_setting('app.entity_id', true), '')::uuid",
+        "withCheck": "entity_id = nullif(current_setting('app.entity_id', true), '')::uuid",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "role_capabilities",
+        "name": "entity_isolation",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": ["public"],
+        "using": "entity_id = nullif(current_setting('app.entity_id', true), '')::uuid",
+        "withCheck": "entity_id = nullif(current_setting('app.entity_id', true), '')::uuid",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "roles",
+        "name": "entity_isolation",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": ["public"],
+        "using": "entity_id = nullif(current_setting('app.entity_id', true), '')::uuid",
+        "withCheck": "entity_id = nullif(current_setting('app.entity_id', true), '')::uuid",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_roles",
+        "name": "entity_isolation",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": ["public"],
+        "using": "entity_id = nullif(current_setting('app.entity_id', true), '')::uuid",
+        "withCheck": "entity_id = nullif(current_setting('app.entity_id', true), '')::uuid",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "users",
+        "name": "entity_isolation",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": ["public"],
+        "using": "entity_id = nullif(current_setting('app.entity_id', true), '')::uuid",
+        "withCheck": "entity_id = nullif(current_setting('app.entity_id', true), '')::uuid",
+        "entityType": "policies"
+      }
+    }
+  ]
+}

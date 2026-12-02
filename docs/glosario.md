@@ -17,6 +17,15 @@ Los valores de enumeraciones van en `snake_case`; los tipos y clases en `PascalC
 | Módulo | `Module` | Clave: `audits`. Las de módulos futuros se deciden al crearlos. `contracts` está ocupado: es la carpeta de los esquemas de la API de cada módulo (sugerencia para Contratación: `procurement`) |
 | Capacidad | `Capability` | Formato `<module>:<resource>:<action>`; ver un módulo es `<module>:access` |
 | Rol | `Role` | Dato por entidad; agrupa capacidades |
+| Asignación de un rol a un usuario | `RoleAssignment` (tabla `user_roles`) | Usuario + rol de la misma entidad |
+| Capacidades de un rol | `role_capabilities` | Tabla: rol + capacidad como texto validado contra el catálogo |
+| Estado del usuario | `UserStatus`: `active`, `disabled` | Un usuario deshabilitado no resuelve su identidad |
+| Emisor / sujeto de la identidad externa | `issuer`, `subject` | La pareja es única en toda la base |
+| Catálogo de capacidades de un módulo | `ModuleCatalog` | Lo publica cada módulo en `contracts` (`auditsCatalog`) |
+| Quién actúa en la solicitud | `Actor` | Usuario + entidad + capacidades + módulos visibles |
+| Política central de autorización | `AccessPolicy` | Puerto; adaptador con CASL |
+| Dar de alta una entidad | `provisionEntity` | Entidad + roles por defecto |
+| Resolver quién actúa | `resolveActor` | Emisor + sujeto → `Actor` |
 | Bitácora (solo escritura) | `ActivityLog`, `ActivityLogEntry` | No `AuditLog`: "audit" ya es el dominio |
 | Origen del dato | `origin`: `ai`, `auditor`, `auditee` |  |
 | Quién lo registró | `recorded_by` | Distinto de `origin` |
@@ -41,6 +50,7 @@ Identificadores técnicos de `packages/database`. Por qué y cómo se usan: `pac
 | Rol dueño de la base | `app_owner` | Corre migraciones y semillas; en Neon, el rol dueño del proyecto |
 | Rol de la aplicación | `app_runtime` | Sin `BYPASSRLS` y sin ser dueño de nada |
 | Tabla de prueba del aislamiento | `isolation_probes` | Solo en pruebas; nunca en las migraciones reales |
+| Resolver una identidad sin contexto de entidad | `resolve_external_identity` | Función `SECURITY DEFINER`: emisor + sujeto → usuario y entidad; nada si no existe o está deshabilitado |
 
 ## Módulo de Auditorías
 

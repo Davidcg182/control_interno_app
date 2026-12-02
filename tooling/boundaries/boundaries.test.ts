@@ -25,6 +25,7 @@ const rejected: [from: string, rule: string][] = [
   ['modules/a/domain/imports-npm.ts', 'domain-only-kernel'],
   ['modules/a/application/imports-infrastructure.ts', 'application-inward'],
   ['modules/a/application/imports-contracts.ts', 'application-inward'],
+  ['modules/a/application/imports-npm.ts', 'application-no-npm'],
   ['modules/a/domain/imports-module-b.ts', 'no-cross-module'],
   ['modules/a/application/imports-module-b.ts', 'no-cross-module'],
   ['modules/a/infrastructure/imports-module-b.ts', 'no-cross-module'],

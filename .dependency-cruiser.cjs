@@ -1,3 +1,6 @@
+// Tests sit next to the code they test, so the inner layers may still import the test runner.
+const testRunner = '(^|/)node_modules/vitest/';
+
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
   forbidden: [
@@ -12,13 +15,20 @@ module.exports = {
       name: 'domain-only-kernel',
       severity: 'error',
       from: { path: '^modules/([^/]+)/domain/' },
-      to: { pathNot: '^(modules/$1/domain/|packages/kernel/)' },
+      to: { pathNot: ['^(modules/$1/domain/|packages/kernel/)', testRunner] },
     },
     {
       name: 'application-inward',
       severity: 'error',
       from: { path: '^modules/([^/]+)/application/' },
       to: { path: '^(modules/$1/(infrastructure|contracts)/|packages/(?!kernel/))' },
+    },
+    {
+      name: 'application-no-npm',
+      comment: 'Use cases depend on ports only; libraries live in adapters (infrastructure).',
+      severity: 'error',
+      from: { path: '^modules/[^/]+/application/' },
+      to: { path: '(^|/)node_modules/', pathNot: testRunner },
     },
     {
       name: 'web-only-contracts',
@@ -43,7 +53,7 @@ module.exports = {
       name: 'kernel-no-external',
       severity: 'error',
       from: { path: '^packages/kernel/' },
-      to: { pathNot: '^packages/kernel/', dependencyTypesNot: ['core'] },
+      to: { pathNot: ['^packages/kernel/', testRunner], dependencyTypesNot: ['core'] },
     },
     {
       name: 'packages-no-inward',

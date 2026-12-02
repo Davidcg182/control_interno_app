@@ -1,0 +1,47 @@
+import { type Database, withEntityContext } from '@app/database/client';
+import { err, ok } from '@app/kernel/result';
+import { and, eq, inArray } from 'drizzle-orm';
+import type { RoleRepository } from '../application/index.ts';
+import { roleCapabilities, roles, userRoles } from './platform.schema.ts';
+import { isUniqueViolation } from './postgres-errors.ts';
+import { insertRole } from './role-rows.ts';
+
+export function createDrizzleRoleRepository(db: Database): RoleRepository {
+  return {
+    save: async (role) => {
+      try {
+        await withEntityContext(db, role.entityId, (tx) => insertRole(tx, role));
+        return ok(undefined);
+      } catch (error) {
+        if (isUniqueViolation(error, 'roles_entity_name_unique')) return err('duplicate_role_name');
+        throw error;
+      }
+    },
+    findExistingIds: async (entityId, roleIds) => {
+      if (roleIds.length === 0) return [];
+      const rows = await withEntityContext(db, entityId, (tx) =>
+        tx
+          .select({ id: roles.id })
+          .from(roles)
+          .where(and(eq(roles.entityId, entityId), inArray(roles.id, [...roleIds]))),
+      );
+      return rows.map((row) => row.id);
+    },
+    capabilitiesOfUser: async (entityId, userId) => {
+      const rows = await withEntityContext(db, entityId, (tx) =>
+        tx
+          .select({ capability: roleCapabilities.capability })
+          .from(userRoles)
+          .innerJoin(
+            roleCapabilities,
+            and(
+              eq(roleCapabilities.roleId, userRoles.roleId),
+              eq(roleCapabilities.entityId, userRoles.entityId),
+            ),
+          )
+          .where(and(eq(userRoles.entityId, entityId), eq(userRoles.userId, userId))),
+      );
+      return rows.map((row) => row.capability);
+    },
+  };
+}
