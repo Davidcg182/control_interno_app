@@ -9,7 +9,8 @@ repositorio. El porqué: `docs/diseno/002-F0-02-postgres-aislamiento.md`.
 | Entrada | Qué es |
 |---|---|
 | `@app/database/client` | `createDatabase(url, { maxConnections })` → `{ db, close }` (pool de `pg` + Drizzle) y `withEntityContext(db, entityId, fn)` |
-| `@app/database/schema` | `entityScopedTable(name, columns)` |
+| `@app/database/schema` | `entityScopedTable(name, columns, extraConfig?)` |
+| `@app/database/testing` | Arnés de las pruebas de integración (`runtimeDatabase`, `ownerPool`, `newEntityId`, `withDatabase`) |
 
 Solo lo importa el `infrastructure/` de los módulos (y la raíz de composición). El paquete no
 importa módulos ni apps (regla `packages-no-inward`).
@@ -36,7 +37,8 @@ pnpm db:setup   # bootstrap-roles → migrate → verify-roles
 - `migrate` aplica `migrations/` con el rol dueño.
 - `verify-roles` (solo lectura) pregunta a la base quién es cada URL y falla si la aplicación sería
   superusuario, tendría `BYPASSRLS`, sería dueña de una tabla o el mismo rol que el dueño, o si
-  alguna tabla con `entity_id` no tiene RLS o una política que lea `app.entity_id`.
+  alguna tabla con `entity_id` no tiene RLS o una política que lea `app.entity_id`, o si alguna
+  función `SECURITY DEFINER` de `public` no fija `search_path` o la puede ejecutar `PUBLIC`.
 
 Las tres son idempotentes: se pueden repetir en cada despliegue.
 
@@ -50,17 +52,49 @@ import { text, uuid } from 'drizzle-orm/pg-core';
 import { entityScopedTable } from '@app/database/schema';
 
 export const findings = entityScopedTable('findings', {
-  id: uuid('id').primaryKey().defaultRandom(),
+  id: uuid('id').primaryKey(),
   title: text('title').notNull(),
 });
 ```
 
 `pnpm db:generate` produce en una sola migración la columna `entity_id`, `ENABLE ROW LEVEL SECURITY`
 y la política `entity_isolation`. La política falla cerrada: sin `app.entity_id` no se ve ni se
-escribe nada. Hasta que exista el primer `*.schema.ts` de un módulo (F0-03), `db:generate` responde
-`No schema files found`.
+escribe nada.
+
+El tercer argumento agrega índices y restricciones, y recibe también `entityId`:
+
+```ts
+export const roles = entityScopedTable(
+  'roles',
+  { id: uuid('id').primaryKey(), name: text('name').notNull() },
+  (t) => [
+    unique('roles_entity_name_unique').on(t.entityId, t.name),
+    unique('roles_id_entity_unique').on(t.id, t.entityId),
+  ],
+);
+```
+
+**Llaves foráneas compuestas.** Las llaves foráneas no pasan por el RLS: una fila de A que solo
+guarde `role_id` podría apuntar a un rol de B. Toda referencia entre tablas aisladas lleva
+`entity_id` (`foreignKey({ columns: [t.roleId, t.entityId], foreignColumns: [roles.id,
+roles.entityId] })`), y la tabla destino declara `unique(id, entity_id)`.
+
+Los ids los genera la aplicación (`newId()` de `@app/kernel/id`, UUIDv7): las columnas `id` no
+llevan `default`.
 
 Una migración a mano: `pnpm --filter @app/database exec drizzle-kit generate --custom --name=<nombre>`.
+
+## Funciones `SECURITY DEFINER`
+
+Solo cuando la aplicación necesita leer algo antes de conocer la entidad (hoy,
+`resolve_external_identity` para el inicio de sesión). Corren como su dueño (`app_owner`), que salta
+el RLS, así que se escriben acotadas y en una migración a mano:
+
+- Responden a una pregunta exacta y no listan (una pareja emisor + sujeto → una fila o ninguna).
+- `SET search_path = public, pg_temp` y nombres calificados (`public.users`).
+- `REVOKE ALL ON FUNCTION … FROM PUBLIC` y `GRANT EXECUTE … TO app_runtime` en la misma migración.
+
+`verify-roles` falla si una función de `public` incumple los dos últimos puntos.
 
 ## Consultar
 

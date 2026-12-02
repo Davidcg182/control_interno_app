@@ -16,3 +16,10 @@ export function runtimeDatabase(maxConnections = 10): {
 export function ownerPool(): pg.Pool {
   return new pg.Pool({ connectionString: inject('ownerUrl') });
 }
+
+// Tests that need a table or function nobody else may see run in a scratch database.
+export function withDatabase(url: string, database: string): string {
+  const target = new URL(url);
+  target.pathname = `/${database}`;
+  return target.toString();
+}

@@ -1,4 +1,4 @@
-import { getTableConfig, PgDialect, text, uuid } from 'drizzle-orm/pg-core';
+import { getTableConfig, index, PgDialect, text, unique, uuid } from 'drizzle-orm/pg-core';
 import { describe, expect, it } from 'vitest';
 import { entityScopedTable } from './schema.ts';
 
@@ -35,5 +35,30 @@ describe('entityScopedTable', () => {
     const using = dialect.sqlToQuery(policy.using).sql;
     expect(using).toBe(`entity_id = nullif(current_setting('app.entity_id', true), '')::uuid`);
     expect(dialect.sqlToQuery(policy.withCheck).sql).toBe(using);
+  });
+});
+
+describe('entityScopedTable with extra configuration', () => {
+  const withExtras = getTableConfig(
+    entityScopedTable(
+      'gadgets',
+      { id: uuid('id').primaryKey(), code: text('code').notNull() },
+      (t) => [
+        unique('gadgets_entity_code_unique').on(t.entityId, t.code),
+        index('gadgets_code_idx').on(t.code),
+      ],
+    ),
+  );
+
+  it('adds the constraints and indexes, which may use entity_id', () => {
+    expect(withExtras.uniqueConstraints.map((u) => [u.name, u.columns.map((c) => c.name)])).toEqual(
+      [['gadgets_entity_code_unique', ['entity_id', 'code']]],
+    );
+    expect(withExtras.indexes.map((i) => i.config.name)).toEqual(['gadgets_code_idx']);
+  });
+
+  it('keeps row level security and the entity_isolation policy', () => {
+    expect(withExtras.enableRLS).toBe(true);
+    expect(withExtras.policies.map((p) => p.name)).toEqual(['entity_isolation']);
   });
 });

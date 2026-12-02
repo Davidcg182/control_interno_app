@@ -2,17 +2,11 @@ import pg from 'pg';
 import { afterAll, describe, expect, inject, it } from 'vitest';
 import { findUnprotectedTables } from '../scripts/rls-sweep.ts';
 import { verifyRoles } from '../scripts/verify-roles.ts';
-import { ownerPool } from './harness.ts';
+import { ownerPool, withDatabase } from './harness.ts';
 
 const owner = ownerPool();
 
 afterAll(() => owner.end());
-
-function withDatabase(url: string, database: string): string {
-  const target = new URL(url);
-  target.pathname = `/${database}`;
-  return target.toString();
-}
 
 describe('RLS sweep over every table with entity_id', () => {
   it('finds nothing unprotected in the migrated database', async () => {
