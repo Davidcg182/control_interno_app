@@ -15,17 +15,25 @@ uv sync --directory services/extractor      # entorno de Python del extractor
 pnpm check                                  # el gate: debe terminar en 0 (necesita Docker)
 ```
 
-## Base de datos local
+## Entorno local
 
 ```bash
-cp .env.example .env    # y cambia las contraseñas de ejemplo
-pnpm db:up              # Postgres 18 + pgvector en 127.0.0.1:5432
+cp .env.example .env    # y cambia las contraseñas y secretos de ejemplo
+pnpm dev:up             # Postgres 18 + pgvector (127.0.0.1:5432) y Keycloak (127.0.0.1:8080)
 pnpm db:setup           # rol de aplicación, migraciones y verificación de roles
-pnpm db:seed            # entidad de desarrollo con el rol "Auditor"
+pnpm db:seed            # entidad de desarrollo con el rol "Auditor" y el usuario ficticio auditor
+pnpm dev:api            # API en http://localhost:3000, se reinicia al guardar
 ```
 
-`pnpm db:down` la detiene sin borrar el volumen (`docker compose down -v` sí lo borra). Roles, patrón
-de tabla y pruebas de integración: `packages/database/README.md`.
+Para entrar: <http://localhost:3000/api/auth/login>, usuario `auditor` y la contraseña de
+`KEYCLOAK_AUDITOR_PASSWORD`; luego <http://localhost:3000/api/me>. La consola de Keycloak está en
+<http://localhost:8080/admin> (usuario `admin`, `KEYCLOAK_ADMIN_PASSWORD`). Keycloak importa el realm
+`infra/keycloak/dev/control-interno-realm.json` solo si no existe: para reimportarlo tras cambiarlo,
+`docker compose up -d --force-recreate keycloak`.
+
+`pnpm db:up` levanta solo Postgres. `pnpm db:down` detiene todo sin borrar el volumen
+(`docker compose down -v` sí lo borra). Roles, patrón de tabla y pruebas de integración:
+`packages/database/README.md`; la API: `apps/api/README.md`.
 
 ## Scripts
 
@@ -36,9 +44,12 @@ de tabla y pruebas de integración: `packages/database/README.md`.
 | `pnpm lint` / `pnpm format` | ESLint con tipos y Prettier (el Markdown se formatea a mano) |
 | `pnpm boundaries` | Límites entre capas y módulos con dependency-cruiser (`.dependency-cruiser.cjs`) |
 | `pnpm test` | Vitest: proyectos `unit` e `integration` (Postgres real con Testcontainers) |
-| `pnpm db:up` / `pnpm db:down` | Levanta o detiene Postgres en Docker Compose |
+| `pnpm dev:up` | Levanta Postgres y Keycloak de desarrollo en Docker Compose |
+| `pnpm dev:api` | La API (`apps/api/src/server.ts`) con `--watch` y el `.env` |
+| `pnpm db:up` / `pnpm db:down` | Levanta solo Postgres / detiene todo Compose |
 | `pnpm db:setup` | `bootstrap-roles`, `migrate` y `verify-roles`; idempotente |
-| `pnpm db:seed` | Crea la entidad de desarrollo (`00000000-0000-7000-8000-000000000001`) con el rol "Auditor", como `app_runtime` y por los casos de uso; idempotente |
+| `pnpm db:seed` | Crea la entidad de desarrollo (`00000000-0000-7000-8000-000000000001`) con el rol "Auditor" y registra al usuario ficticio `auditor` del realm (emisor `OIDC_ISSUER_URL`), como `app_runtime` y por los casos de uso; idempotente |
+| `pnpm sessions:purge` | Borra las sesiones vencidas de todas las entidades e imprime cuántas (trabajo programado al desplegar) |
 | `pnpm db:generate` / `pnpm db:migrate` | Genera una migración de los `*.schema.ts` de los módulos / la aplica |
 | `pnpm check:extractor` | ruff, `ruff format --check`, mypy estricto y pytest en `services/extractor` |
 

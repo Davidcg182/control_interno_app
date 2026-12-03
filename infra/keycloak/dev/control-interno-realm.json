@@ -1,0 +1,61 @@
+{
+  "realm": "control-interno",
+  "displayName": "Control Interno (desarrollo)",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "rememberMe": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "failureFactor": 5,
+  "waitIncrementSeconds": 60,
+  "maxFailureWaitSeconds": 900,
+  "maxDeltaTimeSeconds": 43200,
+  "passwordPolicy": "length(12) and notUsername and notEmail and passwordHistory(3)",
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 28800,
+  "clients": [
+    {
+      "clientId": "control-interno-api",
+      "name": "Control Interno (API, BFF)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${OIDC_CLIENT_SECRET}",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": true,
+      "fullScopeAllowed": false,
+      "redirectUris": [
+        "http://localhost:3000/api/auth/callback",
+        "http://localhost:5173/api/auth/callback"
+      ],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:3000/##http://localhost:5173/"
+      }
+    }
+  ],
+  "users": [
+    {
+      "id": "3f6c1a52-7d0e-4b8a-9c41-2e5f8d7a6b10",
+      "username": "auditor",
+      "enabled": true,
+      "email": "auditor@control-interno.test",
+      "emailVerified": true,
+      "firstName": "Auditor",
+      "lastName": "de desarrollo",
+      "credentials": [
+        { "type": "password", "value": "${KEYCLOAK_AUDITOR_PASSWORD}", "temporary": false }
+      ]
+    }
+  ]
+}

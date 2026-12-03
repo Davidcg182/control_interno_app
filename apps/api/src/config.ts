@@ -1,0 +1,73 @@
+import { z } from 'zod';
+
+const loopbackHosts = new Set(['localhost', '127.0.0.1']);
+const requiredOr =
+  (message: string) =>
+  (issue: { input?: unknown }): string =>
+    issue.input === undefined ? 'is required' : message;
+const required = z.string({ error: 'is required' }).min(1, 'is required');
+
+// Plain http is only tolerated for a provider on this machine (the development Keycloak).
+const issuerUrl = z
+  .url({ error: requiredOr('must be a URL') })
+  .transform((value) => new URL(value))
+  .refine((url) => url.protocol === 'https:' || loopbackHosts.has(url.hostname), {
+    error: 'must use https outside localhost',
+  });
+
+const origin = z
+  .url({ error: requiredOr('must be a URL') })
+  .refine((value) => new URL(value).origin === value, {
+    error: 'must be a bare origin such as https://host, without path or trailing slash',
+  });
+
+const environmentSchema = z.object({
+  DATABASE_URL: required,
+  OIDC_ISSUER_URL: issuerUrl,
+  OIDC_CLIENT_ID: required,
+  OIDC_CLIENT_SECRET: required,
+  PUBLIC_ORIGIN: origin,
+  COOKIE_SECRET: z.string({ error: 'is required' }).min(32, 'must have at least 32 characters'),
+  HOST: z.string().default('127.0.0.1'),
+  PORT: z.coerce
+    .number({ error: 'must be a port number' })
+    .int('must be a port number')
+    .min(1, 'must be a port number')
+    .max(65_535, 'must be a port number')
+    .default(3000),
+  LOG_LEVEL: z
+    .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace'], {
+      error: 'must be one of fatal, error, warn, info, debug, trace',
+    })
+    .default('info'),
+  TRUST_PROXY: z
+    .enum(['true', 'false'], { error: "must be 'true' or 'false'" })
+    .default('false')
+    .transform((value) => value === 'true'),
+});
+
+export type Config = ReturnType<typeof loadConfig>;
+
+// Fails at startup naming each wrong variable; values are never echoed, they may be secrets.
+export function loadConfig(env: Record<string, string | undefined>) {
+  const parsed = environmentSchema.safeParse(env);
+  if (!parsed.success) {
+    const problems = parsed.error.issues.map((issue) => `${issue.path.join('.')} ${issue.message}`);
+    throw new Error(`Invalid configuration (see .env.example):\n${problems.join('\n')}`);
+  }
+  const e = parsed.data;
+  return {
+    databaseUrl: e.DATABASE_URL,
+    oidc: {
+      issuerUrl: e.OIDC_ISSUER_URL,
+      clientId: e.OIDC_CLIENT_ID,
+      clientSecret: e.OIDC_CLIENT_SECRET,
+    },
+    publicOrigin: e.PUBLIC_ORIGIN,
+    cookieSecret: e.COOKIE_SECRET,
+    host: e.HOST,
+    port: e.PORT,
+    logLevel: e.LOG_LEVEL,
+    trustProxy: e.TRUST_PROXY,
+  };
+}

@@ -1,0 +1,73 @@
+import type { Writable } from 'node:stream';
+import Fastify, { type FastifyRequest, LogController } from 'fastify';
+import {
+  serializerCompiler,
+  validatorCompiler,
+  type ZodTypeProvider,
+} from 'fastify-type-provider-zod';
+import type { Config } from './config.ts';
+import { healthRoutes } from './health-routes.ts';
+import type { IdentityProvider } from './identity/identity-provider.ts';
+import { authRoutes } from './modules/platform/auth-routes.ts';
+import { meRoutes } from './modules/platform/me-routes.ts';
+import { correlationId, correlationIdOf } from './plugins/correlation-id.ts';
+import { problemDetails } from './plugins/problem-details.ts';
+import { security } from './plugins/security.ts';
+import { session, type SessionUseCases } from './plugins/session.ts';
+
+export interface AppDeps {
+  config: Pick<Config, 'publicOrigin' | 'cookieSecret' | 'logLevel' | 'trustProxy'>;
+  identityProvider: IdentityProvider;
+  sessions: SessionUseCases;
+  logStream?: Writable;
+}
+
+// The callback query carries the authorization code and state: it never reaches the logs.
+const withoutSecretQuery = (url: string) =>
+  url.startsWith('/api/auth/callback') ? (url.split('?')[0] ?? url) : url;
+
+export function buildApp(deps: AppDeps) {
+  const { config } = deps;
+  const app = Fastify({
+    logger: {
+      level: config.logLevel,
+      ...(deps.logStream ? { stream: deps.logStream } : {}),
+      redact: {
+        paths: ['req.headers.cookie', 'req.headers.authorization', 'res.headers["set-cookie"]'],
+        censor: '[redacted]',
+      },
+      serializers: {
+        req: (request: FastifyRequest) => ({
+          method: request.method,
+          url: withoutSecretQuery(request.url),
+          remoteAddress: request.ip,
+        }),
+      },
+    },
+    genReqId: correlationIdOf,
+    requestIdHeader: false,
+    logController: new LogController({ requestIdLogLabel: 'correlationId' }),
+    bodyLimit: 100 * 1024,
+    trustProxy: config.trustProxy,
+  }).withTypeProvider<ZodTypeProvider>();
+
+  app.setValidatorCompiler(validatorCompiler);
+  app.setSerializerCompiler(serializerCompiler);
+
+  // Order matters: the 404 handler of problemDetails uses the rate limiter that security registers.
+  app.register(correlationId);
+  app.register(security, { publicOrigin: config.publicOrigin });
+  app.register(problemDetails);
+  app.register(session, { cookieSecret: config.cookieSecret, sessions: deps.sessions });
+
+  app.register(healthRoutes);
+  app.register(authRoutes, {
+    publicOrigin: config.publicOrigin,
+    identityProvider: deps.identityProvider,
+    sessions: deps.sessions,
+  });
+  app.register(meRoutes);
+  return app;
+}
+
+export type App = ReturnType<typeof buildApp>;
