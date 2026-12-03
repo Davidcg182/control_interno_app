@@ -6,6 +6,7 @@ import type {
 } from '../domain/activity-log-entry.ts';
 import type { Entity } from '../domain/entity.ts';
 import type { ExternalIdentity } from '../domain/external-identity.ts';
+import type { IdempotencyKey } from '../domain/idempotency-key.ts';
 import type { Role } from '../domain/role.ts';
 import type { Session } from '../domain/session.ts';
 import type { User } from '../domain/user.ts';
@@ -59,4 +60,11 @@ export interface SessionStore {
 export interface ActivityLog {
   record(entry: ActivityLogEntry): Promise<void>;
   listBySubject(entityId: string, subject: ActivitySubject): Promise<RecordedActivity[]>;
+}
+
+// claim inserts the key unless the same (entity, user, key) exists, and returns the stored one: the
+// caller compares it. purgeOlderThan crosses entities (scheduled job).
+export interface IdempotencyKeyStore {
+  claim(key: IdempotencyKey): Promise<IdempotencyKey>;
+  purgeOlderThan(maxAgeMs: number): Promise<number>;
 }

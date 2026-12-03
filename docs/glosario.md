@@ -40,7 +40,11 @@ Los valores de enumeraciones van en `snake_case`; los tipos y clases en `PascalC
 | Almacenamiento de objetos | `ObjectStorage` | Puerto |
 | Historial de cambios por fila | `RecordChange` (tabla `record_changes`) | Quién creó o actualizó qué fila de qué tabla y cuándo. Lo viejo se archiva en BigQuery. Distinto de `ActivityLog` |
 | Archivo del historial de cambios | `RecordChangeArchive` | Puerto; adaptador hacia BigQuery |
-| Clave de idempotencia | `IdempotencyKey` (tabla `idempotency_keys`) | Clave, hash de la respuesta y vencimiento; se depura a diario |
+| Clave de idempotencia | `IdempotencyKey` (tabla `idempotency_keys`) | Usuario + clave (UUID) + operación, con el *hash* de la solicitud y el id asignado al recurso; no guarda la respuesta ni su *hash*. Se depura a las 24 h |
+| Cabecera de la clave de idempotencia | `Idempotency-Key` (`idempotencyKeyHeader`) | UUID que la web genera por intento de creación; obligatoria en `POST /api/audits` |
+| Reclamar una clave de idempotencia | `claimIdempotencyKey` | Caso de uso: la primera vez reserva un id nuevo; con la misma solicitud devuelve el mismo id; con otra, `key_reused` |
+| Almacén de claves de idempotencia | `IdempotencyKeyStore` | Puerto; adaptador Drizzle |
+| Depurar claves de idempotencia | `purgeIdempotencyKeys` | Caso de uso del trabajo programado (`pnpm idempotency:purge`); borra las de más de 24 h |
 | Sesión de un usuario en la API | `Session` (tabla `sessions`) | Emisor, sujeto, usuario y tiempos; la base guarda el *hash* del token, nunca el token ni tokens del proveedor |
 | Reglas de vencimiento de la sesión | `SessionPolicy` | Inactividad (30 min), absoluto (8 h) y renovación de la última actividad (5 min) |
 | Almacén de sesiones | `SessionStore` | Puerto; adaptador Drizzle |
@@ -66,6 +70,7 @@ Identificadores técnicos de `packages/database`. Por qué y cómo se usan: `pac
 | Resolver una identidad sin contexto de entidad | `resolve_external_identity` | Función `SECURITY DEFINER`: emisor + sujeto → usuario y entidad; nada si no existe o está deshabilitado |
 | Resolver una sesión sin contexto de entidad | `resolve_session` | Función `SECURITY DEFINER`: *hash* exacto del token → la sesión |
 | Borrar las sesiones vencidas de todas las entidades | `purge_expired_sessions` | Función `SECURITY DEFINER`: recibe la inactividad máxima y devuelve cuántas borró |
+| Borrar las claves de idempotencia viejas de todas las entidades | `purge_idempotency_keys` | Función `SECURITY DEFINER`: recibe la edad máxima y devuelve cuántas borró |
 | Rechazar cambios a una tabla de solo escritura | `reject_mutation` | Función de trigger genérica (`SECURITY INVOKER`) para `UPDATE`, `DELETE` y `TRUNCATE`; rechaza también al dueño |
 | Fijar la hora de una entrada de la bitácora | `stamp_occurred_at` | Función de trigger `BEFORE INSERT`: `occurred_at := now()` |
 
@@ -74,10 +79,17 @@ Identificadores técnicos de `packages/database`. Por qué y cómo se usan: `pac
 | Español | Código | Nota |
 |---|---|---|
 | Auditoría | `Audit` |  |
-| Tipo de auditoría | `AuditType`: `internal_control`, `quality`, `occupational_health_safety` | MVP: solo `internal_control` (Control Interno de Gestión) |
+| Tipo de auditoría | `AuditType`: `internal_control`, `quality`, `occupational_health_safety` (enum `audit_type`) | MVP: solo `internal_control` (Control Interno de Gestión) |
 | Expediente | `Dossier` | Datos, documentos y evidencias de una auditoría |
-| Participación en la auditoría | `AuditParticipant` | Usuario + auditoría + papel |
-| Auditor líder / acompañante | `role`: `lead_auditor`, `auditor` | Papel dentro de la auditoría, no rol de plataforma |
+| Participación en la auditoría | `AuditParticipant` (tabla `audit_participants`) | Usuario + auditoría + papel; una auditoría tiene un solo líder |
+| Auditor líder / acompañante | `role`: `lead_auditor`, `auditor` (enum `audit_participant_role`) | Papel dentro de la auditoría, no rol de plataforma |
+| Quién actúa, visto por Auditorías | `AuditActor` | Misma forma que el `Actor` de la plataforma, declarada en `audits` sin importarla |
+| Auditoría vista por un participante | `AuditView` | Id, título, tipo, papel del actor y fecha de creación |
+| Crear / ver / listar auditorías | `createAudit`, `getAudit`, `listAudits` | Casos de uso; ver y listar solo las auditorías en las que el actor participa |
+| Auditoría creada (bitácora) | `audits:audit:created` | Acción de la bitácora; el sujeto es `audit` + id |
+| Repositorio de auditorías | `AuditRepository` | Puerto; adaptador Drizzle |
+| Bitácora vista por Auditorías | `AuditActivityLog` | Puerto del módulo; la raíz de composición lo conecta a `recordActivity` |
+| Política vista por Auditorías | `AuditAccessPolicy` | Puerto del módulo; la raíz lo conecta a la `AccessPolicy` central |
 | Auditado / líder del proceso | `Auditee`, `ProcessOwner` |  |
 | Secretario de Evaluación y Control | `HeadOfInternalControl` |  |
 | Proceso auditado / dependencia | `AuditedProcess`, `OrganizationalUnit` |  |
@@ -135,6 +147,7 @@ Identificadores técnicos de `apps/api`. Cómo se usan: `apps/api/README.md`.
 |---|---|---|
 | Identificador de correlación | `correlationId` (cabecera `x-correlation-id`) | Une la respuesta con sus logs |
 | Error en formato estándar | `ProblemDetails` (`application/problem+json`) | RFC 9457, con `code` estable y `correlationId` |
+| Exigir una capacidad en una ruta | `requireCapability(capability)` | Decorador de Fastify: `preHandler` que exige sesión (401) y la capacidad (403 `forbidden`) |
 
 ## Web
 
@@ -144,7 +157,9 @@ Identificadores técnicos de `apps/web`. Cómo se usan: `apps/web/README.md`.
 |---|---|---|
 | Página de inicio (sin sesión) | ruta `/` | Botón "Iniciar sesión" y mensaje de `login_error` |
 | Inicio con sesión | ruta `/home` | Bienvenida con los módulos visibles |
-| Página del módulo Auditorías | ruta `/audits` | La ruta de cada módulo es su clave |
+| Página del módulo Auditorías | ruta `/audits` | La ruta de cada módulo es su clave; lista las auditorías del actor |
+| Nueva auditoría | ruta `/audits/new` | Formulario con el título |
+| Detalle de una auditoría | ruta `/audits/$auditId` | Título, tipo y papel del actor |
 | Registro de módulos de la web | `moduleRegistry`, `ModuleEntry` | Clave del módulo → etiqueta, ícono y ruta; una clave que la web no conoce se ignora |
 | Error de la API leído por la web | `ApiProblem` | `status`, `code` y `correlationId` del cuerpo RFC 9457 |
 | Navegar fuera de la SPA | `navigateExternal` | Navegación completa del documento (login y cierre de sesión); se inyecta por el contexto del router |

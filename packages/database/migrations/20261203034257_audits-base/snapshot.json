@@ -1,0 +1,470 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "48804f3c-9468-46cb-9736-3639cb863000",
+  "prevIds": ["03ecd056-d25f-47d0-b507-39f637c51abc"],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": ["enum", "public", "audit_participant_role"],
+      "writes": [
+        "s|enum|public.audit_participant_role",
+        "n|enum|public.audit_participant_role",
+        "e|enum|public.audit_participant_role",
+        "n|type|public.audit_participant_role"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": ["enum", "public", "audit_type"],
+      "writes": [
+        "s|enum|public.audit_type",
+        "n|enum|public.audit_type",
+        "e|enum|public.audit_type",
+        "n|type|public.audit_type"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "audit_participants"],
+      "writes": [
+        "s|tbl|public.audit_participants",
+        "n|tbl|public.audit_participants",
+        "e|tbl|public.audit_participants",
+        "n|rel|public.audit_participants",
+        "n|type|public.audit_participants",
+        "n|rel|public.audit_participants_pkey"
+      ],
+      "reads": ["n|sch|public", "n|enum|public.audit_participant_role"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "audits"],
+      "writes": [
+        "s|tbl|public.audits",
+        "n|tbl|public.audits",
+        "e|tbl|public.audits",
+        "n|rel|public.audits",
+        "n|type|public.audits",
+        "n|rel|public.audits_pkey",
+        "n|rel|public.audits_id_entity_unique"
+      ],
+      "reads": ["n|sch|public", "n|enum|public.audit_type"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "audit_participants", "audit_participants_user_idx"],
+      "writes": [
+        "s|idx|public.audit_participants_user_idx",
+        "n|idx|public.audit_participants_user_idx",
+        "e|idx|public.audit_participants_user_idx",
+        "n|rel|public.audit_participants_user_idx"
+      ],
+      "reads": [
+        "n|tbl|public.audit_participants",
+        "n|sch|public",
+        "n|col|public.audit_participants.entity_id",
+        "n|col|public.audit_participants.user_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "audit_participants",
+        "audit_participants_one_lead_idx"
+      ],
+      "writes": [
+        "s|idx|public.audit_participants_one_lead_idx",
+        "n|idx|public.audit_participants_one_lead_idx",
+        "e|idx|public.audit_participants_one_lead_idx",
+        "n|rel|public.audit_participants_one_lead_idx"
+      ],
+      "reads": [
+        "n|tbl|public.audit_participants",
+        "n|sch|public",
+        "n|col|public.audit_participants.entity_id",
+        "n|col|public.audit_participants.audit_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "audit_participants"],
+      "writes": [
+        "s|fk|public.audit_participants.audit_participants_audit_fk",
+        "n|fk|public.audit_participants.audit_participants_audit_fk",
+        "e|fk|public.audit_participants.audit_participants_audit_fk",
+        "n|con|public.audit_participants.audit_participants_audit_fk"
+      ],
+      "reads": [
+        "n|tbl|public.audit_participants",
+        "n|sch|public",
+        "n|tbl|public.audits",
+        "n|sch|public",
+        "n|col|public.audit_participants.audit_id",
+        "n|col|public.audit_participants.entity_id",
+        "n|col|public.audits.id",
+        "n|col|public.audits.entity_id",
+        "e|uniqueness|public.audits.entity_id.id"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": ["table", "public", "audit_participants"],
+      "writes": [
+        "s|pol|public.audit_participants.entity_isolation",
+        "n|pol|public.audit_participants.entity_isolation",
+        "e|pol|public.audit_participants.entity_isolation"
+      ],
+      "reads": [
+        "n|tbl|public.audit_participants",
+        "n|sch|public",
+        "e|rls|public.audit_participants"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": ["table", "public", "audits"],
+      "writes": [
+        "s|pol|public.audits.entity_isolation",
+        "n|pol|public.audits.entity_isolation",
+        "e|pol|public.audits.entity_isolation"
+      ],
+      "reads": ["n|tbl|public.audits", "n|sch|public", "e|rls|public.audits"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "audit_participants",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "audits",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "audit_participant_role",
+        "values": ["lead_auditor", "auditor"],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "audit_type",
+        "values": ["internal_control", "quality", "occupational_health_safety"],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audit_participants",
+        "name": "audit_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audit_participants",
+        "name": "user_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audit_participants",
+        "name": "role",
+        "type": "audit_participant_role",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audit_participants",
+        "name": "entity_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audits",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audits",
+        "name": "title",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audits",
+        "name": "type",
+        "type": "audit_type",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audits",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audits",
+        "name": "entity_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audit_participants",
+        "name": "audit_participants_user_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "entity_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audit_participants",
+        "name": "audit_participants_one_lead_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "entity_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "audit_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"role\" = 'lead_auditor'",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audit_participants",
+        "name": "audit_participants_audit_fk",
+        "nameExplicit": true,
+        "columns": ["audit_id", "entity_id"],
+        "schemaTo": "public",
+        "tableTo": "audits",
+        "columnsTo": ["id", "entity_id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audit_participants",
+        "name": "audit_participants_pkey",
+        "columns": ["entity_id", "audit_id", "user_id"],
+        "nameExplicit": true,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audits",
+        "name": "audits_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audits",
+        "name": "audits_id_entity_unique",
+        "nameExplicit": true,
+        "columns": ["id", "entity_id"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audits",
+        "name": "audits_title_length",
+        "value": "char_length(\"title\") between 3 and 200",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audit_participants",
+        "name": "entity_isolation",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": ["public"],
+        "using": "entity_id = nullif(current_setting('app.entity_id', true), '')::uuid",
+        "withCheck": "entity_id = nullif(current_setting('app.entity_id', true), '')::uuid",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audits",
+        "name": "entity_isolation",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": ["public"],
+        "using": "entity_id = nullif(current_setting('app.entity_id', true), '')::uuid",
+        "withCheck": "entity_id = nullif(current_setting('app.entity_id', true), '')::uuid",
+        "entityType": "policies"
+      }
+    }
+  ]
+}

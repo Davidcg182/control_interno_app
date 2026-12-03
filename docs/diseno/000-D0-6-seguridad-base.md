@@ -58,7 +58,8 @@ Con el despliegue, **antes de entregar la Fase 1**:
 - Secretos en Secret Manager; `COOKIE_SECRET` y el secreto del cliente rotables.
 - `statement_timeout` del rol de aplicación en Postgres, para que una consulta colgada no retenga
   conexiones.
-- Cloud Scheduler → Cloud Run Job para `pnpm sessions:purge`.
+- Cloud Scheduler → Cloud Run Job para `pnpm sessions:purge` y para `pnpm idempotency:purge` (diario;
+  F0-07).
 - Cabeceras de la SPA en Cloudflare (F0-06): `Content-Security-Policy` con `script-src 'self'` y
   `frame-ancestors 'none'`, `X-Frame-Options: DENY`, HSTS y `X-Content-Type-Options: nosniff`. Un
   `<meta>` de CSP no sirve: no admite `frame-ancestors`.

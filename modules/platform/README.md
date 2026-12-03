@@ -7,10 +7,10 @@ porqué: `docs/diseno/003-F0-03-plataforma-roles-capacidades.md`.
 
 | Carpeta | Qué hay |
 |---|---|
-| `domain/` | `Capability` (formato y comodines de CASL prohibidos), `Entity`, `User` (`UserStatus`), `ExternalIdentity`, `Role` (valida contra los catálogos), `RoleAssignment`, `ModuleCatalog`, `Session` (`sessionPolicy`), `ActivityLogEntry` |
+| `domain/` | `Capability` (formato y comodines de CASL prohibidos), `Entity`, `User` (`UserStatus`), `ExternalIdentity`, `Role` (valida contra los catálogos), `RoleAssignment`, `ModuleCatalog`, `Session` (`sessionPolicy`), `ActivityLogEntry`, `IdempotencyKey` |
 | `application/` | Puertos (`ports.ts`, `access-policy.ts`), `Actor` y un caso de uso por archivo. `testing/` (publicado como `@app/platform/application/testing`) tiene el falso en memoria, que respeta la entidad como el RLS, y ayudas para sesiones (`fakeClock`, `plantActiveUser`). `testing/activity-log-contract.ts` es la prueba de contrato del puerto `ActivityLog` |
-| `infrastructure/` | `platform.schema.ts` (ocho tablas), repositorios Drizzle, `drizzle-session-store.ts`, `drizzle-activity-log.ts`, `postgres-identity-directory.ts` y `casl-access-policy.ts` |
-| `contracts/` | `actorSchema` (Zod) y `ActorDto` inferido de él |
+| `infrastructure/` | `platform.schema.ts` (nueve tablas), repositorios Drizzle, `drizzle-session-store.ts`, `drizzle-activity-log.ts`, `drizzle-idempotency-key-store.ts`, `postgres-identity-directory.ts` y `casl-access-policy.ts` |
+| `contracts/` | `actorSchema` (Zod) y `ActorDto` inferido de él, `logoutResponseSchema` e `idempotencyKeyHeader` (`'idempotency-key'`) |
 
 `application/` no importa paquetes npm (regla `application-no-npm`): CASL y Drizzle solo viven en
 `infrastructure/`.
@@ -56,10 +56,27 @@ porqué: `docs/diseno/005-F0-04-bitacora-solo-escritura.md`.
 - **Falla cerrado**: primero la escritura de negocio, luego la bitácora en su propia transacción; si
   la bitácora falla, la solicitud falla, y el reintento con el mismo `id` completa lo que faltó.
 
-Hoy registran `startSession` (`platform:session:started`) y `endSession` (`platform:session:ended`).
-Otro módulo no importa `platform`: declara su propio puerto (por ejemplo, `AuditActivityLog`) y la
-raíz de composición lo conecta a `recordActivity` de `composePlatform`, con su prueba de contrato del
-lado del consumidor.
+Hoy registran `startSession` (`platform:session:started`), `endSession` (`platform:session:ended`) y,
+desde `audits`, `createAudit` (`audits:audit:created`). Otro módulo no importa `platform`: declara su
+propio puerto (`AuditActivityLog`) y la raíz de composición lo conecta a `recordActivity` de
+`composePlatform` (`auditActivityLogOf`), con su prueba de contrato del lado del consumidor.
+
+## Idempotencia
+
+Toda escritura de negocio que llega por HTTP lleva la cabecera `Idempotency-Key` (UUID que genera la
+web por intento). `claimIdempotencyKey` recibe entidad, usuario, clave, operación (con forma de
+capacidad, por ejemplo `audits:audit:create`) y el SHA-256 de la solicitud validada:
+
+- La primera vez reserva un id nuevo (`resourceId`) y lo guarda con la huella.
+- Con la misma clave, operación y huella devuelve **el mismo** id: el adaptador HTTP repite el caso de
+  uso con ese id, y como cada paso es idempotente por id, el reintento completa lo que faltó (por
+  ejemplo, la bitácora) sin duplicar nada.
+- Con otra huella u otra operación responde `key_reused` (la API lo traduce a 422).
+
+No se guarda la respuesta ni su *hash*. La clave es única por `(entity_id, user_id, key)`: la misma
+clave de otro usuario o de otra entidad es independiente. `purgeIdempotencyKeys` borra las de más de
+24 h de todas las entidades con `purge_idempotency_keys`; lo corre `pnpm idempotency:purge` (Cloud
+Run Job al desplegar). El porqué: `docs/diseno/007-F0-07-auditoria-vacia.md`.
 
 ## Operaciones de administración
 
@@ -74,9 +91,10 @@ usuarios por HTTP, y por eso no consultan la política. Reciben siempre la entid
    Cada capacidad es `<module>:<resource>:<action>` o `<module>:access`, en minúsculas.
 2. En `apps/api/src/composition-root.ts`, se agrega a `moduleCatalogs` y, si hace falta, a un rol de
    `defaultRoles`.
-3. Para una regla condicionada (por ejemplo, solo las auditorías en las que participa el actor), se
-   pasa un `ConditionedRule` a `createCaslAccessPolicy`, y el módulo consulta la política a través
-   de su propio puerto.
+3. El módulo consulta la política a través de su propio puerto (`AuditAccessPolicy`). Para una regla
+   que dependa de atributos del sujeto (por ejemplo, "solo el líder edita"), se pasa un
+   `ConditionedRule` a `createCaslAccessPolicy`; la participación en la auditoría, en cambio, la
+   aplica la consulta del repositorio de `audits` (F0-07).
 
 Quitar una capacidad del catálogo la apaga en todos los roles guardados sin migrar datos:
 `resolveActor` la ignora.

@@ -1,12 +1,16 @@
+import { type AuditActivityLog, createAudit, getAudit, listAudits } from '@app/audits/application';
+import { createDrizzleAuditRepository } from '@app/audits/infrastructure';
 import { auditsCatalog } from '@app/audits/contracts';
 import type { Database } from '@app/database/client';
 import {
+  claimIdempotencyKey,
   createRole,
   disableUser,
   endSession,
   linkExternalIdentity,
   provisionEntity,
   purgeExpiredSessions,
+  purgeIdempotencyKeys,
   recordActivity,
   registerUser,
   resolveActor,
@@ -18,6 +22,7 @@ import {
   createCaslAccessPolicy,
   createDrizzleActivityLog,
   createDrizzleEntityRepository,
+  createDrizzleIdempotencyKeyStore,
   createDrizzleRoleRepository,
   createDrizzleSessionStore,
   createDrizzleUserRepository,
@@ -39,6 +44,7 @@ export function composePlatform(db: Database) {
   const identities = createPostgresIdentityDirectory(db);
   const sessions = createDrizzleSessionStore(db);
   const activityLog = createDrizzleActivityLog(db);
+  const keys = createDrizzleIdempotencyKeyStore(db);
   const catalogs = moduleCatalogs;
   const sessionDeps = { identities, roles, catalogs, sessions, activityLog, now: () => new Date() };
 
@@ -61,6 +67,32 @@ export function composePlatform(db: Database) {
     recordActivity: (input: InputOf<typeof recordActivity>) =>
       recordActivity({ activityLog }, input),
     purgeExpiredSessions: () => purgeExpiredSessions({ sessions }),
+    claimIdempotencyKey: (input: InputOf<typeof claimIdempotencyKey>) =>
+      claimIdempotencyKey({ keys }, input),
+    purgeIdempotencyKeys: () => purgeIdempotencyKeys({ keys }),
     accessPolicy: createCaslAccessPolicy(),
+  };
+}
+
+type Platform = ReturnType<typeof composePlatform>;
+
+// audits never imports platform: its consumer ports are wired here to the platform facade.
+export const auditActivityLogOf = (
+  platform: Pick<Platform, 'recordActivity'>,
+): AuditActivityLog => ({
+  record: (entry) => platform.recordActivity(entry),
+});
+
+export function composeAudits(db: Database, platform: Platform) {
+  const deps = {
+    audits: createDrizzleAuditRepository(db),
+    activityLog: auditActivityLogOf(platform),
+    policy: platform.accessPolicy,
+  };
+  return {
+    claimIdempotencyKey: platform.claimIdempotencyKey,
+    createAudit: (input: InputOf<typeof createAudit>) => createAudit(deps, input),
+    getAudit: (input: InputOf<typeof getAudit>) => getAudit(deps, input),
+    listAudits: (input: InputOf<typeof listAudits>) => listAudits(deps, input),
   };
 }

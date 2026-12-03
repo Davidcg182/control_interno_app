@@ -170,3 +170,25 @@ export const activityLogEntries = entityScopedTable(
     ),
   ],
 );
+
+// Purged after 24 h by purge_idempotency_keys (pnpm idempotency:purge), so the table stays small.
+export const idempotencyKeys = entityScopedTable(
+  'idempotency_keys',
+  {
+    userId: uuid('user_id').notNull(),
+    key: uuid('key').notNull(),
+    operation: text('operation').notNull(),
+    requestHash: text('request_hash').notNull(),
+    resourceId: uuid('resource_id').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'idempotency_keys_pkey', columns: [t.entityId, t.userId, t.key] }),
+    foreignKey({
+      name: 'idempotency_keys_user_fk',
+      columns: [t.userId, t.entityId],
+      foreignColumns: [users.id, users.entityId],
+    }),
+    index('idempotency_keys_created_at_idx').on(t.createdAt),
+  ],
+);

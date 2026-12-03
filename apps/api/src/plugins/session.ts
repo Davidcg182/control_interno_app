@@ -1,6 +1,6 @@
 import cookie from '@fastify/cookie';
 import type { Result } from '@app/kernel/result';
-import type { Actor } from '@app/platform/application';
+import type { AccessPolicy, Actor } from '@app/platform/application';
 import type { FastifyReply, FastifyRequest, preHandlerAsyncHookHandler } from 'fastify';
 import fp from 'fastify-plugin';
 import { ProblemError } from './problem-details.ts';
@@ -23,6 +23,7 @@ declare module 'fastify' {
   }
   interface FastifyInstance {
     requireActor: preHandlerAsyncHookHandler;
+    requireCapability: (capability: string) => preHandlerAsyncHookHandler;
   }
 }
 
@@ -47,10 +48,13 @@ export function actorOf(request: FastifyRequest): Actor {
 }
 
 export const session = fp(
-  async (fastify, options: { cookieSecret: string; sessions: SessionUseCases }) => {
+  async (
+    fastify,
+    options: { cookieSecret: string; sessions: SessionUseCases; accessPolicy: AccessPolicy },
+  ) => {
     await fastify.register(cookie, { secret: options.cookieSecret });
     fastify.decorateRequest('actor', null);
-    fastify.decorate('requireActor', async (request: FastifyRequest, reply: FastifyReply) => {
+    const requireActor = async (request: FastifyRequest, reply: FastifyReply) => {
       const token = request.cookies[sessionCookie] ?? '';
       const resumed = await options.sessions.resumeSession({ token });
       if (!resumed.ok) {
@@ -58,7 +62,18 @@ export const session = fp(
         throw new ProblemError(401, 'unauthenticated', 'Sign in to continue');
       }
       request.actor = resumed.value.actor;
-    });
+    };
+    fastify.decorate('requireActor', requireActor);
+    // Use it as preValidation: who you are and what you may do come before what you sent.
+    fastify.decorate(
+      'requireCapability',
+      (capability: string) => async (request: FastifyRequest, reply: FastifyReply) => {
+        await requireActor(request, reply);
+        if (!options.accessPolicy.can(actorOf(request), capability)) {
+          throw new ProblemError(403, 'forbidden', 'You are not allowed to do this');
+        }
+      },
+    );
   },
   { name: 'session' },
 );

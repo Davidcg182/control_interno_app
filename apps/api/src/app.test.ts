@@ -1,11 +1,9 @@
 import { Writable } from 'node:stream';
-import { endSession, resumeSession, startSession } from '@app/platform/application';
 import {
   createInMemoryPlatform,
   fakeClock,
   hashOf,
   plantActiveUser,
-  testCatalogs,
   testIssuer,
 } from '@app/platform/application/testing';
 import { actorSchema } from '@app/platform/contracts';
@@ -15,6 +13,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { type App, buildApp } from './app.ts';
 import { createFakeIdentityProvider } from './identity/testing/fake-identity-provider.ts';
+import { inMemoryDeps } from './testing/in-memory-deps.ts';
 
 const publicOrigin = 'https://control-interno.test';
 const opened: App[] = [];
@@ -26,17 +25,12 @@ afterEach(async () => {
 async function setup() {
   const clock = fakeClock();
   const platform = createInMemoryPlatform({ now: clock.now });
-  const deps = { ...platform, catalogs: testCatalogs, now: clock.now };
   const identity = createFakeIdentityProvider();
   const logs: string[] = [];
   const app = buildApp({
     config: { publicOrigin, cookieSecret: 's'.repeat(32), logLevel: 'info', trustProxy: false },
     identityProvider: identity.provider,
-    sessions: {
-      startSession: (input) => startSession(deps, input),
-      resumeSession: (input) => resumeSession(deps, input),
-      endSession: (input) => endSession(deps, input),
-    },
+    ...inMemoryDeps(platform, clock.now).deps,
     logStream: new Writable({
       write(chunk: Buffer, _encoding, done) {
         logs.push(chunk.toString());

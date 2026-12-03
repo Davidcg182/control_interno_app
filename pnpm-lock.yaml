@@ -107,6 +107,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@app/audits':
+        specifier: workspace:*
+        version: link:../../modules/audits
       '@app/platform':
         specifier: workspace:*
         version: link:../../modules/platform
@@ -187,7 +190,20 @@ importers:
         specifier: 8.4.1
         version: 8.4.1(@types/node@24.19.4)(jiti@2.7.0)(yaml@2.9.1)
 
-  modules/audits: {}
+  modules/audits:
+    dependencies:
+      '@app/database':
+        specifier: workspace:*
+        version: link:../../packages/database
+      '@app/kernel':
+        specifier: workspace:*
+        version: link:../../packages/kernel
+      drizzle-orm:
+        specifier: 1.0.0-rc.6
+        version: 1.0.0-rc.6(@types/pg@8.23.1)(pg@8.23.1)(zod@4.6.7)
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
   modules/platform:
     dependencies:

@@ -1,10 +1,11 @@
+import { auditListSchema, auditSchema } from '@app/audits/contracts';
 import { ownerPool, runtimeDatabase } from '@app/database/testing';
 import { newId } from '@app/kernel/id';
 import { actorSchema } from '@app/platform/contracts';
 import type { LightMyRequestResponse } from 'fastify';
 import { afterAll, describe, expect, it } from 'vitest';
 import { buildApp } from './app.ts';
-import { composePlatform } from './composition-root.ts';
+import { composeAudits, composePlatform } from './composition-root.ts';
 import { createFakeIdentityProvider } from './identity/testing/fake-identity-provider.ts';
 
 const issuer = 'https://idp.test/realms/control-interno';
@@ -17,6 +18,8 @@ const app = buildApp({
   config: { publicOrigin, cookieSecret: 's'.repeat(32), logLevel: 'warn', trustProxy: false },
   identityProvider: identity.provider,
   sessions: platform,
+  accessPolicy: platform.accessPolicy,
+  audits: composeAudits(db, platform),
 });
 
 afterAll(async () => {
@@ -112,5 +115,73 @@ describe('API over the real composition root (two municipalities)', () => {
       { action: 'platform:session:started', subject_type: 'session' },
       { action: 'platform:session:ended', subject_type: 'session' },
     ]);
+  });
+});
+
+describe('audits over the real composition root (two municipalities)', () => {
+  const createAudit = (cookie: string, key: string) =>
+    app.inject({
+      method: 'POST',
+      url: '/api/audits',
+      headers: { cookie, origin: publicOrigin, 'idempotency-key': key },
+      payload: { title: 'Auditoría al proceso de contratación' },
+    });
+
+  const rowsOf = async (auditId: string) => {
+    const audits = await owner.query('select id from audits where id = $1', [auditId]);
+    const participants = await owner.query<{ user_id: string; role: string }>(
+      'select user_id, role from audit_participants where audit_id = $1',
+      [auditId],
+    );
+    const entries = await owner.query<{
+      recorded_by: string;
+      origin: string;
+      correlation_id: string;
+    }>(
+      `select recorded_by, origin, correlation_id from activity_log_entries
+        where action = 'audits:audit:created' and subject_type = 'audit' and subject_id = $1`,
+      [auditId],
+    );
+    return { audits: audits.rows.length, participants: participants.rows, entries: entries.rows };
+  };
+
+  it('creates once per key, records it, and hides it from another entity', async () => {
+    const a = await plantAuditor('Alcaldía A');
+    const b = await plantAuditor('Alcaldía B');
+    const cookieA = await login(a.subject);
+    const cookieB = await login(b.subject);
+    const key = newId();
+
+    const created = await createAudit(cookieA, key);
+    const retried = await createAudit(cookieA, key);
+
+    expect(created.statusCode).toBe(201);
+    const audit = auditSchema.parse(created.json());
+    expect(retried.json()).toEqual(created.json());
+    expect(await rowsOf(audit.id)).toEqual({
+      audits: 1,
+      participants: [{ user_id: a.userId, role: 'lead_auditor' }],
+      entries: [
+        {
+          recorded_by: a.userId,
+          origin: 'user',
+          correlation_id: created.headers['x-correlation-id'],
+        },
+      ],
+    });
+
+    const fromB = await app.inject({
+      method: 'GET',
+      url: `/api/audits/${audit.id}`,
+      headers: { cookie: cookieB },
+    });
+    const listB = await app.inject({
+      method: 'GET',
+      url: '/api/audits',
+      headers: { cookie: cookieB },
+    });
+    expect(fromB.statusCode).toBe(404);
+    expect(fromB.json()).toMatchObject({ code: 'not_found' });
+    expect(auditListSchema.parse(listB.json())).toEqual({ audits: [] });
   });
 });

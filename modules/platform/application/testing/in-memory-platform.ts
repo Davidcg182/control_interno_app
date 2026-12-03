@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { err, ok } from '@app/kernel/result';
 import type { RecordedActivity } from '../../domain/activity-log-entry.ts';
 import type { Entity } from '../../domain/entity.ts';
+import type { IdempotencyKey } from '../../domain/idempotency-key.ts';
 import type { Role } from '../../domain/role.ts';
 import type { RoleAssignment } from '../../domain/role-assignment.ts';
 import type { Session } from '../../domain/session.ts';
@@ -9,6 +10,7 @@ import type { User } from '../../domain/user.ts';
 import type {
   ActivityLog,
   EntityRepository,
+  IdempotencyKeyStore,
   IdentityDirectory,
   RoleRepository,
   SessionStore,
@@ -38,6 +40,7 @@ export interface InMemoryPlatform {
     assignments: RoleAssignment[];
     sessions: StoredSession[];
     activityEntries: RecordedActivity[];
+    idempotencyKeys: { key: IdempotencyKey; createdAt: Date }[];
   };
   entities: EntityRepository;
   roles: RoleRepository;
@@ -45,6 +48,7 @@ export interface InMemoryPlatform {
   identities: IdentityDirectory;
   sessions: SessionStore;
   activityLog: ActivityLog;
+  idempotencyKeys: IdempotencyKeyStore;
 }
 
 const hashOf = (token: string) => createHash('sha256').update(token).digest('hex');
@@ -63,6 +67,7 @@ export function createInMemoryPlatform(
     assignments: [],
     sessions: [],
     activityEntries: [],
+    idempotencyKeys: [],
   };
   const isLinked = (issuer: string, subject: string) =>
     store.identities.some((i) => i.issuer === issuer && i.subject === subject);
@@ -204,7 +209,24 @@ export function createInMemoryPlatform(
       ),
   };
 
-  return { store, entities, roles, users, identities, sessions, activityLog };
+  const idempotencyKeys: IdempotencyKeyStore = {
+    claim: (key) => {
+      const same = (stored: IdempotencyKey) =>
+        stored.entityId === key.entityId && stored.userId === key.userId && stored.key === key.key;
+      const existing = store.idempotencyKeys.find((stored) => same(stored.key));
+      if (existing) return Promise.resolve(existing.key);
+      store.idempotencyKeys.push({ key, createdAt: options.now() });
+      return Promise.resolve(key);
+    },
+    purgeOlderThan: (maxAgeMs) => {
+      const cutoff = options.now().getTime() - maxAgeMs;
+      const before = store.idempotencyKeys.length;
+      store.idempotencyKeys = store.idempotencyKeys.filter((s) => s.createdAt.getTime() > cutoff);
+      return Promise.resolve(before - store.idempotencyKeys.length);
+    },
+  };
+
+  return { store, entities, roles, users, identities, sessions, activityLog, idempotencyKeys };
 }
 
 export async function plantEntity(platform: InMemoryPlatform, name: string): Promise<string> {

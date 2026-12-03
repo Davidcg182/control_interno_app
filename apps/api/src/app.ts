@@ -1,4 +1,5 @@
 import type { Writable } from 'node:stream';
+import type { AccessPolicy } from '@app/platform/application';
 import Fastify, { type FastifyRequest, LogController } from 'fastify';
 import {
   serializerCompiler,
@@ -8,6 +9,7 @@ import {
 import type { Config } from './config.ts';
 import { healthRoutes } from './health-routes.ts';
 import type { IdentityProvider } from './identity/identity-provider.ts';
+import { type AuditRouteUseCases, auditRoutes } from './modules/audits/audit-routes.ts';
 import { authRoutes } from './modules/platform/auth-routes.ts';
 import { meRoutes } from './modules/platform/me-routes.ts';
 import { correlationId, correlationIdOf } from './plugins/correlation-id.ts';
@@ -19,6 +21,8 @@ export interface AppDeps {
   config: Pick<Config, 'publicOrigin' | 'cookieSecret' | 'logLevel' | 'trustProxy'>;
   identityProvider: IdentityProvider;
   sessions: SessionUseCases;
+  accessPolicy: AccessPolicy;
+  audits: AuditRouteUseCases;
   logStream?: Writable;
 }
 
@@ -58,7 +62,11 @@ export function buildApp(deps: AppDeps) {
   app.register(correlationId);
   app.register(security, { publicOrigin: config.publicOrigin });
   app.register(problemDetails);
-  app.register(session, { cookieSecret: config.cookieSecret, sessions: deps.sessions });
+  app.register(session, {
+    cookieSecret: config.cookieSecret,
+    sessions: deps.sessions,
+    accessPolicy: deps.accessPolicy,
+  });
 
   app.register(healthRoutes);
   app.register(authRoutes, {
@@ -67,6 +75,7 @@ export function buildApp(deps: AppDeps) {
     sessions: deps.sessions,
   });
   app.register(meRoutes);
+  app.register(auditRoutes, { audits: deps.audits });
   return app;
 }
 

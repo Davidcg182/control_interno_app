@@ -26,6 +26,7 @@
     "build:web": "pnpm --filter @app/web build",
     "e2e": "pnpm --filter @app/web exec playwright test",
     "sessions:purge": "node --env-file-if-exists=.env apps/api/scripts/purge-sessions.ts",
+    "idempotency:purge": "node --env-file-if-exists=.env apps/api/scripts/purge-idempotency-keys.ts",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm boundaries && pnpm test && pnpm build:web && pnpm check:extractor",
     "prepare": "simple-git-hooks"
   },

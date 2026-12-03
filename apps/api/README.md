@@ -11,11 +11,12 @@ Adaptador HTTP (Fastify 5) del núcleo y raíz de composición. Las reglas de se
 | `src/server.ts` | Arranque: `loadConfig` → `createDatabase` → `buildApp` → `listen`; `SIGTERM` cierra la app y el pool |
 | `src/app.ts` | `buildApp(deps)`: crea la instancia sin escuchar (las pruebas usan `inject()`) |
 | `src/config.ts` | `loadConfig(env)`: esquema Zod de las variables; falla al arrancar nombrando cada variable inválida |
-| `src/composition-root.ts` | Único archivo que importa `infrastructure/` de los módulos: arma los casos de uso (`composePlatform`) |
+| `src/composition-root.ts` | Único archivo que importa `infrastructure/` de los módulos: arma los casos de uso (`composePlatform`, `composeAudits`) y conecta los puertos consumidores de `audits` a la fachada de `platform` (`auditActivityLogOf`, `accessPolicy`) |
 | `src/plugins/` | Plugins comunes (tabla siguiente) |
 | `src/identity/` | Puerto `IdentityProvider` (OIDC), adaptador `openid-client` y su falso en `testing/` |
 | `src/modules/<m>/` | Rutas de cada módulo; solo importan su `application` y sus `contracts` |
-| `scripts/` | `seed.ts` (`pnpm db:seed`) y `purge-sessions.ts` (`pnpm sessions:purge`) |
+| `src/testing/` | `inMemoryDeps(platform, now)`: los falsos cableados como la raíz cablea los adaptadores |
+| `scripts/` | `seed.ts` (`pnpm db:seed`), `purge-sessions.ts` (`pnpm sessions:purge`) y `purge-idempotency-keys.ts` (`pnpm idempotency:purge`) |
 
 ## Plugins, en orden de registro
 
@@ -26,17 +27,33 @@ El orden importa: el 404 de `problem-details` usa el limitador que registra `sec
 | `correlation-id` | Usa `x-correlation-id` si cumple `^[A-Za-z0-9-]{8,64}$`, si no genera uno; lo devuelve en la respuesta y es la etiqueta `correlationId` de cada log (`genReqId`) |
 | `security` | helmet (CSP `default-src 'none'; frame-ancestors 'none'`, `X-Frame-Options: DENY`), límite por IP (300/min; las rutas con `config: { rateLimit: authRateLimit }` comparten 20/min) y 403 `forbidden_origin` si un `POST`/`PUT`/`PATCH`/`DELETE` no trae `Origin` igual a `PUBLIC_ORIGIN` |
 | `problem-details` | Manejador de errores y 404 en RFC 9457 |
-| `session` | `@fastify/cookie` (firmadas con `COOKIE_SECRET`), `request.actor` y el `preHandler` `app.requireActor` |
+| `session` | `@fastify/cookie` (firmadas con `COOKIE_SECRET`), `request.actor`, el *hook* `app.requireActor` y `app.requireCapability(capability)` (sesión → 401 `unauthenticated`; la política central la niega → 403 `forbidden`) |
 
 ## Agregar rutas de un módulo
 
 1. Un plugin `FastifyPluginAsyncZod` en `src/modules/<m>/<algo>-routes.ts`, con los esquemas Zod de
    `@app/<m>/contracts` en `schema` (`body`, `querystring`, `params`, `response`).
-2. Si la ruta exige sesión: `{ preHandler: app.requireActor }` y `actorOf(request)` para leer el
-   `Actor`. Las capacidades se consultan con la política (`requireCapability` llega con F0-07), nunca
-   con el nombre de un rol.
-3. Registrarlo en `buildApp`, después de los plugins comunes; sus casos de uso llegan por las
+2. Si la ruta exige una capacidad: `{ preValidation: app.requireCapability('<module>:<resource>:<action>') }`
+   (como `preValidation`, para que sesión y permiso se resuelvan antes de validar lo que llegó) y
+   `actorOf(request)` para leer el `Actor`. Si solo exige sesión: `{ preHandler: app.requireActor }`.
+   Nunca se consulta el nombre de un rol. El caso de uso vuelve a comprobar la capacidad (segunda
+   barrera, también para futuros adaptadores como MCP).
+3. Si la ruta crea algo de negocio: cabecera `Idempotency-Key` obligatoria
+   (`headers: z.looseObject({ [idempotencyKeyHeader]: z.uuid() })`), `claimIdempotencyKey` con el
+   SHA-256 del cuerpo validado y el caso de uso con `resourceId` como id; `key_reused` → 422
+   `idempotency_key_reused` (ver `modules/platform/README.md` § Idempotencia).
+4. Registrarlo en `buildApp`, después de los plugins comunes; sus casos de uso llegan por las
    opciones del plugin, armados en la raíz de composición.
+
+## Auditorías
+
+| Ruta | Capacidad | Respuestas |
+|---|---|---|
+| `POST /api/audits` (`{ title }`, cabecera `Idempotency-Key`) | `audits:audit:create` | 201 `AuditDto`; el reintento con la misma clave y cuerpo devuelve la misma auditoría; 422 `idempotency_key_reused`; 400 `validation_failed` (clave ausente o no UUID, título fuera de 3 a 200) |
+| `GET /api/audits` | `audits:audit:read` | 200 `{ audits: AuditDto[] }`: las 200 más recientes en las que el actor participa |
+| `GET /api/audits/:auditId` | `audits:audit:read` | 200 `AuditDto`; 404 `not_found` si no existe, es de otra entidad o el actor no participa (sin distinguir) |
+
+La creación queda en la bitácora (`audits:audit:created`) con el `correlationId` de la solicitud.
 
 ## Errores
 
@@ -64,10 +81,13 @@ responde 500 y no entrega la cookie.
 
 ## Probar
 
-- Rutas: `src/app.test.ts` con `buildApp`, `inject()`, `createInMemoryPlatform()`
-  (`@app/platform/application/testing`) y `createFakeIdentityProvider()`. Una ruta de prueba se
+- Rutas: `src/app.test.ts` y `src/audit-routes.test.ts` con `buildApp`, `inject()`,
+  `createInMemoryPlatform()` (`@app/platform/application/testing`), `inMemoryDeps()` y
+  `createFakeIdentityProvider()`. Una ruta de prueba se
   registra en la propia prueba antes del primer `inject()`.
-- Con la base real: `src/api.int.test.ts` con `composePlatform` y el mismo proveedor falso.
+- Con la base real: `src/api.int.test.ts` con `composePlatform`, `composeAudits` y el mismo proveedor
+  falso; `src/audit-activity-log.contract.int.test.ts` corre el contrato de `AuditActivityLog` contra
+  el adaptador de la raíz.
 - A mano: `pnpm dev:up && pnpm db:setup && pnpm db:seed`, `pnpm dev:api` y `pnpm dev:web`, y abrir
   <http://localhost:5173> (usuario `auditor`, contraseña `KEYCLOAK_AUDITOR_PASSWORD`). El navegador
   llega a la API por el proxy de Vite, así que `PUBLIC_ORIGIN` es `http://localhost:5173` y los
