@@ -32,6 +32,7 @@ const rejected: [from: string, rule: string][] = [
   ['modules/a/contracts/imports-module-b.ts', 'no-cross-module'],
   ['modules/a/application/imports-module-b-by-name.ts', 'no-unresolvable'],
   ['apps/web/imports-application.ts', 'web-only-contracts'],
+  ['apps/web/imports-application.tsx', 'web-only-contracts'],
   ['apps/web/imports-kernel.ts', 'web-only-contracts'],
   ['apps/api/src/routes/imports-infrastructure.ts', 'api-infrastructure-only-root'],
   ['apps/api/src/routes/imports-domain.ts', 'api-no-domain'],
@@ -45,6 +46,7 @@ const accepted = [
   'modules/a/application/imports-domain.ts',
   'modules/a/infrastructure/imports-application.ts',
   'apps/web/imports-contracts.ts',
+  'apps/web/imports-component.tsx',
   'apps/api/src/composition-root.ts',
   'apps/api/src/routes/imports-application.ts',
 ];

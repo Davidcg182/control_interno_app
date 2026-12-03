@@ -135,3 +135,16 @@ Identificadores técnicos de `apps/api`. Cómo se usan: `apps/api/README.md`.
 |---|---|---|
 | Identificador de correlación | `correlationId` (cabecera `x-correlation-id`) | Une la respuesta con sus logs |
 | Error en formato estándar | `ProblemDetails` (`application/problem+json`) | RFC 9457, con `code` estable y `correlationId` |
+
+## Web
+
+Identificadores técnicos de `apps/web`. Cómo se usan: `apps/web/README.md`.
+
+| Español | Código | Nota |
+|---|---|---|
+| Página de inicio (sin sesión) | ruta `/` | Botón "Iniciar sesión" y mensaje de `login_error` |
+| Inicio con sesión | ruta `/home` | Bienvenida con los módulos visibles |
+| Página del módulo Auditorías | ruta `/audits` | La ruta de cada módulo es su clave |
+| Registro de módulos de la web | `moduleRegistry`, `ModuleEntry` | Clave del módulo → etiqueta, ícono y ruta; una clave que la web no conoce se ignora |
+| Error de la API leído por la web | `ApiProblem` | `status`, `code` y `correlationId` del cuerpo RFC 9457 |
+| Navegar fuera de la SPA | `navigateExternal` | Navegación completa del documento (login y cierre de sesión); se inyecta por el contexto del router |

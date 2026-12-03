@@ -9,7 +9,7 @@ export default defineConfig({
         test: {
           name: 'unit',
           include: ['{modules,packages,apps,tooling}/**/*.test.ts'],
-          exclude: ['**/node_modules/**', fixtures, '**/*.int.test.ts'],
+          exclude: ['**/node_modules/**', fixtures, '**/*.int.test.ts', 'apps/web/**'],
         },
       },
       {
@@ -21,6 +21,7 @@ export default defineConfig({
           testTimeout: 30_000,
         },
       },
+      'apps/web/vitest.config.ts',
     ],
   },
 });

@@ -78,12 +78,14 @@ module.exports = {
   ],
   options: {
     doNotFollow: { path: 'node_modules' },
-    exclude: { path: '(^|/)tooling/boundaries/fixtures/' },
+    exclude: { path: '((^|/)tooling/boundaries/fixtures/|^apps/web/dist/)' },
     tsPreCompilationDeps: true,
+    // Resolves the web's "@/" alias; only apps/web uses tsconfig paths.
+    tsConfig: { fileName: 'apps/web/tsconfig.json' },
     enhancedResolveOptions: {
       exportsFields: ['exports'],
       conditionNames: ['import', 'types', 'node', 'default'],
-      extensions: ['.ts', '.js'],
+      extensions: ['.ts', '.tsx', '.js'],
     },
   },
 };

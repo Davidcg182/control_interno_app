@@ -68,5 +68,7 @@ responde 500 y no entrega la cookie.
   (`@app/platform/application/testing`) y `createFakeIdentityProvider()`. Una ruta de prueba se
   registra en la propia prueba antes del primer `inject()`.
 - Con la base real: `src/api.int.test.ts` con `composePlatform` y el mismo proveedor falso.
-- A mano: `pnpm dev:up && pnpm db:setup && pnpm db:seed && pnpm dev:api` y abrir
-  <http://localhost:3000/api/auth/login> (usuario `auditor`, contraseña `KEYCLOAK_AUDITOR_PASSWORD`).
+- A mano: `pnpm dev:up && pnpm db:setup && pnpm db:seed`, `pnpm dev:api` y `pnpm dev:web`, y abrir
+  <http://localhost:5173> (usuario `auditor`, contraseña `KEYCLOAK_AUDITOR_PASSWORD`). El navegador
+  llega a la API por el proxy de Vite, así que `PUBLIC_ORIGIN` es `http://localhost:5173` y los
+  `POST` llevan ese `Origin`. Con curl, también por `http://localhost:5173/api/...`.

@@ -7,7 +7,7 @@
     "node": ">=24.12"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p apps/web",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -22,8 +22,11 @@
     "db:seed": "node --env-file-if-exists=.env apps/api/scripts/seed.ts",
     "dev:up": "docker compose up -d --wait",
     "dev:api": "node --env-file-if-exists=.env --watch apps/api/src/server.ts",
+    "dev:web": "pnpm --filter @app/web dev",
+    "build:web": "pnpm --filter @app/web build",
+    "e2e": "pnpm --filter @app/web exec playwright test",
     "sessions:purge": "node --env-file-if-exists=.env apps/api/scripts/purge-sessions.ts",
-    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm boundaries && pnpm test && pnpm check:extractor",
+    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm boundaries && pnpm test && pnpm build:web && pnpm check:extractor",
     "prepare": "simple-git-hooks"
   },
   "devDependencies": {
@@ -37,6 +40,7 @@
     "dependency-cruiser": "18.9.0",
     "eslint": "10.15.0",
     "eslint-config-prettier": "10.1.9",
+    "eslint-plugin-react-hooks": "7.1.1",
     "jiti": "2.7.0",
     "prettier": "3.10.1",
     "simple-git-hooks": "2.14.0",

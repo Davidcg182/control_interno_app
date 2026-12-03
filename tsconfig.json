@@ -17,5 +17,12 @@
     "types": ["node"]
   },
   "include": ["modules", "packages", "apps", "tooling", "*.ts"],
-  "exclude": ["node_modules", "**/node_modules", "tmp", "services", "tooling/**/fixtures"]
+  "exclude": [
+    "node_modules",
+    "**/node_modules",
+    "tmp",
+    "services",
+    "tooling/**/fixtures",
+    "apps/web"
+  ]
 }

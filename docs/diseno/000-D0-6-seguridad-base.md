@@ -59,3 +59,8 @@ Con el despliegue, **antes de entregar la Fase 1**:
 - `statement_timeout` del rol de aplicación en Postgres, para que una consulta colgada no retenga
   conexiones.
 - Cloud Scheduler → Cloud Run Job para `pnpm sessions:purge`.
+- Cabeceras de la SPA en Cloudflare (F0-06): `Content-Security-Policy` con `script-src 'self'` y
+  `frame-ancestors 'none'`, `X-Frame-Options: DENY`, HSTS y `X-Content-Type-Options: nosniff`. Un
+  `<meta>` de CSP no sirve: no admite `frame-ancestors`.
+- `/api/*` servido bajo el mismo dominio que la web (como el proxy de Vite en desarrollo), para
+  conservar la cookie `SameSite=Strict` y el chequeo de `Origin` sin CORS.
