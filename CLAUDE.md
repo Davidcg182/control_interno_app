@@ -63,6 +63,13 @@ El comportamiento de una librería se consulta, no se recuerda.
   su fragmento vigente; si no hay fuente, la IA responde "sin fuente".
 - **Datos personales:** los documentos reales se usan solo seudonimizados; nunca se versionan datos
   personales ni credenciales.
+- **Seguridad por defecto (D0-6).** App de gobierno expuesta a abuso: cada feature nace segura,
+  también en el MVP. Ningún token llega al navegador (sesión BFF con cookie `__Host-` `HttpOnly`,
+  `Secure`, `SameSite=Strict` y sesión revocable en Postgres); todo método que cambia datos exige
+  `Origin` propio; hay límite de solicitudes; los errores van en RFC 9457 sin detalles internos en
+  los 5xx; los logs no llevan secretos; toda llamada saliente tiene *timeout*; si algo no responde,
+  se niega (falla cerrado), y las escrituras de negocio son idempotentes. El detalle y lo pendiente
+  del despliegue: `docs/diseno/000-D0-6-seguridad-base.md`.
 - **Nada mantiene la base encendida sin necesidad.** Neon escala a cero: ningún proceso consulta en
   bucle ni usa `LISTEN/NOTIFY`, y los trabajos programados van en Cloud Scheduler → Cloud Run Job,
   nunca en `pg_cron`. Las tablas que crecen rápido nacen con su trabajo de depuración.

@@ -36,6 +36,14 @@ Los valores de enumeraciones van en `snake_case`; los tipos y clases en `PascalC
 | Historial de cambios por fila | `RecordChange` (tabla `record_changes`) | Quién creó o actualizó qué fila de qué tabla y cuándo. Lo viejo se archiva en BigQuery. Distinto de `ActivityLog` |
 | Archivo del historial de cambios | `RecordChangeArchive` | Puerto; adaptador hacia BigQuery |
 | Clave de idempotencia | `IdempotencyKey` (tabla `idempotency_keys`) | Clave, hash de la respuesta y vencimiento; se depura a diario |
+| Sesión de un usuario en la API | `Session` (tabla `sessions`) | Emisor, sujeto, usuario y tiempos; la base guarda el *hash* del token, nunca el token ni tokens del proveedor |
+| Reglas de vencimiento de la sesión | `SessionPolicy` | Inactividad (30 min), absoluto (8 h) y renovación de la última actividad (5 min) |
+| Almacén de sesiones | `SessionStore` | Puerto; adaptador Drizzle |
+| Iniciar / reanudar / cerrar sesión | `startSession`, `resumeSession`, `endSession` | Casos de uso; reanudar = token de la cookie → `Actor` |
+| Depurar sesiones vencidas | `purgeExpiredSessions` | Caso de uso del trabajo programado (`pnpm sessions:purge`) |
+| Proveedor de identidad | `IdentityProvider` | Puerto de `apps/api` (OIDC); adaptador con `openid-client` |
+| Transacción de inicio de sesión | `LoginTransaction` | `state`, `nonce`, verificador PKCE y `returnTo`, en una cookie firmada de 10 min |
+| Invitación | `Invitation` | Reservado para F0-12: correo + entidad + rol, vinculada a (emisor, sujeto) en el primer inicio de sesión |
 
 ## Datos y aislamiento
 
@@ -51,6 +59,8 @@ Identificadores técnicos de `packages/database`. Por qué y cómo se usan: `pac
 | Rol de la aplicación | `app_runtime` | Sin `BYPASSRLS` y sin ser dueño de nada |
 | Tabla de prueba del aislamiento | `isolation_probes` | Solo en pruebas; nunca en las migraciones reales |
 | Resolver una identidad sin contexto de entidad | `resolve_external_identity` | Función `SECURITY DEFINER`: emisor + sujeto → usuario y entidad; nada si no existe o está deshabilitado |
+| Resolver una sesión sin contexto de entidad | `resolve_session` | Función `SECURITY DEFINER`: *hash* exacto del token → la sesión |
+| Borrar las sesiones vencidas de todas las entidades | `purge_expired_sessions` | Función `SECURITY DEFINER`: recibe la inactividad máxima y devuelve cuántas borró |
 
 ## Módulo de Auditorías
 
@@ -109,3 +119,12 @@ Identificadores técnicos de `packages/database`. Por qué y cómo se usan: `pac
 | Recuperador de fragmentos | `ChunkRetriever.searchSimilar(query, filters)` |  |
 | Conjunto de evaluación | `EvalSet`, `EvalCase` |  |
 | Seudonimizar | `pseudonymize` |  |
+
+## API
+
+Identificadores técnicos de `apps/api`. Cómo se usan: `apps/api/README.md`.
+
+| Español | Código | Nota |
+|---|---|---|
+| Identificador de correlación | `correlationId` (cabecera `x-correlation-id`) | Une la respuesta con sus logs |
+| Error en formato estándar | `ProblemDetails` (`application/problem+json`) | RFC 9457, con `code` estable y `correlationId` |
