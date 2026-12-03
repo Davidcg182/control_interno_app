@@ -1,12 +1,15 @@
+import { createHash, randomBytes } from 'node:crypto';
 import { err, ok } from '@app/kernel/result';
 import type { Entity } from '../../domain/entity.ts';
 import type { Role } from '../../domain/role.ts';
 import type { RoleAssignment } from '../../domain/role-assignment.ts';
+import type { Session } from '../../domain/session.ts';
 import type { User } from '../../domain/user.ts';
 import type {
   EntityRepository,
   IdentityDirectory,
   RoleRepository,
+  SessionStore,
   UserRepository,
 } from '../ports.ts';
 import { provisionEntity } from '../provision-entity.ts';
@@ -19,6 +22,11 @@ export interface StoredIdentity {
   subject: string;
 }
 
+export interface StoredSession {
+  tokenHash: string;
+  session: Session;
+}
+
 export interface InMemoryPlatform {
   store: {
     entities: Entity[];
@@ -26,22 +34,29 @@ export interface InMemoryPlatform {
     users: User[];
     identities: StoredIdentity[];
     assignments: RoleAssignment[];
+    sessions: StoredSession[];
   };
   entities: EntityRepository;
   roles: RoleRepository;
   users: UserRepository;
   identities: IdentityDirectory;
+  sessions: SessionStore;
 }
+
+const hashOf = (token: string) => createHash('sha256').update(token).digest('hex');
 
 // Behaves like the Postgres adapters: reads are scoped to the given entity (as the RLS does),
 // role names are unique per entity and (issuer, subject) is unique across entities.
-export function createInMemoryPlatform(): InMemoryPlatform {
+export function createInMemoryPlatform(
+  options: { now: () => Date } = { now: () => new Date() },
+): InMemoryPlatform {
   const store: InMemoryPlatform['store'] = {
     entities: [],
     roles: [],
     users: [],
     identities: [],
     assignments: [],
+    sessions: [],
   };
   const isLinked = (issuer: string, subject: string) =>
     store.identities.some((i) => i.issuer === issuer && i.subject === subject);
@@ -68,6 +83,10 @@ export function createInMemoryPlatform(): InMemoryPlatform {
         store.roles
           .filter((r) => r.entityId === entityId && roleIds.includes(r.id))
           .map((r) => r.id),
+      ),
+    findIdByName: (entityId, name) =>
+      Promise.resolve(
+        store.roles.find((r) => r.entityId === entityId && r.name === name)?.id ?? null,
       ),
     capabilitiesOfUser: (entityId, userId) => {
       const roleIds = store.assignments
@@ -121,7 +140,44 @@ export function createInMemoryPlatform(): InMemoryPlatform {
     },
   };
 
-  return { store, entities, roles, users, identities };
+  const isTarget = (entityId: string, sessionId: string) => (stored: StoredSession) =>
+    stored.session.entityId === entityId && stored.session.id === sessionId;
+
+  const sessions: SessionStore = {
+    open: (session) => {
+      const token = randomBytes(32).toString('base64url');
+      store.sessions.push({ tokenHash: hashOf(token), session });
+      return Promise.resolve(token);
+    },
+    findByToken: (token) => {
+      const tokenHash = hashOf(token);
+      return Promise.resolve(
+        store.sessions.find((s) => s.tokenHash === tokenHash)?.session ?? null,
+      );
+    },
+    touch: (entityId, sessionId, at) => {
+      store.sessions = store.sessions.map((stored) =>
+        isTarget(entityId, sessionId)(stored)
+          ? { ...stored, session: stored.session.touchedAt(at) }
+          : stored,
+      );
+      return Promise.resolve();
+    },
+    remove: (entityId, sessionId) => {
+      store.sessions = store.sessions.filter((stored) => !isTarget(entityId, sessionId)(stored));
+      return Promise.resolve();
+    },
+    purgeExpired: (idleTimeoutMs) => {
+      const now = options.now();
+      const expired = (s: Session) =>
+        now.getTime() - s.lastSeenAt.getTime() >= idleTimeoutMs || now >= s.expiresAt;
+      const before = store.sessions.length;
+      store.sessions = store.sessions.filter((stored) => !expired(stored.session));
+      return Promise.resolve(before - store.sessions.length);
+    },
+  };
+
+  return { store, entities, roles, users, identities, sessions };
 }
 
 export async function plantEntity(platform: InMemoryPlatform, name: string): Promise<string> {

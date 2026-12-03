@@ -2,6 +2,7 @@ import type { Result } from '@app/kernel/result';
 import type { Entity } from '../domain/entity.ts';
 import type { ExternalIdentity } from '../domain/external-identity.ts';
 import type { Role } from '../domain/role.ts';
+import type { Session } from '../domain/session.ts';
 import type { User } from '../domain/user.ts';
 
 // Every method that reads or writes entity data takes the entity: adapters filter by it and
@@ -14,6 +15,7 @@ export interface EntityRepository {
 export interface RoleRepository {
   save(role: Role): Promise<Result<void, 'duplicate_role_name'>>;
   findExistingIds(entityId: string, roleIds: readonly string[]): Promise<string[]>;
+  findIdByName(entityId: string, name: string): Promise<string | null>;
   capabilitiesOfUser(entityId: string, userId: string): Promise<string[]>;
 }
 
@@ -35,4 +37,14 @@ export interface UserRepository {
 // Answers only for an active user's exact (issuer, subject) pair: it cannot list anything.
 export interface IdentityDirectory {
   resolve(issuer: string, subject: string): Promise<{ userId: string; entityId: string } | null>;
+}
+
+// Issues the token and keeps only its hash. findByToken and purgeExpired run without entity context
+// (bounded SECURITY DEFINER functions); touch and remove take the entity like every other port.
+export interface SessionStore {
+  open(session: Session): Promise<string>;
+  findByToken(token: string): Promise<Session | null>;
+  touch(entityId: string, sessionId: string, at: Date): Promise<void>;
+  remove(entityId: string, sessionId: string): Promise<void>;
+  purgeExpired(idleTimeoutMs: number): Promise<number>;
 }

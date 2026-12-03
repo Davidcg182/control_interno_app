@@ -6,12 +6,14 @@
   "exports": {
     "./contracts": "./contracts/index.ts",
     "./application": "./application/index.ts",
+    "./application/testing": "./application/testing/index.ts",
     "./infrastructure": "./infrastructure/index.ts"
   },
   "dependencies": {
     "@app/database": "workspace:*",
     "@app/kernel": "workspace:*",
     "@casl/ability": "7.1.4",
-    "drizzle-orm": "1.0.0-rc.6"
+    "drizzle-orm": "1.0.0-rc.6",
+    "zod": "4.6.7"
   }
 }

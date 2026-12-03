@@ -1,5 +1,14 @@
 import { entityScopedTable } from '@app/database/schema';
-import { foreignKey, pgEnum, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import {
+  foreignKey,
+  index,
+  pgEnum,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
 
 // Foreign keys skip RLS, so every reference carries entity_id: a row of entity A can never point
 // at a user or role of entity B, even if it knows the id.
@@ -95,5 +104,31 @@ export const userRoles = entityScopedTable(
       columns: [t.roleId, t.entityId],
       foreignColumns: [roles.id, roles.entityId],
     }),
+  ],
+);
+
+const instant = (name: string) => timestamp(name, { withTimezone: true }).notNull();
+
+// Only the SHA-256 of the token is stored: a leaked copy of the table opens no session.
+export const sessions = entityScopedTable(
+  'sessions',
+  {
+    id: uuid('id').primaryKey(),
+    tokenHash: text('token_hash').notNull(),
+    userId: uuid('user_id').notNull(),
+    issuer: text('issuer').notNull(),
+    subject: text('subject').notNull(),
+    createdAt: instant('created_at'),
+    lastSeenAt: instant('last_seen_at'),
+    expiresAt: instant('expires_at'),
+  },
+  (t) => [
+    unique('sessions_token_hash_unique').on(t.tokenHash),
+    foreignKey({
+      name: 'sessions_user_fk',
+      columns: [t.userId, t.entityId],
+      foreignColumns: [users.id, users.entityId],
+    }),
+    index('sessions_last_seen_at_idx').on(t.lastSeenAt),
   ],
 );

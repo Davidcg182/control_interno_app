@@ -86,11 +86,13 @@ Una migración a mano: `pnpm --filter @app/database exec drizzle-kit generate --
 
 ## Funciones `SECURITY DEFINER`
 
-Solo cuando la aplicación necesita leer algo antes de conocer la entidad (hoy,
-`resolve_external_identity` para el inicio de sesión). Corren como su dueño (`app_owner`), que salta
+Solo cuando la aplicación necesita leer algo antes de conocer la entidad o cruzar entidades (hoy,
+`resolve_external_identity` para el inicio de sesión, `resolve_session` para cada solicitud y
+`purge_expired_sessions` para el trabajo de depuración). Corren como su dueño (`app_owner`), que salta
 el RLS, así que se escriben acotadas y en una migración a mano:
 
-- Responden a una pregunta exacta y no listan (una pareja emisor + sujeto → una fila o ninguna).
+- Responden a una pregunta exacta y no listan (una pareja emisor + sujeto → una fila o ninguna), o
+  solo tocan lo que ya está vencido.
 - `SET search_path = public, pg_temp` y nombres calificados (`public.users`).
 - `REVOKE ALL ON FUNCTION … FROM PUBLIC` y `GRANT EXECUTE … TO app_runtime` en la misma migración.
 

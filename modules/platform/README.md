@@ -7,17 +7,19 @@ porqué: `docs/diseno/003-F0-03-plataforma-roles-capacidades.md`.
 
 | Carpeta | Qué hay |
 |---|---|
-| `domain/` | `Capability` (formato y comodines de CASL prohibidos), `Entity`, `User` (`UserStatus`), `ExternalIdentity`, `Role` (valida contra los catálogos), `RoleAssignment`, `ModuleCatalog` |
-| `application/` | Puertos (`ports.ts`, `access-policy.ts`), `Actor` y un caso de uso por archivo. `testing/` tiene el falso en memoria, que respeta la entidad como el RLS |
-| `infrastructure/` | `platform.schema.ts` (seis tablas), repositorios Drizzle, `postgres-identity-directory.ts` y `casl-access-policy.ts` |
-| `contracts/` | `ActorDto` |
+| `domain/` | `Capability` (formato y comodines de CASL prohibidos), `Entity`, `User` (`UserStatus`), `ExternalIdentity`, `Role` (valida contra los catálogos), `RoleAssignment`, `ModuleCatalog`, `Session` (`sessionPolicy`) |
+| `application/` | Puertos (`ports.ts`, `access-policy.ts`), `Actor` y un caso de uso por archivo. `testing/` (publicado como `@app/platform/application/testing`) tiene el falso en memoria, que respeta la entidad como el RLS, y ayudas para sesiones (`fakeClock`, `plantActiveUser`) |
+| `infrastructure/` | `platform.schema.ts` (siete tablas), repositorios Drizzle, `drizzle-session-store.ts`, `postgres-identity-directory.ts` y `casl-access-policy.ts` |
+| `contracts/` | `actorSchema` (Zod) y `ActorDto` inferido de él |
 
 `application/` no importa paquetes npm (regla `application-no-npm`): CASL y Drizzle solo viven en
 `infrastructure/`.
 
 ## Cómo se resuelve una solicitud
 
-1. La API valida el token (F0-05) y obtiene emisor y sujeto.
+1. Al iniciar sesión, la API completa el flujo OIDC (F0-05) y llama a `startSession` con emisor y
+   sujeto; en cada solicitud, `resumeSession` recibe el token de la cookie y lee la sesión con
+   `resolve_session` (sin contexto de entidad, solo el *hash* exacto).
 2. `resolveActor` llama a `IdentityDirectory.resolve`, que usa la función
    `resolve_external_identity`: sin contexto de entidad, devuelve usuario y entidad de esa pareja
    exacta si el usuario está activo.
@@ -25,6 +27,16 @@ porqué: `docs/diseno/003-F0-03-plataforma-roles-capacidades.md`.
    las que ningún catálogo publica y deriva los módulos visibles de `<module>:access`.
 4. Quien autoriza pregunta a `AccessPolicy.can(actor, capability, subject?)`; nadie consulta el
    nombre de un rol.
+
+## Sesiones
+
+`startSession` resuelve el `Actor` y abre una `Session`; el adaptador emite un token de 256 bits y
+guarda solo su SHA-256. `resumeSession` rechaza sin consultar un token mal formado, borra la sesión
+vencida (30 min de inactividad u 8 h absolutas) o la de un usuario que ya no resuelve (deshabilitado),
+vuelve a resolver el `Actor` en cada solicitud (capacidades frescas) y renueva la última actividad
+como máximo cada 5 min. `endSession` es idempotente. `purgeExpiredSessions` borra las vencidas de
+todas las entidades con `purge_expired_sessions`; lo corre `pnpm sessions:purge` (Cloud Run Job al
+desplegar). La sesión no guarda tokens del proveedor.
 
 ## Operaciones de administración
 

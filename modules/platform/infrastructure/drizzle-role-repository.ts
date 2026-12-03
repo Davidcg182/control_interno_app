@@ -27,6 +27,15 @@ export function createDrizzleRoleRepository(db: Database): RoleRepository {
       );
       return rows.map((row) => row.id);
     },
+    findIdByName: async (entityId, name) => {
+      const [row] = await withEntityContext(db, entityId, (tx) =>
+        tx
+          .select({ id: roles.id })
+          .from(roles)
+          .where(and(eq(roles.entityId, entityId), eq(roles.name, name))),
+      );
+      return row?.id ?? null;
+    },
     capabilitiesOfUser: async (entityId, userId) => {
       const rows = await withEntityContext(db, entityId, (tx) =>
         tx
