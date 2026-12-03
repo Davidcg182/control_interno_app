@@ -20,10 +20,23 @@ export class ApiProblem extends Error {
 export const isUnauthorized = (error: unknown): boolean =>
   error instanceof ApiProblem && error.status === 401;
 
-async function request<T>(method: 'GET' | 'POST', path: string, schema: z.ZodType<T>) {
+interface RequestOptions {
+  body?: unknown;
+  headers?: Record<string, string>;
+}
+
+async function request<T>(
+  method: 'GET' | 'POST',
+  path: string,
+  schema: z.ZodType<T>,
+  options: RequestOptions = {},
+) {
+  const hasBody = options.body !== undefined;
   const response = await fetch(new URL(path, window.location.origin), {
     method,
     credentials: 'same-origin',
+    headers: { ...(hasBody ? { 'content-type': 'application/json' } : {}), ...options.headers },
+    ...(hasBody ? { body: JSON.stringify(options.body) } : {}),
   });
   const correlationId = response.headers.get('x-correlation-id');
   const body: unknown = await response.json();
@@ -38,4 +51,5 @@ async function request<T>(method: 'GET' | 'POST', path: string, schema: z.ZodTyp
 
 export const getJson = <T>(path: string, schema: z.ZodType<T>) => request('GET', path, schema);
 
-export const postJson = <T>(path: string, schema: z.ZodType<T>) => request('POST', path, schema);
+export const postJson = <T>(path: string, schema: z.ZodType<T>, options?: RequestOptions) =>
+  request('POST', path, schema, options);

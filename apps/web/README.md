@@ -7,7 +7,7 @@ las reglas de seguridad: `docs/diseno/000-D0-6-seguridad-base.md`.
 
 ## Reglas
 
-- **Solo importa `contracts`** de los módulos (`@app/platform/contracts`); la regla
+- **Solo importa `contracts`** de los módulos (`@app/platform/contracts`, `@app/audits/contracts`); la regla
   `web-only-contracts` de `pnpm boundaries` lo verifica. Nada de `application`, `infrastructure` ni
   `packages/`.
 - **Ningún token en el navegador**: la sesión es la cookie `__Host-session` (`HttpOnly`) que pone la
@@ -24,7 +24,8 @@ las reglas de seguridad: `docs/diseno/000-D0-6-seguridad-base.md`.
 | `src/main.tsx` | Arranque: `createApp` con `navigateExternal = window.location.assign` |
 | `src/app.tsx` | `createApp({ navigateExternal, history? })` → `{ router, queryClient }` y `<App />`. Un 401 sobre datos que ya estaban cargados (sesión vencida o revocada) limpia la caché y vuelve a `/` |
 | `src/router-context.ts` | Contexto del router: `queryClient` y `navigateExternal` |
-| `src/api/client.ts` | `getJson` / `postJson` del mismo origen y `ApiProblem` (`status`, `code`, `correlationId` de la cabecera `x-correlation-id`) |
+| `src/api/client.ts` | `getJson` / `postJson(path, schema, { body?, headers? })` del mismo origen (cuerpo JSON con `content-type: application/json`) y `ApiProblem` (`status`, `code`, `correlationId` de la cabecera `x-correlation-id`) |
+| `src/api/audits.ts` | `auditsQueryOptions`, `auditQueryOptions(id)` (sin consultas al enfocar la ventana), `createAudit(title, idempotencyKey)` y las etiquetas en español del tipo y del papel |
 | `src/api/session.ts` | `meQueryOptions` (`GET /api/me`, sin consultas en bucle ni al enfocar la ventana), `useActor()` y `logout()` |
 | `src/routes/` | Rutas por archivo; el plugin genera `src/routeTree.gen.ts` (versionado, fuera de ESLint y Prettier) |
 | `src/modules/registry.ts` | `moduleRegistry`: clave del módulo → etiqueta, ícono y ruta |
@@ -38,7 +39,11 @@ las reglas de seguridad: `docs/diseno/000-D0-6-seguridad-base.md`.
 | `/` | Sin sesión: "Iniciar sesión" (enlace a `/api/auth/login?returnTo=…`) y el aviso de `login_error` (`not_registered`, `failed`; otro valor se ignora). Con sesión, redirige a `/home` |
 | `_authenticated` | Diseño sin segmento: exige sesión en `beforeLoad` (sin sesión → `/?returnTo=<ruta>`) y pinta el marco |
 | `/home` | Módulos visibles o "No tienes módulos asignados." |
-| `/audits` | Módulo Auditorías; "Sin acceso" si `audits` no está en `actor.modules` |
+| `/audits` | Auditorías en las que el actor participa (título, tipo, papel y fecha) o "Aún no tienes auditorías."; botón "Nueva auditoría" solo con `audits:audit:create` |
+| `/audits/new` | Campo "Título" y "Crear auditoría". Cada intento lleva una `Idempotency-Key` (`crypto.randomUUID()`): "Reintentar" reenvía la misma clave; otro título, otra. Al crear, siembra el detalle en la caché, descarta la lista (para no mostrar una copia sin la auditoría nueva) y navega al detalle |
+| `/audits/$auditId` | Título, tipo, papel del actor y fecha; un 404 muestra "No encontramos esta auditoría." |
+
+Las tres rutas de `/audits` pintan "Sin acceso" si `audits` no está en `actor.modules`.
 
 ## Agregar un módulo a la navegación
 
@@ -55,10 +60,11 @@ verificación CSRF. `PUBLIC_ORIGIN` debe ser `http://localhost:5173`. Componente
 
 ## Probar
 
-- `src/app.test.tsx` (proyecto `web` de Vitest, jsdom): monta el router real con
+- `src/app.test.tsx` y `src/audits.test.tsx` (proyecto `web` de Vitest, jsdom): monta el router real con
   `createMemoryHistory` y responde la API con MSW (`src/test/setup.ts`, `server.use(...)` en cada
   prueba). Se prueba lo que el usuario ve y la solicitud que salió, no los componentes internos.
-- `pnpm e2e`: el recorrido de sesión con Keycloak real. Antes: `pnpm dev:up && pnpm db:setup &&
+- `pnpm e2e`: el recorrido de sesión (`e2e/session.spec.ts`) y el de crear una auditoría vacía
+  (`e2e/audits.spec.ts`, criterio de salida de la Fase 0) con Keycloak real. Antes: `pnpm dev:up && pnpm db:setup &&
   pnpm db:seed` y, una vez, `pnpm --filter @app/web exec playwright install chromium`. Levanta la
   API y Vite si no están arriba. Lee `KEYCLOAK_AUDITOR_PASSWORD` del `.env`. No corre en
   `pnpm check` ni en la integración continua (necesita Keycloak).

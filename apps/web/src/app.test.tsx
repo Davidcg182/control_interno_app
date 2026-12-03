@@ -119,13 +119,14 @@ describe('module navigation', () => {
     signedInWith([]);
     renderApp('/audits');
     expect(await screen.findByText('Sin acceso')).toBeTruthy();
-    expect(screen.queryByText('Aquí llegarán tus auditorías.')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Auditorías' })).toBeNull();
   });
 
   it('shows the audits page to a user with the module', async () => {
     signedInWith(['audits']);
+    server.use(http.get('/api/audits', () => HttpResponse.json({ audits: [] })));
     renderApp('/audits');
-    expect(await screen.findByText('Aquí llegarán tus auditorías.')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Auditorías' })).toBeTruthy();
   });
 });
 

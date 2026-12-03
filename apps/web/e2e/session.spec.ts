@@ -18,7 +18,7 @@ test('an auditor signs in through the API, sees only Audits and signs out', asyn
     await expect(page).toHaveURL('/audits');
     const moduleNav = page.getByRole('navigation', { name: 'Módulos' });
     await expect(moduleNav.getByRole('link')).toHaveText(['Auditorías']);
-    await expect(page.getByText('Aquí llegarán tus auditorías.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Auditorías' })).toBeVisible();
   });
 
   await test.step('the session cookie is out of reach of scripts', async () => {

@@ -13,6 +13,8 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as AuthenticatedHomeRouteImport } from './routes/_authenticated/home'
 import { Route as AuthenticatedAuditsIndexRouteImport } from './routes/_authenticated/audits/index'
+import { Route as AuthenticatedAuditsAuditIdRouteImport } from './routes/_authenticated/audits/$auditId'
+import { Route as AuthenticatedAuditsNewRouteImport } from './routes/_authenticated/audits/new'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -34,15 +36,30 @@ const AuthenticatedAuditsIndexRoute =
     path: '/audits/',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedAuditsAuditIdRoute =
+  AuthenticatedAuditsAuditIdRouteImport.update({
+    id: '/audits/$auditId',
+    path: '/audits/$auditId',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedAuditsNewRoute = AuthenticatedAuditsNewRouteImport.update({
+  id: '/audits/new',
+  path: '/audits/new',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/home': typeof AuthenticatedHomeRoute
+  '/audits/$auditId': typeof AuthenticatedAuditsAuditIdRoute
+  '/audits/new': typeof AuthenticatedAuditsNewRoute
   '/audits/': typeof AuthenticatedAuditsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/home': typeof AuthenticatedHomeRoute
+  '/audits/$auditId': typeof AuthenticatedAuditsAuditIdRoute
+  '/audits/new': typeof AuthenticatedAuditsNewRoute
   '/audits': typeof AuthenticatedAuditsIndexRoute
 }
 export interface FileRoutesById {
@@ -50,18 +67,22 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/_authenticated/home': typeof AuthenticatedHomeRoute
+  '/_authenticated/audits/$auditId': typeof AuthenticatedAuditsAuditIdRoute
+  '/_authenticated/audits/new': typeof AuthenticatedAuditsNewRoute
   '/_authenticated/audits/': typeof AuthenticatedAuditsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/home' | '/audits/'
+  fullPaths: '/' | '/home' | '/audits/$auditId' | '/audits/new' | '/audits/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/home' | '/audits'
+  to: '/' | '/home' | '/audits/$auditId' | '/audits/new' | '/audits'
   id:
     | '__root__'
     | '/'
     | '/_authenticated'
     | '/_authenticated/home'
+    | '/_authenticated/audits/$auditId'
+    | '/_authenticated/audits/new'
     | '/_authenticated/audits/'
   fileRoutesById: FileRoutesById
 }
@@ -100,16 +121,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAuditsIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/audits/$auditId': {
+      id: '/_authenticated/audits/$auditId'
+      path: '/audits/$auditId'
+      fullPath: '/audits/$auditId'
+      preLoaderRoute: typeof AuthenticatedAuditsAuditIdRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/audits/new': {
+      id: '/_authenticated/audits/new'
+      path: '/audits/new'
+      fullPath: '/audits/new'
+      preLoaderRoute: typeof AuthenticatedAuditsNewRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
   }
 }
 
 interface AuthenticatedRouteChildren {
   AuthenticatedHomeRoute: typeof AuthenticatedHomeRoute
+  AuthenticatedAuditsAuditIdRoute: typeof AuthenticatedAuditsAuditIdRoute
+  AuthenticatedAuditsNewRoute: typeof AuthenticatedAuditsNewRoute
   AuthenticatedAuditsIndexRoute: typeof AuthenticatedAuditsIndexRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedHomeRoute: AuthenticatedHomeRoute,
+  AuthenticatedAuditsAuditIdRoute: AuthenticatedAuditsAuditIdRoute,
+  AuthenticatedAuditsNewRoute: AuthenticatedAuditsNewRoute,
   AuthenticatedAuditsIndexRoute: AuthenticatedAuditsIndexRoute,
 }
 
