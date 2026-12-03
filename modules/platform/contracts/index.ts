@@ -8,3 +8,7 @@ export const actorSchema = z.object({
 });
 
 export type ActorDto = z.infer<typeof actorSchema>;
+
+export const logoutResponseSchema = z.object({ logoutUrl: z.url() });
+
+export type LogoutResponseDto = z.infer<typeof logoutResponseSchema>;

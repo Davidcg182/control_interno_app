@@ -1,3 +1,4 @@
+import { logoutResponseSchema } from '@app/platform/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -91,7 +92,7 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRoutesOptions> = (app, option
 
   app.post(
     '/api/auth/logout',
-    { config, schema: { response: { 200: z.object({ logoutUrl: z.url() }) } } },
+    { config, schema: { response: { 200: logoutResponseSchema } } },
     async (request, reply) => {
       await sessions.endSession({
         token: request.cookies[sessionCookie] ?? '',
