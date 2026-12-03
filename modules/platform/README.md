@@ -7,9 +7,9 @@ porqué: `docs/diseno/003-F0-03-plataforma-roles-capacidades.md`.
 
 | Carpeta | Qué hay |
 |---|---|
-| `domain/` | `Capability` (formato y comodines de CASL prohibidos), `Entity`, `User` (`UserStatus`), `ExternalIdentity`, `Role` (valida contra los catálogos), `RoleAssignment`, `ModuleCatalog`, `Session` (`sessionPolicy`) |
-| `application/` | Puertos (`ports.ts`, `access-policy.ts`), `Actor` y un caso de uso por archivo. `testing/` (publicado como `@app/platform/application/testing`) tiene el falso en memoria, que respeta la entidad como el RLS, y ayudas para sesiones (`fakeClock`, `plantActiveUser`) |
-| `infrastructure/` | `platform.schema.ts` (siete tablas), repositorios Drizzle, `drizzle-session-store.ts`, `postgres-identity-directory.ts` y `casl-access-policy.ts` |
+| `domain/` | `Capability` (formato y comodines de CASL prohibidos), `Entity`, `User` (`UserStatus`), `ExternalIdentity`, `Role` (valida contra los catálogos), `RoleAssignment`, `ModuleCatalog`, `Session` (`sessionPolicy`), `ActivityLogEntry` |
+| `application/` | Puertos (`ports.ts`, `access-policy.ts`), `Actor` y un caso de uso por archivo. `testing/` (publicado como `@app/platform/application/testing`) tiene el falso en memoria, que respeta la entidad como el RLS, y ayudas para sesiones (`fakeClock`, `plantActiveUser`). `testing/activity-log-contract.ts` es la prueba de contrato del puerto `ActivityLog` |
+| `infrastructure/` | `platform.schema.ts` (ocho tablas), repositorios Drizzle, `drizzle-session-store.ts`, `drizzle-activity-log.ts`, `postgres-identity-directory.ts` y `casl-access-policy.ts` |
 | `contracts/` | `actorSchema` (Zod) y `ActorDto` inferido de él |
 
 `application/` no importa paquetes npm (regla `application-no-npm`): CASL y Drizzle solo viven en
@@ -38,6 +38,29 @@ como máximo cada 5 min. `endSession` es idempotente. `purgeExpiredSessions` bor
 todas las entidades con `purge_expired_sessions`; lo corre `pnpm sessions:purge` (Cloud Run Job al
 desplegar). La sesión no guarda tokens del proveedor.
 
+## Bitácora
+
+`ActivityLog` guarda quién hizo qué, sin que nadie pueda editarlo ni borrarlo (la tabla
+`activity_log_entries` lo impide también al dueño de la base; ver `packages/database/README.md`). El
+porqué: `docs/diseno/005-F0-04-bitacora-solo-escritura.md`.
+
+- **Acción**: `<module>:<resource>:<event>`, con el módulo como prefijo y el evento en participio
+  (`platform:session:started`, `audits:audit:created`). Cada feature declara los suyos.
+- **`recordedBy` y `origin`**: `recordedBy` es el usuario (de la misma entidad) que registra;
+  `origin` es a quién se atribuye el contenido: `user`, `ai` o `auditee`.
+- **`subject`** (opcional): `{ type, id }` del objeto de la acción; `correlationId` (opcional) une la
+  entrada con los logs de la solicitud. Nunca nombres, correos, IP ni contenido.
+- **`occurredAt`** lo fija la base; la aplicación no lo envía.
+- **Idempotente por `id`**: el llamador genera el `id` (`newId()`); registrar el mismo `id` dos veces
+  deja una entrada. Una entrada mal formada lanza `TypeError` (es un error de programación).
+- **Falla cerrado**: primero la escritura de negocio, luego la bitácora en su propia transacción; si
+  la bitácora falla, la solicitud falla, y el reintento con el mismo `id` completa lo que faltó.
+
+Hoy registran `startSession` (`platform:session:started`) y `endSession` (`platform:session:ended`).
+Otro módulo no importa `platform`: declara su propio puerto (por ejemplo, `AuditActivityLog`) y la
+raíz de composición lo conecta a `recordActivity` de `composePlatform`, con su prueba de contrato del
+lado del consumidor.
+
 ## Operaciones de administración
 
 `provisionEntity`, `createRole`, `registerUser`, `linkExternalIdentity` y `disableUser` son del
@@ -63,3 +86,5 @@ Quitar una capacidad del catálogo la apaga en todos los roles guardados sin mig
 - Casos de uso: `application/*.test.ts` con `createInMemoryPlatform()`.
 - Adaptadores: `infrastructure/*.int.test.ts` contra Postgres real (arnés `@app/database/testing`),
   incluida la prueba de dos alcaldías.
+- Contrato de un puerto: una suite en `application/testing/` que corre contra el falso
+  (`application/*.contract.test.ts`) y contra el adaptador (`infrastructure/*.contract.int.test.ts`).

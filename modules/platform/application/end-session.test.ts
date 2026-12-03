@@ -27,13 +27,46 @@ describe('endSession', () => {
     const token = await login('sub-ana');
     const other = await login('sub-ana');
 
-    await endSession({ sessions: platform.sessions }, { token });
-    await endSession({ sessions: platform.sessions }, { token });
-    await endSession({ sessions: platform.sessions }, { token: 'not a token' });
+    await endSession(platform, { token });
+    await endSession(platform, { token });
+    await endSession(platform, { token: 'not a token' });
 
     expect(platform.store.sessions.map((s) => s.tokenHash)).toHaveLength(1);
     expect(await platform.sessions.findByToken(other)).not.toBeNull();
     expect(await platform.sessions.findByToken(token)).toBeNull();
+  });
+});
+
+describe('endSession in the activity log', () => {
+  it('records platform:session:ended by the user, about the session, with the correlation id', async () => {
+    const { platform, clock, login } = setup();
+    const ana = await plantActiveUser(platform, 'A', 'sub-ana');
+    const token = await login('sub-ana');
+    const [stored] = platform.store.sessions;
+
+    await endSession(platform, { token, correlationId: 'req-logout-01' });
+
+    expect(platform.store.activityEntries.at(-1)).toEqual({
+      id: expect.any(String) as string,
+      entityId: ana.entityId,
+      recordedBy: ana.userId,
+      origin: 'user',
+      action: 'platform:session:ended',
+      subject: { type: 'session', id: stored?.session.id },
+      correlationId: 'req-logout-01',
+      occurredAt: clock.now(),
+    });
+  });
+
+  it.each([
+    ['a malformed token', 'not a token'],
+    ['an unknown token', 'a'.repeat(43)],
+  ])('records nothing for %s', async (_case, token) => {
+    const { platform } = setup();
+
+    await endSession(platform, { token });
+
+    expect(platform.store.activityEntries).toEqual([]);
   });
 });
 

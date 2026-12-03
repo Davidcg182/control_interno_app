@@ -98,6 +98,23 @@ el RLS, así que se escriben acotadas y en una migración a mano:
 
 `verify-roles` falla si una función de `public` incumple los dos últimos puntos.
 
+## Tablas de solo escritura
+
+Una tabla que nadie debe editar ni borrar (hoy, `activity_log_entries`) se crea con
+`entityScopedTable` y, en una migración a mano aparte, se cierra así:
+
+- `REVOKE UPDATE, DELETE ON public.<tabla> FROM app_runtime` (los privilegios por defecto los dieron;
+  `TRUNCATE` nunca se otorgó). La aplicación recibe `42501`.
+- Triggers `BEFORE UPDATE OR DELETE … FOR EACH ROW` y `BEFORE TRUNCATE … FOR EACH STATEMENT` con
+  `public.reject_mutation()`, genérica: rechaza con `2F003` (`prohibited_sql_statement_attempted`)
+  también al dueño. Solo una migración que quite los triggers puede cambiar una fila, y eso se ve en
+  la revisión del historial de migraciones.
+- Si la tabla lleva la hora del hecho, un trigger `BEFORE INSERT` la fija con `now()` (hora de la
+  transacción) para que nadie pueda antedatar (`public.stamp_occurred_at()` en la bitácora).
+
+Las funciones de trigger son `SECURITY INVOKER` con `search_path` fijo y `REVOKE ALL … FROM PUBLIC`:
+Postgres no comprueba `EXECUTE` al disparar un trigger, solo al crearlo.
+
 ## Consultar
 
 Toda consulta de la aplicación va dentro de `withEntityContext`, que abre una transacción y fija

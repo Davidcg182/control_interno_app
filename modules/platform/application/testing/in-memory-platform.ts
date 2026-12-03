@@ -1,11 +1,13 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { err, ok } from '@app/kernel/result';
+import type { RecordedActivity } from '../../domain/activity-log-entry.ts';
 import type { Entity } from '../../domain/entity.ts';
 import type { Role } from '../../domain/role.ts';
 import type { RoleAssignment } from '../../domain/role-assignment.ts';
 import type { Session } from '../../domain/session.ts';
 import type { User } from '../../domain/user.ts';
 import type {
+  ActivityLog,
   EntityRepository,
   IdentityDirectory,
   RoleRepository,
@@ -35,18 +37,21 @@ export interface InMemoryPlatform {
     identities: StoredIdentity[];
     assignments: RoleAssignment[];
     sessions: StoredSession[];
+    activityEntries: RecordedActivity[];
   };
   entities: EntityRepository;
   roles: RoleRepository;
   users: UserRepository;
   identities: IdentityDirectory;
   sessions: SessionStore;
+  activityLog: ActivityLog;
 }
 
 const hashOf = (token: string) => createHash('sha256').update(token).digest('hex');
 
 // Behaves like the Postgres adapters: reads are scoped to the given entity (as the RLS does),
-// role names are unique per entity and (issuer, subject) is unique across entities.
+// role names are unique per entity, (issuer, subject) is unique across entities and an activity
+// entry must be recorded by a user of its entity (the composite foreign key).
 export function createInMemoryPlatform(
   options: { now: () => Date } = { now: () => new Date() },
 ): InMemoryPlatform {
@@ -57,6 +62,7 @@ export function createInMemoryPlatform(
     identities: [],
     assignments: [],
     sessions: [],
+    activityEntries: [],
   };
   const isLinked = (issuer: string, subject: string) =>
     store.identities.some((i) => i.issuer === issuer && i.subject === subject);
@@ -177,7 +183,28 @@ export function createInMemoryPlatform(
     },
   };
 
-  return { store, entities, roles, users, identities, sessions };
+  const activityLog: ActivityLog = {
+    record: (entry) => {
+      if (!store.users.some((u) => u.entityId === entry.entityId && u.id === entry.recordedBy)) {
+        return Promise.reject(new Error('recorded_by is not a user of the entity'));
+      }
+      if (!store.activityEntries.some((stored) => stored.id === entry.id)) {
+        store.activityEntries.push({ ...entry.toProps(), occurredAt: options.now() });
+      }
+      return Promise.resolve();
+    },
+    listBySubject: (entityId, subject) =>
+      Promise.resolve(
+        store.activityEntries.filter(
+          (e) =>
+            e.entityId === entityId &&
+            e.subject?.type === subject.type &&
+            e.subject.id === subject.id,
+        ),
+      ),
+  };
+
+  return { store, entities, roles, users, identities, sessions, activityLog };
 }
 
 export async function plantEntity(platform: InMemoryPlatform, name: string): Promise<string> {

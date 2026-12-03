@@ -64,6 +64,14 @@ async function login(subject: string): Promise<string> {
 
 const me = (cookie: string) => app.inject({ method: 'GET', url: '/api/me', headers: { cookie } });
 
+const activityOf = async (userId: string) => {
+  const { rows } = await owner.query<{ action: string; subject_type: string }>(
+    'select action, subject_type from activity_log_entries where recorded_by = $1 order by occurred_at, id',
+    [userId],
+  );
+  return rows;
+};
+
 const sessionRowsOf = async (userId: string) => {
   const { rows } = await owner.query('select id from sessions where user_id = $1', [userId]);
   return rows.length;
@@ -100,5 +108,9 @@ describe('API over the real composition root (two municipalities)', () => {
     expect(logout.statusCode).toBe(200);
     expect(await sessionRowsOf(b.userId)).toBe(0);
     expect((await me(cookieB)).statusCode).toBe(401);
+    expect(await activityOf(b.userId)).toEqual([
+      { action: 'platform:session:started', subject_type: 'session' },
+      { action: 'platform:session:ended', subject_type: 'session' },
+    ]);
   });
 });

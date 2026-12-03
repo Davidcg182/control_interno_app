@@ -83,7 +83,7 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRoutesOptions> = (app, option
         return null;
       });
     if (!identity) return backHome(reply, 'failed');
-    const started = await sessions.startSession(identity);
+    const started = await sessions.startSession({ ...identity, correlationId: request.id });
     if (!started.ok) return backHome(reply, 'not_registered');
     setSessionCookie(reply, started.value.token);
     return reply.redirect(`${publicOrigin}${transaction.returnTo}`);
@@ -93,7 +93,10 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRoutesOptions> = (app, option
     '/api/auth/logout',
     { config, schema: { response: { 200: z.object({ logoutUrl: z.url() }) } } },
     async (request, reply) => {
-      await sessions.endSession({ token: request.cookies[sessionCookie] ?? '' });
+      await sessions.endSession({
+        token: request.cookies[sessionCookie] ?? '',
+        correlationId: request.id,
+      });
       clearSessionCookie(reply);
       return { logoutUrl: (await identityProvider.logoutUrl()).href };
     },

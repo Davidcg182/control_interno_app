@@ -9,11 +9,12 @@ export interface SessionUseCases {
   startSession(input: {
     issuer: string;
     subject: string;
+    correlationId?: string;
   }): Promise<Result<{ token: string; actor: Actor }, 'unknown_identity'>>;
   resumeSession(input: {
     token: string;
   }): Promise<Result<{ actor: Actor; sessionId: string }, 'no_session'>>;
-  endSession(input: { token: string }): Promise<void>;
+  endSession(input: { token: string; correlationId?: string }): Promise<void>;
 }
 
 declare module 'fastify' {

@@ -26,9 +26,14 @@ Los valores de enumeraciones van en `snake_case`; los tipos y clases en `PascalC
 | Política central de autorización | `AccessPolicy` | Puerto; adaptador con CASL |
 | Dar de alta una entidad | `provisionEntity` | Entidad + roles por defecto |
 | Resolver quién actúa | `resolveActor` | Emisor + sujeto → `Actor` |
-| Bitácora (solo escritura) | `ActivityLog`, `ActivityLogEntry` | No `AuditLog`: "audit" ya es el dominio |
-| Origen del dato | `origin`: `ai`, `auditor`, `auditee` |  |
-| Quién lo registró | `recorded_by` | Distinto de `origin` |
+| Bitácora (solo escritura) | `ActivityLog`, `ActivityLogEntry` (tabla `activity_log_entries`) | No `AuditLog`: "audit" ya es el dominio. Puerto; adaptador Drizzle. Nadie la edita ni la borra, tampoco el dueño de la base |
+| Registrar una acción en la bitácora | `recordActivity` | Caso de uso y fachada que otros módulos usan por su propio puerto; idempotente por el `id` de la entrada |
+| Origen del dato (a quién se atribuye) | `origin`: `user`, `ai`, `auditee` (enum `activity_origin`) | `user` es la persona que registra, sea cual sea su rol o módulo |
+| Quién lo registró | `recorded_by` | Distinto de `origin`; usuario de la misma entidad |
+| Acción registrada | `action` | Formato `<module>:<resource>:<event>`, evento en participio (`platform:session:started`, `audits:audit:created`) |
+| Objeto de la acción | `subject` (`subject_type`, `subject_id`) | Opcional; tipo en minúsculas (`session`) y UUID |
+| Momento de la acción | `occurred_at` | Lo fija la base (hora de la transacción); la aplicación no lo envía |
+| Identificador de la solicitud | `correlationId` (`correlation_id`) | El `x-correlation-id` de la API: une la entrada con los logs |
 | Plantilla / formato oficial | `FormTemplate`, `FormTemplateVersion` | Código (`FO-EM-05`), versión, vigencia |
 | Esquema de campos del formato | `FormSchema` | JSONB |
 | Calendario de días hábiles | `BusinessCalendar`, `Holiday` |  |
@@ -61,6 +66,8 @@ Identificadores técnicos de `packages/database`. Por qué y cómo se usan: `pac
 | Resolver una identidad sin contexto de entidad | `resolve_external_identity` | Función `SECURITY DEFINER`: emisor + sujeto → usuario y entidad; nada si no existe o está deshabilitado |
 | Resolver una sesión sin contexto de entidad | `resolve_session` | Función `SECURITY DEFINER`: *hash* exacto del token → la sesión |
 | Borrar las sesiones vencidas de todas las entidades | `purge_expired_sessions` | Función `SECURITY DEFINER`: recibe la inactividad máxima y devuelve cuántas borró |
+| Rechazar cambios a una tabla de solo escritura | `reject_mutation` | Función de trigger genérica (`SECURITY INVOKER`) para `UPDATE`, `DELETE` y `TRUNCATE`; rechaza también al dueño |
+| Fijar la hora de una entrada de la bitácora | `stamp_occurred_at` | Función de trigger `BEFORE INSERT`: `occurred_at := now()` |
 
 ## Módulo de Auditorías
 

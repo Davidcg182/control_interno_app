@@ -7,6 +7,7 @@ import {
   linkExternalIdentity,
   provisionEntity,
   purgeExpiredSessions,
+  recordActivity,
   registerUser,
   resolveActor,
   resumeSession,
@@ -15,6 +16,7 @@ import {
 } from '@app/platform/application';
 import {
   createCaslAccessPolicy,
+  createDrizzleActivityLog,
   createDrizzleEntityRepository,
   createDrizzleRoleRepository,
   createDrizzleSessionStore,
@@ -36,8 +38,9 @@ export function composePlatform(db: Database) {
   const users = createDrizzleUserRepository(db);
   const identities = createPostgresIdentityDirectory(db);
   const sessions = createDrizzleSessionStore(db);
+  const activityLog = createDrizzleActivityLog(db);
   const catalogs = moduleCatalogs;
-  const sessionDeps = { identities, roles, catalogs, sessions, now: () => new Date() };
+  const sessionDeps = { identities, roles, catalogs, sessions, activityLog, now: () => new Date() };
 
   return {
     entityExists: (entityId: string) => entities.exists(entityId),
@@ -54,7 +57,9 @@ export function composePlatform(db: Database) {
       resolveActor({ identities, roles, catalogs }, input),
     startSession: (input: InputOf<typeof startSession>) => startSession(sessionDeps, input),
     resumeSession: (input: InputOf<typeof resumeSession>) => resumeSession(sessionDeps, input),
-    endSession: (input: InputOf<typeof endSession>) => endSession({ sessions }, input),
+    endSession: (input: InputOf<typeof endSession>) => endSession({ sessions, activityLog }, input),
+    recordActivity: (input: InputOf<typeof recordActivity>) =>
+      recordActivity({ activityLog }, input),
     purgeExpiredSessions: () => purgeExpiredSessions({ sessions }),
     accessPolicy: createCaslAccessPolicy(),
   };

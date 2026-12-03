@@ -7,12 +7,12 @@ import { fakeClock, hashOf, plantActiveUser, testIssuer } from './testing/sessio
 
 describe('startSession', () => {
   const setup = () => {
-    const platform = createInMemoryPlatform();
     const clock = fakeClock();
-    const start = (subject: string) =>
+    const platform = createInMemoryPlatform({ now: clock.now });
+    const start = (subject: string, correlationId?: string) =>
       startSession(
         { ...platform, catalogs: testCatalogs, now: clock.now },
-        { issuer: testIssuer, subject },
+        { issuer: testIssuer, subject, ...(correlationId === undefined ? {} : { correlationId }) },
       );
     return { platform, clock, start };
   };
@@ -71,5 +71,50 @@ describe('startSession', () => {
 
     expect(await start('sub-ana')).toEqual({ ok: false, error: 'unknown_identity' });
     expect(platform.store.sessions).toEqual([]);
+  });
+
+  it('records platform:session:started by the user, about the session, with the correlation id', async () => {
+    const { platform, clock, start } = setup();
+    const ana = await plantActiveUser(platform, 'A', 'sub-ana');
+
+    await start('sub-ana', 'req-0123456789');
+
+    const [stored] = platform.store.sessions;
+    expect(platform.store.activityEntries).toEqual([
+      {
+        id: expect.any(String) as string,
+        entityId: ana.entityId,
+        recordedBy: ana.userId,
+        origin: 'user',
+        action: 'platform:session:started',
+        subject: { type: 'session', id: stored?.session.id },
+        correlationId: 'req-0123456789',
+        occurredAt: clock.now(),
+      },
+    ]);
+  });
+
+  it('records nothing for an unknown identity', async () => {
+    const { platform, start } = setup();
+
+    await start('nobody', 'req-0123456789');
+
+    expect(platform.store.activityEntries).toEqual([]);
+  });
+
+  it('fails when the activity log fails, so no token is handed out (fails closed)', async () => {
+    const { platform, clock } = setup();
+    await plantActiveUser(platform, 'A', 'sub-ana');
+    const activityLog = {
+      ...platform.activityLog,
+      record: () => Promise.reject(new Error('down')),
+    };
+
+    const attempt = startSession(
+      { ...platform, activityLog, catalogs: testCatalogs, now: clock.now },
+      { issuer: testIssuer, subject: 'sub-ana' },
+    );
+
+    await expect(attempt).rejects.toThrow('down');
   });
 });

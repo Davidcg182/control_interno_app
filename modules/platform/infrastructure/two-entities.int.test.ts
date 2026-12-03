@@ -3,12 +3,19 @@ import { ownerPool, runtimeDatabase } from '@app/database/testing';
 import { newId } from '@app/kernel/id';
 import { getTableName } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
-import { provisionEntity, registerUser, resolveActor } from '../application/index.ts';
+import {
+  provisionEntity,
+  recordActivity,
+  registerUser,
+  resolveActor,
+} from '../application/index.ts';
 import { auditorTemplate, testCatalogs } from '../application/testing/catalogs.ts';
+import { createDrizzleActivityLog } from './drizzle-activity-log.ts';
 import { createDrizzleEntityRepository } from './drizzle-entity-repository.ts';
 import { createDrizzleRoleRepository } from './drizzle-role-repository.ts';
 import { createDrizzleUserRepository } from './drizzle-user-repository.ts';
 import {
+  activityLogEntries,
   entities,
   externalIdentities,
   roleCapabilities,
@@ -26,8 +33,17 @@ const ports = {
   roles: createDrizzleRoleRepository(db),
   users: createDrizzleUserRepository(db),
   identities: createPostgresIdentityDirectory(db),
+  activityLog: createDrizzleActivityLog(db),
 };
-const platformTables = [entities, users, externalIdentities, roles, roleCapabilities, userRoles];
+const platformTables = [
+  entities,
+  users,
+  externalIdentities,
+  roles,
+  roleCapabilities,
+  userRoles,
+  activityLogEntries,
+];
 
 afterAll(async () => {
   await close();
@@ -54,7 +70,15 @@ async function plantMunicipality(name: string) {
     roleIds: rows.map((r) => r.id),
   });
   if (!user.ok) throw new Error(user.error);
-  return { entityId, userId: user.value.userId, subject };
+  const userId = user.value.userId;
+  await recordActivity(ports, {
+    id: newId(),
+    entityId,
+    recordedBy: userId,
+    origin: 'user',
+    action: 'platform:user:registered',
+  });
+  return { entityId, userId, subject };
 }
 
 describe('two municipalities (beta case)', () => {

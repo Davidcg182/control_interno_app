@@ -1,4 +1,9 @@
 import type { Result } from '@app/kernel/result';
+import type {
+  ActivityLogEntry,
+  ActivitySubject,
+  RecordedActivity,
+} from '../domain/activity-log-entry.ts';
 import type { Entity } from '../domain/entity.ts';
 import type { ExternalIdentity } from '../domain/external-identity.ts';
 import type { Role } from '../domain/role.ts';
@@ -47,4 +52,11 @@ export interface SessionStore {
   touch(entityId: string, sessionId: string, at: Date): Promise<void>;
   remove(entityId: string, sessionId: string): Promise<void>;
   purgeExpired(idleTimeoutMs: number): Promise<number>;
+}
+
+// Append-only: there is no update or delete. record is idempotent by entry id, so a retry with the
+// same id completes what a failed request left out.
+export interface ActivityLog {
+  record(entry: ActivityLogEntry): Promise<void>;
+  listBySubject(entityId: string, subject: ActivitySubject): Promise<RecordedActivity[]>;
 }

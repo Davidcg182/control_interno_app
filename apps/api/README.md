@@ -58,6 +58,9 @@ log con su `correlationId`.
 `__Host-session` y redirección a `PUBLIC_ORIGIN` + `returnTo` (o `/?login_error=failed|not_registered`).
 `GET /api/me` devuelve el `ActorDto`. `POST /api/auth/logout` (con `Origin`) borra la sesión y devuelve
 `{ logoutUrl }`, la URL de cierre del proveedor a la que la web debe navegar.
+El inicio y el cierre exitosos quedan en la bitácora (`platform:session:started` y
+`platform:session:ended`) con el `correlationId` de la solicitud; si la bitácora falla, el callback
+responde 500 y no entrega la cookie.
 
 ## Probar
 

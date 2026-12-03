@@ -1,5 +1,7 @@
 import { entityScopedTable } from '@app/database/schema';
+import { sql } from 'drizzle-orm';
 import {
+  check,
   foreignKey,
   index,
   pgEnum,
@@ -9,6 +11,7 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { activityOrigins } from '../domain/activity-log-entry.ts';
 
 // Foreign keys skip RLS, so every reference carries entity_id: a row of entity A can never point
 // at a user or role of entity B, even if it knows the id.
@@ -130,5 +133,40 @@ export const sessions = entityScopedTable(
       foreignColumns: [users.id, users.entityId],
     }),
     index('sessions_last_seen_at_idx').on(t.lastSeenAt),
+  ],
+);
+
+export const activityOrigin = pgEnum('activity_origin', activityOrigins);
+
+// Append-only: the migration activity-log-append-only revokes UPDATE and DELETE from the app and
+// adds triggers that reject UPDATE, DELETE and TRUNCATE for everyone and stamp occurred_at.
+export const activityLogEntries = entityScopedTable(
+  'activity_log_entries',
+  {
+    id: uuid('id').primaryKey(),
+    recordedBy: uuid('recorded_by').notNull(),
+    origin: activityOrigin('origin').notNull(),
+    action: text('action').notNull(),
+    subjectType: text('subject_type'),
+    subjectId: uuid('subject_id'),
+    correlationId: text('correlation_id'),
+    occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'activity_log_entries_recorded_by_fk',
+      columns: [t.recordedBy, t.entityId],
+      foreignColumns: [users.id, users.entityId],
+    }),
+    index('activity_log_entries_subject_idx').on(
+      t.entityId,
+      t.subjectType,
+      t.subjectId,
+      t.occurredAt,
+    ),
+    check(
+      'activity_log_entries_subject_pair',
+      sql`(${t.subjectType} is null) = (${t.subjectId} is null)`,
+    ),
   ],
 );

@@ -237,6 +237,60 @@ describe('GET /api/auth/callback', () => {
   });
 });
 
+describe('activity log of the session', () => {
+  it('records platform:session:started with the correlation id of the callback response', async () => {
+    const s = await setup();
+
+    const { done } = await login(s);
+
+    expect(s.platform.store.activityEntries).toEqual([
+      expect.objectContaining({
+        entityId: s.ana.entityId,
+        recordedBy: s.ana.userId,
+        origin: 'user',
+        action: 'platform:session:started',
+        correlationId: done.headers['x-correlation-id'],
+      }),
+    ]);
+  });
+
+  it('records nothing when the identity has no registered user', async () => {
+    const s = await setup();
+
+    await login(s, 'sub-unknown');
+
+    expect(s.platform.store.activityEntries).toEqual([]);
+  });
+
+  it('answers 500 without a session cookie when the activity log fails (fails closed)', async () => {
+    const s = await setup();
+    s.platform.activityLog.record = () => Promise.reject(new Error('activity log down'));
+
+    const { done, session } = await login(s);
+
+    expect(done.statusCode).toBe(500);
+    expect(done.json()).toMatchObject({ status: 500, code: 'internal_error' });
+    expect(session).toBeUndefined();
+  });
+
+  it('records platform:session:ended with the correlation id of the logout response', async () => {
+    const s = await setup();
+    const cookie = await loggedIn(s);
+
+    const response = await logout(s, { cookie, origin: publicOrigin });
+    await logout(s, { cookie, origin: publicOrigin });
+
+    expect(s.platform.store.activityEntries.map((e) => e.action)).toEqual([
+      'platform:session:started',
+      'platform:session:ended',
+    ]);
+    expect(s.platform.store.activityEntries[1]).toMatchObject({
+      recordedBy: s.ana.userId,
+      correlationId: response.headers['x-correlation-id'],
+    });
+  });
+});
+
 describe('GET /api/me', () => {
   it.each([
     ['no cookie', undefined],
