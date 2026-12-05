@@ -19,7 +19,7 @@ archivos (ver "Índice de contexto").
 | Datos | PostgreSQL como plataforma: pgvector, búsqueda de texto completo en español, JSONB y RLS. Drizzle ORM |
 | Autorización | CASL (capacidades) |
 | IA | LangChain.js / LangGraph.js: herramientas, memoria persistente de sesión y pausas para aprobación humana. Sin entrenamiento: instrucciones + contexto + RAG |
-| Documentos | docxtemplater (.docx desde plantillas oficiales), ExcelJS (.xlsx), PDF por conversión del .docx |
+| Documentos | docxtemplater (.docx desde plantillas oficiales, núcleo libre; fotos como XML crudo), el FO-EM-15 (.xlsx) por edición directa de su XML, PDF con Gotenberg por conversión del .docx |
 | Extracción de evidencia | Servicio Python (`services/extractor`, uv) que toma trabajos de una cola en Postgres |
 | Pruebas | Vitest, Testcontainers (Postgres real), Playwright, pytest |
 | Identidad (desarrollo) | Keycloak en Docker Compose detrás de un puerto OIDC; el proveedor definitivo está pendiente |
