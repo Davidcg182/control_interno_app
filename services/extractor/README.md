@@ -21,4 +21,20 @@ uv run pytest                # pruebas
 pnpm check:extractor         # desde la raíz: ruff, formato, mypy estricto y pytest
 ```
 
-Las librerías de extracción se eligen en la prueba de concepto S0-01.
+## Librerías elegidas
+
+Decididas en la prueba de concepto S0-01, con sus mediciones y alternativas descartadas en
+`docs/diseno/009-S0-01-extraccion-evidencia.md`:
+
+| Evidencia | Librería |
+|---|---|
+| PDF nativo | pdfplumber (pypdfium2 para rasterizar y decidir qué páginas van a OCR) |
+| PDF escaneado | Tesseract (tesserocr, modelo `spa`) con enderezado previo |
+| Foto y pantallazo de chat | RapidOCR con el modelo de español (`es`) |
+| Excel (`.xlsx` y `.xls`) | python-calamine |
+| Word | python-docx |
+| Chat de WhatsApp y texto pegado | parser propio |
+
+Antes de abrir un archivo se revisan sus metadatos, y la extracción corre en un proceso hijo con tiempo y
+memoria máximos: si algo falla, la evidencia queda como "no extraída". Los modelos van dentro de la imagen
+y los hilos se fijan a las vCPU del Job (`OMP_NUM_THREADS`).
