@@ -3,6 +3,8 @@ export type {
   ActivitySubject,
   RecordedActivity,
 } from '../domain/activity-log-entry.ts';
+export type { DesignMismatch, DesignTag, DesignTagKind } from '../domain/form-design.ts';
+export { type FormField, type FormFieldKind, formFieldKinds } from '../domain/form-schema.ts';
 export { IdempotencyKey } from '../domain/idempotency-key.ts';
 export type { AccessPolicy, AccessSubject } from './access-policy.ts';
 export type { Actor } from './actor.ts';
@@ -10,20 +12,33 @@ export { claimIdempotencyKey, type ClaimIdempotencyKeyInput } from './claim-idem
 export { createRole } from './create-role.ts';
 export { disableUser } from './disable-user.ts';
 export { endSession } from './end-session.ts';
+export { getEffectiveFormTemplateVersion } from './get-effective-form-template-version.ts';
 export { linkExternalIdentity } from './link-external-identity.ts';
 export type {
   ActivityLog,
+  DesignInspection,
   EntityRepository,
+  FormDesignInspector,
+  FormDesignStore,
+  FormTemplateRepository,
+  FormTemplateVersionView,
   IdempotencyKeyStore,
   IdentityDirectory,
   RoleRepository,
   SessionStore,
+  TemplateSyntaxIssue,
   UserRepository,
 } from './ports.ts';
 export { purgeExpiredSessions } from './purge-expired-sessions.ts';
 export { idempotencyKeyMaxAgeMs, purgeIdempotencyKeys } from './purge-idempotency-keys.ts';
 export { provisionEntity, type RoleTemplate } from './provision-entity.ts';
 export { type RecordActivityInput, recordActivity } from './record-activity.ts';
+export {
+  registerFormTemplateVersion,
+  type RegisteredFormTemplateVersion,
+  type RegisterFormTemplateVersionInput,
+  type RegisterFormTemplateVersionResult,
+} from './register-form-template-version.ts';
 export { registerUser, type RegisterUserError } from './register-user.ts';
 export { resolveActor } from './resolve-actor.ts';
 export { resumeSession } from './resume-session.ts';

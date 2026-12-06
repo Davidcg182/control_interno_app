@@ -1,0 +1,309 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "1a03aa49-3e1b-4992-9a9c-3d78beba8257",
+  "prevIds": ["48804f3c-9468-46cb-9736-3639cb863000"],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "form_template_versions"],
+      "writes": [
+        "s|tbl|public.form_template_versions",
+        "n|tbl|public.form_template_versions",
+        "e|tbl|public.form_template_versions",
+        "n|rel|public.form_template_versions",
+        "n|type|public.form_template_versions",
+        "n|rel|public.form_template_versions_pkey",
+        "n|rel|public.form_template_versions_code_version_unique",
+        "n|rel|public.form_template_versions_code_effective_unique"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "form_template_versions"],
+      "writes": [
+        "s|fk|public.form_template_versions.form_template_versions_entity_fk",
+        "n|fk|public.form_template_versions.form_template_versions_entity_fk",
+        "e|fk|public.form_template_versions.form_template_versions_entity_fk",
+        "n|con|public.form_template_versions.form_template_versions_entity_fk"
+      ],
+      "reads": [
+        "n|tbl|public.form_template_versions",
+        "n|sch|public",
+        "n|tbl|public.entities",
+        "n|sch|public",
+        "n|col|public.form_template_versions.entity_id",
+        "n|col|public.entities.entity_id",
+        "e|uniqueness|public.entities.entity_id"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": ["table", "public", "form_template_versions"],
+      "writes": [
+        "s|pol|public.form_template_versions.entity_isolation",
+        "n|pol|public.form_template_versions.entity_isolation",
+        "e|pol|public.form_template_versions.entity_isolation"
+      ],
+      "reads": [
+        "n|tbl|public.form_template_versions",
+        "n|sch|public",
+        "e|rls|public.form_template_versions"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "form_template_versions",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "form_template_versions",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "form_template_versions",
+        "name": "code",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "form_template_versions",
+        "name": "form_version",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "form_template_versions",
+        "name": "title",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "form_template_versions",
+        "name": "effective_from",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "form_template_versions",
+        "name": "schema",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "form_template_versions",
+        "name": "design_object_key",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "form_template_versions",
+        "name": "design_sha256",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "form_template_versions",
+        "name": "design_size_bytes",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "form_template_versions",
+        "name": "registered_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "form_template_versions",
+        "name": "entity_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "form_template_versions",
+        "name": "form_template_versions_entity_fk",
+        "nameExplicit": true,
+        "columns": ["entity_id"],
+        "schemaTo": "public",
+        "tableTo": "entities",
+        "columnsTo": ["entity_id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "form_template_versions",
+        "name": "form_template_versions_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "form_template_versions",
+        "name": "form_template_versions_code_version_unique",
+        "nameExplicit": true,
+        "columns": ["entity_id", "code", "form_version"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "form_template_versions",
+        "name": "form_template_versions_code_effective_unique",
+        "nameExplicit": true,
+        "columns": ["entity_id", "code", "effective_from"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "form_template_versions",
+        "name": "entity_isolation",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": ["public"],
+        "using": "entity_id = nullif(current_setting('app.entity_id', true), '')::uuid",
+        "withCheck": "entity_id = nullif(current_setting('app.entity_id', true), '')::uuid",
+        "entityType": "policies"
+      }
+    }
+  ]
+}

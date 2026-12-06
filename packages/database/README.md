@@ -100,7 +100,8 @@ dueño (`app_owner`), que salta el RLS, así que se escriben acotadas y en una m
 
 ## Tablas de solo escritura
 
-Una tabla que nadie debe editar ni borrar (hoy, `activity_log_entries`) se crea con
+Una tabla que nadie debe editar ni borrar (hoy, `activity_log_entries` y
+`form_template_versions`) se crea con
 `entityScopedTable` y, en una migración a mano aparte, se cierra así:
 
 - `REVOKE UPDATE, DELETE ON public.<tabla> FROM app_runtime` (los privilegios por defecto los dieron;

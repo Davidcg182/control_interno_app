@@ -2,8 +2,11 @@ import { entityScopedTable } from '@app/database/schema';
 import { sql } from 'drizzle-orm';
 import {
   check,
+  date,
   foreignKey,
   index,
+  integer,
+  jsonb,
   pgEnum,
   primaryKey,
   text,
@@ -12,6 +15,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { activityOrigins } from '../domain/activity-log-entry.ts';
+import type { FormField } from '../domain/form-schema.ts';
 
 // Foreign keys skip RLS, so every reference carries entity_id: a row of entity A can never point
 // at a user or role of entity B, even if it knows the id.
@@ -190,5 +194,32 @@ export const idempotencyKeys = entityScopedTable(
       foreignColumns: [users.id, users.entityId],
     }),
     index('idempotency_keys_created_at_idx').on(t.createdAt),
+  ],
+);
+
+// Append-only, like the activity log (migration form-template-versions-append-only): a correction is
+// a new version. The (code, effective_from) pair is unique so the effective version is never ambiguous.
+export const formTemplateVersions = entityScopedTable(
+  'form_template_versions',
+  {
+    id: uuid('id').primaryKey(),
+    code: text('code').notNull(),
+    formVersion: text('form_version').notNull(),
+    title: text('title').notNull(),
+    effectiveFrom: date('effective_from', { mode: 'string' }).notNull(),
+    schema: jsonb('schema').$type<{ fields: readonly FormField[] }>().notNull(),
+    designObjectKey: text('design_object_key').notNull(),
+    designSha256: text('design_sha256').notNull(),
+    designSizeBytes: integer('design_size_bytes').notNull(),
+    registeredAt: timestamp('registered_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique('form_template_versions_code_version_unique').on(t.entityId, t.code, t.formVersion),
+    unique('form_template_versions_code_effective_unique').on(t.entityId, t.code, t.effectiveFrom),
+    foreignKey({
+      name: 'form_template_versions_entity_fk',
+      columns: [t.entityId],
+      foreignColumns: [entities.entityId],
+    }),
   ],
 );

@@ -6,6 +6,9 @@ import type {
 } from '../domain/activity-log-entry.ts';
 import type { Entity } from '../domain/entity.ts';
 import type { ExternalIdentity } from '../domain/external-identity.ts';
+import type { DesignTag } from '../domain/form-design.ts';
+import type { FormField } from '../domain/form-schema.ts';
+import type { FormTemplateVersion, StoredDesign } from '../domain/form-template-version.ts';
 import type { IdempotencyKey } from '../domain/idempotency-key.ts';
 import type { Role } from '../domain/role.ts';
 import type { Session } from '../domain/session.ts';
@@ -67,4 +70,50 @@ export interface ActivityLog {
 export interface IdempotencyKeyStore {
   claim(key: IdempotencyKey): Promise<IdempotencyKey>;
   purgeOlderThan(maxAgeMs: number): Promise<number>;
+}
+
+export interface FormTemplateVersionView {
+  readonly id: string;
+  readonly entityId: string;
+  readonly code: string;
+  readonly formVersion: string;
+  readonly title: string;
+  readonly effectiveFrom: string;
+  readonly schema: { readonly fields: readonly FormField[] };
+  readonly design: StoredDesign;
+}
+
+// Versions are immutable: there is no update. save is idempotent by version id, so a retried
+// registration completes without a duplicate.
+export interface FormTemplateRepository {
+  save(
+    version: FormTemplateVersion,
+  ): Promise<Result<void, 'duplicate_version' | 'duplicate_effective_date'>>;
+  findEffective(
+    entityId: string,
+    code: string,
+    on: string,
+  ): Promise<FormTemplateVersionView | null>;
+}
+
+// Conditional write: the same bytes under the same key are a no-op, other bytes throw. Throws on
+// timeout, so the registration fails closed before any row exists.
+export interface FormDesignStore {
+  put(objectKey: string, bytes: Uint8Array): Promise<void>;
+}
+
+export interface TemplateSyntaxIssue {
+  readonly id: string;
+  readonly tag?: string;
+}
+
+export type DesignInspection =
+  | { ok: true; value: { tags: readonly DesignTag[]; sha256: string; sizeBytes: number } }
+  | { ok: false; error: 'not_a_docx' | 'macro_enabled' | 'too_large' }
+  | { ok: false; error: 'invalid_template_syntax'; issues: readonly TemplateSyntaxIssue[] };
+
+// Guards a hostile file before unzipping it, then lists its tags. Hashing lives here too, next to
+// the bytes it reads.
+export interface FormDesignInspector {
+  inspect(bytes: Uint8Array): Promise<DesignInspection>;
 }

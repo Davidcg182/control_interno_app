@@ -1,0 +1,17 @@
+{
+  "name": "@app/storage",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./object-storage": "./src/object-storage.ts",
+    "./s3": "./src/s3-object-storage.ts",
+    "./testing": "./test/harness.ts"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "3.1185.0"
+  },
+  "devDependencies": {
+    "testcontainers": "12.2.2"
+  }
+}

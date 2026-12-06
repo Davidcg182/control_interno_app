@@ -7,11 +7,13 @@ import {
   createRole,
   disableUser,
   endSession,
+  getEffectiveFormTemplateVersion,
   linkExternalIdentity,
   provisionEntity,
   purgeExpiredSessions,
   purgeIdempotencyKeys,
   recordActivity,
+  registerFormTemplateVersion,
   registerUser,
   resolveActor,
   resumeSession,
@@ -21,13 +23,17 @@ import {
 import {
   createCaslAccessPolicy,
   createDrizzleActivityLog,
+  createDocxFormDesignInspector,
   createDrizzleEntityRepository,
+  createDrizzleFormTemplateRepository,
   createDrizzleIdempotencyKeyStore,
   createDrizzleRoleRepository,
   createDrizzleSessionStore,
   createDrizzleUserRepository,
+  createObjectStorageFormDesignStore,
   createPostgresIdentityDirectory,
 } from '@app/platform/infrastructure';
+import type { ObjectStorage } from '@app/storage/object-storage';
 
 type InputOf<T> = T extends (deps: never, input: infer I) => unknown ? I : never;
 
@@ -71,6 +77,22 @@ export function composePlatform(db: Database) {
       claimIdempotencyKey({ keys }, input),
     purgeIdempotencyKeys: () => purgeIdempotencyKeys({ keys }),
     accessPolicy: createCaslAccessPolicy(),
+  };
+}
+
+// Apart from composePlatform so the server and the seeds need no object storage configuration
+// until something they run stores objects.
+export function composeFormTemplates(db: Database, objectStorage: ObjectStorage) {
+  const deps = {
+    templates: createDrizzleFormTemplateRepository(db),
+    designs: createObjectStorageFormDesignStore(objectStorage),
+    inspector: createDocxFormDesignInspector(),
+  };
+  return {
+    registerFormTemplateVersion: (input: InputOf<typeof registerFormTemplateVersion>) =>
+      registerFormTemplateVersion(deps, input),
+    getEffectiveFormTemplateVersion: (input: InputOf<typeof getEffectiveFormTemplateVersion>) =>
+      getEffectiveFormTemplateVersion(deps, input),
   };
 }
 

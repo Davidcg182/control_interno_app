@@ -10,13 +10,13 @@ Adaptador HTTP (Fastify 5) del núcleo y raíz de composición. Las reglas de se
 |---|---|
 | `src/server.ts` | Arranque: `loadConfig` → `createDatabase` → `buildApp` → `listen`; `SIGTERM` cierra la app y el pool |
 | `src/app.ts` | `buildApp(deps)`: crea la instancia sin escuchar (las pruebas usan `inject()`) |
-| `src/config.ts` | `loadConfig(env)`: esquema Zod de las variables; falla al arrancar nombrando cada variable inválida |
-| `src/composition-root.ts` | Único archivo que importa `infrastructure/` de los módulos: arma los casos de uso (`composePlatform`, `composeAudits`) y conecta los puertos consumidores de `audits` a la fachada de `platform` (`auditActivityLogOf`, `accessPolicy`) |
+| `src/config.ts` | `loadConfig(env)`: esquema Zod de las variables; falla al arrancar nombrando cada variable inválida. `loadObjectStorageConfig(env)`: las `OBJECT_STORAGE_*`, solo para lo que guarda objetos |
+| `src/composition-root.ts` | Único archivo que importa `infrastructure/` de los módulos: arma los casos de uso (`composePlatform`, `composeFormTemplates`, `composeAudits`) y conecta los puertos consumidores de `audits` a la fachada de `platform` (`auditActivityLogOf`, `accessPolicy`) |
 | `src/plugins/` | Plugins comunes (tabla siguiente) |
 | `src/identity/` | Puerto `IdentityProvider` (OIDC), adaptador `openid-client` y su falso en `testing/` |
 | `src/modules/<m>/` | Rutas de cada módulo; solo importan su `application` y sus `contracts` |
 | `src/testing/` | `inMemoryDeps(platform, now)`: los falsos cableados como la raíz cablea los adaptadores |
-| `scripts/` | `seed.ts` (`pnpm db:seed`), `purge-sessions.ts` (`pnpm sessions:purge`) y `purge-idempotency-keys.ts` (`pnpm idempotency:purge`) |
+| `scripts/` | `seed.ts` (`pnpm db:seed`), `purge-sessions.ts` (`pnpm sessions:purge`), `purge-idempotency-keys.ts` (`pnpm idempotency:purge`) y `register-form-template.ts` (`pnpm form-template:register`) |
 
 ## Plugins, en orden de registro
 
@@ -54,6 +54,27 @@ El orden importa: el 404 de `problem-details` usa el limitador que registra `sec
 | `GET /api/audits/:auditId` | `audits:audit:read` | 200 `AuditDto`; 404 `not_found` si no existe, es de otra entidad o el actor no participa (sin distinguir) |
 
 La creación queda en la bitácora (`audits:audit:created`) con el `correlationId` de la solicitud.
+
+## Registrar una plantilla (operador)
+
+```bash
+pnpm form-template:register --entity <uuid> --code FO-EM-05 --form-version 02 \
+  --title "Informe de auditoría" --effective-from 2024-09-09 \
+  --design ruta/fo-em-05.docx --schema ruta/fo-em-05.schema.json
+```
+
+El esquema es un JSON `{ "fields": [{ "name": "auditTitle", "kind": "text" }, …] }` (ver
+`modules/platform/README.md` § Plantillas). Necesita `DATABASE_URL` y las `OBJECT_STORAGE_*` (con
+`pnpm dev:up`, el Garage local). Salida y código:
+
+| Código | Cuándo | Qué imprime |
+|---|---|---|
+| 0 | Registrada | Id de la versión, SHA-256 y tamaño del diseño |
+| 1 | Rechazada por una regla | `Rejected: <error>` y, si aplica, una línea por diferencia (`kind_mismatch auditTitle (schema: text, design: raw_xml)`, `unknown_tag`, `unused_field`) o por error de sintaxis (`unclosed_loop findings`). Errores: `design_mismatch`, `invalid_template_syntax`, `not_a_docx`, `macro_enabled`, `too_large`, los del esquema (`invalid_field_name`…), los de los datos (`invalid_code`…), `duplicate_version`, `duplicate_effective_date` |
+| 2 | El archivo de esquema no tiene la forma | `Invalid schema file:` y una línea por campo |
+
+Repetirlo con los mismos datos responde `duplicate_version` y no duplica nada. Si el almacenamiento no
+responde (`OBJECT_STORAGE_TIMEOUT_MS`, 10 s por defecto), el comando falla sin dejar fila.
 
 ## Errores
 

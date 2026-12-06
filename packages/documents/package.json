@@ -1,0 +1,15 @@
+{
+  "name": "@app/documents",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./docx-template-inspector": "./src/docx-template-inspector.ts",
+    "./testing": "./test/make-docx.ts"
+  },
+  "dependencies": {
+    "docxtemplater": "3.71.1",
+    "lodash": "4.18.1",
+    "pizzip": "3.3.0"
+  }
+}

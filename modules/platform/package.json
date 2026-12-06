@@ -11,7 +11,9 @@
   },
   "dependencies": {
     "@app/database": "workspace:*",
+    "@app/documents": "workspace:*",
     "@app/kernel": "workspace:*",
+    "@app/storage": "workspace:*",
     "@casl/ability": "7.1.4",
     "drizzle-orm": "1.0.0-rc.6",
     "zod": "4.6.7"

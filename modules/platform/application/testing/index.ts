@@ -6,3 +6,8 @@ export {
   plantEntity,
 } from './in-memory-platform.ts';
 export { fakeClock, hashOf, plantActiveUser, testIssuer } from './sessions.ts';
+export {
+  createInMemoryFormTemplates,
+  type InMemoryFormTemplates,
+  sha256Of,
+} from './in-memory-form-templates.ts';

@@ -49,13 +49,17 @@ const environmentSchema = z.object({
 export type Config = ReturnType<typeof loadConfig>;
 
 // Fails at startup naming each wrong variable; values are never echoed, they may be secrets.
-export function loadConfig(env: Record<string, string | undefined>) {
-  const parsed = environmentSchema.safeParse(env);
+function parseEnvironment<T extends z.ZodType>(schema: T, env: Record<string, string | undefined>) {
+  const parsed = schema.safeParse(env);
   if (!parsed.success) {
     const problems = parsed.error.issues.map((issue) => `${issue.path.join('.')} ${issue.message}`);
     throw new Error(`Invalid configuration (see .env.example):\n${problems.join('\n')}`);
   }
-  const e = parsed.data;
+  return parsed.data;
+}
+
+export function loadConfig(env: Record<string, string | undefined>) {
+  const e = parseEnvironment(environmentSchema, env);
   return {
     databaseUrl: e.DATABASE_URL,
     oidc: {
@@ -69,5 +73,37 @@ export function loadConfig(env: Record<string, string | undefined>) {
     port: e.PORT,
     logLevel: e.LOG_LEVEL,
     trustProxy: e.TRUST_PROXY,
+  };
+}
+
+const objectStorageEnvironmentSchema = z.object({
+  DATABASE_URL: required,
+  OBJECT_STORAGE_ENDPOINT: z.url({ error: requiredOr('must be a URL') }),
+  OBJECT_STORAGE_REGION: required,
+  OBJECT_STORAGE_BUCKET: required,
+  OBJECT_STORAGE_ACCESS_KEY_ID: required,
+  OBJECT_STORAGE_SECRET_ACCESS_KEY: required,
+  OBJECT_STORAGE_TIMEOUT_MS: z.coerce
+    .number({ error: 'must be a number of milliseconds' })
+    .int('must be a number of milliseconds')
+    .positive('must be a number of milliseconds')
+    .default(10_000),
+});
+
+// Read only by what stores objects (today the form-template:register command), not by the server.
+export function loadObjectStorageConfig(env: Record<string, string | undefined>) {
+  const e = parseEnvironment(objectStorageEnvironmentSchema, env);
+  return {
+    databaseUrl: e.DATABASE_URL,
+    objectStorage: {
+      endpoint: e.OBJECT_STORAGE_ENDPOINT,
+      region: e.OBJECT_STORAGE_REGION,
+      bucket: e.OBJECT_STORAGE_BUCKET,
+      accessKeyId: e.OBJECT_STORAGE_ACCESS_KEY_ID,
+      secretAccessKey: e.OBJECT_STORAGE_SECRET_ACCESS_KEY,
+      timeoutMs: e.OBJECT_STORAGE_TIMEOUT_MS,
+      // Garage needs path-style URLs; R2 accepts them too.
+      forcePathStyle: true,
+    },
   };
 }

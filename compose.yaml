@@ -44,5 +44,27 @@ services:
       timeout: 5s
       retries: 60
 
+  # S3-compatible object storage for development (Cloudflare R2 in the beta). The image is built
+  # FROM scratch, so the healthcheck asks the garage binary itself.
+  garage:
+    image: dxflrs/garage:v2.6.0
+    command: ['/garage', 'server', '--single-node', '--default-bucket']
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?set GARAGE_RPC_SECRET in .env}
+      GARAGE_DEFAULT_ACCESS_KEY: ${OBJECT_STORAGE_ACCESS_KEY_ID:?set OBJECT_STORAGE_ACCESS_KEY_ID in .env}
+      GARAGE_DEFAULT_SECRET_KEY: ${OBJECT_STORAGE_SECRET_ACCESS_KEY:?set OBJECT_STORAGE_SECRET_ACCESS_KEY in .env}
+      GARAGE_DEFAULT_BUCKET: ${OBJECT_STORAGE_BUCKET:?set OBJECT_STORAGE_BUCKET in .env}
+    ports:
+      - '127.0.0.1:3900:3900'
+    volumes:
+      - ./infra/garage/dev/garage.toml:/etc/garage.toml:ro
+      - garagedata:/var/lib/garage
+    healthcheck:
+      test: ['CMD', '/garage', 'json-api', 'GetClusterHealth']
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
 volumes:
   pgdata:
+  garagedata:

@@ -34,10 +34,23 @@ Los valores de enumeraciones van en `snake_case`; los tipos y clases en `PascalC
 | Objeto de la acción | `subject` (`subject_type`, `subject_id`) | Opcional; tipo en minúsculas (`session`) y UUID |
 | Momento de la acción | `occurred_at` | Lo fija la base (hora de la transacción); la aplicación no lo envía |
 | Identificador de la solicitud | `correlationId` (`correlation_id`) | El `x-correlation-id` de la API: une la entrada con los logs |
-| Plantilla / formato oficial | `FormTemplate`, `FormTemplateVersion` | Código (`FO-EM-05`), versión, vigencia |
-| Esquema de campos del formato | `FormSchema` | JSONB |
+| Plantilla / formato oficial | `FormTemplate`, `FormTemplateVersion` (tabla `form_template_versions`) | Código (`FO-EM-05`), versión oficial, vigencia. Cada versión es inmutable y de su entidad; no hay tabla `form_templates`: el código agrupa |
+| Código del formato | `code` | `FO-EM-05`, `FO-DE-01` |
+| Versión oficial del formato | `formVersion` (`form_version`) | La que imprime el formato (`02`); distinta del id de la fila |
+| Fecha de vigencia | `effectiveFrom` (`effective_from`) | Fecha `YYYY-MM-DD`. **Vigente** en una fecha = la de mayor vigencia ≤ esa fecha |
+| Esquema de campos del formato | `FormSchema` | JSONB; árbol de `FormField` |
+| Campo del esquema | `FormField` | Nombre (`^[a-z][a-zA-Z0-9]*$`), `kind`, `label` opcional y `fields` solo en `list` |
+| Tipo de campo | `FormFieldKind`: `text`, `condition`, `list`, `photos` | `text` ↔ `{x}`; `condition` ↔ `{#x}`/`{^x}`; `list` ↔ ciclo `{#x}…{/x}`; `photos` ↔ `{@x}` (XML crudo) |
+| Diseño del formato | `design` (`design_object_key`, `design_sha256`, `design_size_bytes`) | El `.docx` con marcadores, en el almacenamiento de objetos; la fila guarda su clave, SHA-256 y tamaño |
+| Marcador del diseño | `DesignTag` | Árbol neutro (`value`, `section`, `inverted_section`, `raw_xml`), sin tipos de docxtemplater |
+| Diferencia entre diseño y esquema | `DesignMismatch` | `unknown_tag`, `unused_field`, `kind_mismatch`, con su ruta (`findings[].title`) |
+| Repositorio de versiones de plantilla | `FormTemplateRepository` | Puerto; adaptador Drizzle |
+| Almacén de diseños | `FormDesignStore` | Puerto de `platform`; adaptador sobre `ObjectStorage` |
+| Inspector de diseños | `FormDesignInspector` | Puerto de `platform`: guardas del archivo, marcadores, SHA-256 y tamaño; adaptador sobre `packages/documents` |
+| Registrar una versión de plantilla | `registerFormTemplateVersion` | Caso de uso del operador (`pnpm form-template:register`) |
+| Versión vigente de una plantilla | `getEffectiveFormTemplateVersion` | Caso de uso: entidad + código + fecha → la vigente o nada |
 | Calendario de días hábiles | `BusinessCalendar`, `Holiday` |  |
-| Almacenamiento de objetos | `ObjectStorage` | Puerto |
+| Almacenamiento de objetos | `ObjectStorage` | Puerto técnico de `packages/storage` (`put`, `get`, `exists`); Garage en local y en pruebas, Cloudflare R2 en el beta |
 | Historial de cambios por fila | `RecordChange` (tabla `record_changes`) | Quién creó o actualizó qué fila de qué tabla y cuándo. Lo viejo se archiva en BigQuery. Distinto de `ActivityLog` |
 | Archivo del historial de cambios | `RecordChangeArchive` | Puerto; adaptador hacia BigQuery |
 | Clave de idempotencia | `IdempotencyKey` (tabla `idempotency_keys`) | Usuario + clave (UUID) + operación, con el *hash* de la solicitud y el id asignado al recurso; no guarda la respuesta ni su *hash*. Se depura a las 24 h |
@@ -73,6 +86,7 @@ Identificadores técnicos de `packages/database`. Por qué y cómo se usan: `pac
 | Borrar las claves de idempotencia viejas de todas las entidades | `purge_idempotency_keys` | Función `SECURITY DEFINER`: recibe la edad máxima y devuelve cuántas borró |
 | Rechazar cambios a una tabla de solo escritura | `reject_mutation` | Función de trigger genérica (`SECURITY INVOKER`) para `UPDATE`, `DELETE` y `TRUNCATE`; rechaza también al dueño |
 | Fijar la hora de una entrada de la bitácora | `stamp_occurred_at` | Función de trigger `BEFORE INSERT`: `occurred_at := now()` |
+| Clave de un objeto en el almacenamiento | `objectKey` | Con la entidad como prefijo: `entities/<entityId>/form-templates/<versionId>.docx` |
 
 ## Módulo de Auditorías
 

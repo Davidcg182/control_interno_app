@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadConfig } from './config.ts';
+import { loadConfig, loadObjectStorageConfig } from './config.ts';
 
 const valid = {
   DATABASE_URL: 'postgres://app_runtime:secret@127.0.0.1:5432/control_interno',
@@ -81,6 +81,57 @@ describe('loadConfig', () => {
     const secret = 'too-short-but-secret';
 
     expect(() => loadConfig({ ...valid, COOKIE_SECRET: secret })).toThrow(
+      expect.objectContaining({ message: expect.not.stringContaining(secret) as string }),
+    );
+  });
+});
+
+describe('loadObjectStorageConfig', () => {
+  const storage = {
+    DATABASE_URL: valid.DATABASE_URL,
+    OBJECT_STORAGE_ENDPOINT: 'http://127.0.0.1:3900',
+    OBJECT_STORAGE_REGION: 'garage',
+    OBJECT_STORAGE_BUCKET: 'control-interno-dev',
+    OBJECT_STORAGE_ACCESS_KEY_ID: 'GK0123456789abcdef01234567',
+    OBJECT_STORAGE_SECRET_ACCESS_KEY: 'storage-secret-value',
+  };
+
+  it('reads the object storage variables with a 10 s timeout by default', () => {
+    expect(loadObjectStorageConfig(storage)).toEqual({
+      databaseUrl: valid.DATABASE_URL,
+      objectStorage: {
+        endpoint: 'http://127.0.0.1:3900',
+        region: 'garage',
+        bucket: 'control-interno-dev',
+        accessKeyId: 'GK0123456789abcdef01234567',
+        secretAccessKey: 'storage-secret-value',
+        timeoutMs: 10_000,
+        forcePathStyle: true,
+      },
+    });
+    expect(
+      loadObjectStorageConfig({ ...storage, OBJECT_STORAGE_TIMEOUT_MS: '2500' }).objectStorage
+        .timeoutMs,
+    ).toBe(2500);
+  });
+
+  it('names each missing or invalid variable without echoing secrets', () => {
+    const secret = storage.OBJECT_STORAGE_SECRET_ACCESS_KEY;
+
+    expect(() =>
+      loadObjectStorageConfig({
+        ...storage,
+        OBJECT_STORAGE_ENDPOINT: 'not a url',
+        OBJECT_STORAGE_BUCKET: undefined,
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        message: expect.stringMatching(
+          /OBJECT_STORAGE_ENDPOINT must be a URL\nOBJECT_STORAGE_BUCKET is required$/,
+        ) as string,
+      }),
+    );
+    expect(() => loadObjectStorageConfig({ ...storage, OBJECT_STORAGE_REGION: '' })).toThrow(
       expect.objectContaining({ message: expect.not.stringContaining(secret) as string }),
     );
   });

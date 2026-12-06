@@ -17,7 +17,10 @@ export default defineConfig({
           name: 'integration',
           include: ['{modules,packages,apps}/**/*.int.test.ts'],
           exclude: ['**/node_modules/**'],
-          globalSetup: ['packages/database/test/global-setup.ts'],
+          globalSetup: [
+            'packages/database/test/global-setup.ts',
+            'packages/storage/test/global-setup.ts',
+          ],
           testTimeout: 30_000,
         },
       },

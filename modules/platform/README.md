@@ -7,10 +7,10 @@ porqué: `docs/diseno/003-F0-03-plataforma-roles-capacidades.md`.
 
 | Carpeta | Qué hay |
 |---|---|
-| `domain/` | `Capability` (formato y comodines de CASL prohibidos), `Entity`, `User` (`UserStatus`), `ExternalIdentity`, `Role` (valida contra los catálogos), `RoleAssignment`, `ModuleCatalog`, `Session` (`sessionPolicy`), `ActivityLogEntry`, `IdempotencyKey` |
+| `domain/` | `Capability` (formato y comodines de CASL prohibidos), `Entity`, `User` (`UserStatus`), `ExternalIdentity`, `Role` (valida contra los catálogos), `RoleAssignment`, `ModuleCatalog`, `Session` (`sessionPolicy`), `ActivityLogEntry`, `IdempotencyKey`, `FormSchema`, `FormTemplateVersion` y `matchDesignToSchema` |
 | `application/` | Puertos (`ports.ts`, `access-policy.ts`), `Actor` y un caso de uso por archivo. `testing/` (publicado como `@app/platform/application/testing`) tiene el falso en memoria, que respeta la entidad como el RLS, y ayudas para sesiones (`fakeClock`, `plantActiveUser`). `testing/activity-log-contract.ts` es la prueba de contrato del puerto `ActivityLog` |
-| `infrastructure/` | `platform.schema.ts` (nueve tablas), repositorios Drizzle, `drizzle-session-store.ts`, `drizzle-activity-log.ts`, `drizzle-idempotency-key-store.ts`, `postgres-identity-directory.ts` y `casl-access-policy.ts` |
-| `contracts/` | `actorSchema` (Zod) y `ActorDto` inferido de él, `logoutResponseSchema` e `idempotencyKeyHeader` (`'idempotency-key'`) |
+| `infrastructure/` | `platform.schema.ts` (diez tablas), repositorios Drizzle, `drizzle-session-store.ts`, `drizzle-activity-log.ts`, `drizzle-idempotency-key-store.ts`, `postgres-identity-directory.ts`, `casl-access-policy.ts` y los adaptadores de plantillas sobre `@app/documents` y `@app/storage` |
+| `contracts/` | `actorSchema` (Zod) y `ActorDto` inferido de él, `logoutResponseSchema`, `idempotencyKeyHeader` (`'idempotency-key'`) y `formSchemaInputSchema` (forma del esquema de una plantilla) |
 
 `application/` no importa paquetes npm (regla `application-no-npm`): CASL y Drizzle solo viven en
 `infrastructure/`.
@@ -78,10 +78,36 @@ clave de otro usuario o de otra entidad es independiente. `purgeIdempotencyKeys`
 24 h de todas las entidades con `purge_idempotency_keys`; lo corre `pnpm idempotency:purge` (Cloud
 Run Job al desplegar). El porqué: `docs/diseno/007-F0-07-auditoria-vacia.md`.
 
+## Plantillas
+
+Cada formato oficial (FO-EM-05…) es un dato versionado **de la entidad**: el diseño (`.docx` con
+marcadores) en el almacenamiento de objetos y su esquema de campos, versión oficial y vigencia en
+`form_template_versions`. El porqué: `docs/diseno/010-F0-08-plantillas-versionadas.md`.
+
+- **Esquema** (`FormSchema`): árbol de `FormField` con nombres `^[a-z][a-zA-Z0-9]*$` únicos por nivel,
+  `kind` `text` (`{x}`), `condition` (`{#x}`/`{^x}`), `list` (ciclo `{#x}…{/x}`, con `fields`) o
+  `photos` (`{@x}`, XML crudo); hasta 3 niveles y 300 campos.
+- **Registrar** (`registerFormTemplateVersion`): valida el esquema → inspecciona el diseño
+  (`FormDesignInspector`: guardas del archivo, marcadores, SHA-256) → compara marcadores y esquema
+  (`matchDesignToSchema`: coincidencia exacta en los dos sentidos, todas las diferencias con su ruta,
+  como `findings[].title`) → guarda el objeto (`FormDesignStore`, clave
+  `entities/<entityId>/form-templates/<versionId>.docx`) → guarda la fila. Primero el objeto: si la fila
+  falla queda un objeto huérfano que nada referencia; al revés quedaría una fila que apunta a nada.
+- **Una condición no abre alcance**: sus marcadores internos se comparan contra el nivel que la
+  contiene (docxtemplater no cambia el alcance con un booleano).
+- **Inmutable**: corregir es registrar otra versión. Únicas (entidad, código, versión oficial) y
+  (entidad, código, vigencia); la tabla rechaza `UPDATE`, `DELETE` y `TRUNCATE` también al dueño.
+- **Vigente** (`getEffectiveFormTemplateVersion`): la de mayor vigencia ≤ la fecha pedida, o nada.
+
+Hoy registra el operador con `pnpm form-template:register` (ver `apps/api/README.md`); la ruta HTTP
+con `platform:form_template:register` llega con F0-12.
+
 ## Operaciones de administración
 
-`provisionEntity`, `createRole`, `registerUser`, `linkExternalIdentity` y `disableUser` son del
-operador: las invocan scripts a través de `composePlatform` (`apps/api/src/composition-root.ts`), no
+`provisionEntity`, `createRole`, `registerUser`, `linkExternalIdentity`, `disableUser` y
+`registerFormTemplateVersion` son del
+operador: las invocan scripts a través de `composePlatform` o `composeFormTemplates`
+(`apps/api/src/composition-root.ts`), no
 usuarios por HTTP, y por eso no consultan la política. Reciben siempre la entidad.
 
 ## Cómo publica un módulo sus capacidades
