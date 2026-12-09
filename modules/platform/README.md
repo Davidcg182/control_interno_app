@@ -7,10 +7,10 @@ porqué: `docs/diseno/003-F0-03-plataforma-roles-capacidades.md`.
 
 | Carpeta | Qué hay |
 |---|---|
-| `domain/` | `Capability` (formato y comodines de CASL prohibidos), `Entity`, `User` (`UserStatus`), `ExternalIdentity`, `Role` (valida contra los catálogos), `RoleAssignment`, `ModuleCatalog`, `Session` (`sessionPolicy`), `ActivityLogEntry`, `IdempotencyKey`, `FormSchema`, `FormTemplateVersion` y `matchDesignToSchema` |
-| `application/` | Puertos (`ports.ts`, `access-policy.ts`), `Actor` y un caso de uso por archivo. `testing/` (publicado como `@app/platform/application/testing`) tiene el falso en memoria, que respeta la entidad como el RLS, y ayudas para sesiones (`fakeClock`, `plantActiveUser`). `testing/activity-log-contract.ts` es la prueba de contrato del puerto `ActivityLog` |
-| `infrastructure/` | `platform.schema.ts` (diez tablas), repositorios Drizzle, `drizzle-session-store.ts`, `drizzle-activity-log.ts`, `drizzle-idempotency-key-store.ts`, `postgres-identity-directory.ts`, `casl-access-policy.ts` y los adaptadores de plantillas sobre `@app/documents` y `@app/storage` |
-| `contracts/` | `actorSchema` (Zod) y `ActorDto` inferido de él, `logoutResponseSchema`, `idempotencyKeyHeader` (`'idempotency-key'`) y `formSchemaInputSchema` (forma del esquema de una plantilla) |
+| `domain/` | `Capability` (formato y comodines de CASL prohibidos), `Entity`, `User` (`UserStatus`), `ExternalIdentity`, `Role` (valida contra los catálogos), `RoleAssignment`, `ModuleCatalog`, `Session` (`sessionPolicy`), `ActivityLogEntry`, `IdempotencyKey`, `FormSchema`, `FormTemplateVersion`, `matchDesignToSchema`, `Reminder` (`noticeFor`) y fechas de calendario (`calendar-date.ts`: `isCalendarDate`, `addDays`, `compareDates`) |
+| `application/` | Puertos (`ports.ts`, `access-policy.ts`), `Actor` y un caso de uso por archivo. `testing/` (publicado como `@app/platform/application/testing`) tiene el falso en memoria, que respeta la entidad como el RLS, y ayudas para sesiones (`fakeClock`, `plantActiveUser`). `testing/activity-log-contract.ts` es la prueba de contrato del puerto `ActivityLog`, y `testing/reminder-subjects-contract.ts` la de `ReminderSubjects` (con su falso, `createFakeReminderSubjects`) |
+| `infrastructure/` | `platform.schema.ts` (once tablas), `drizzle-reminder-repository.ts`, repositorios Drizzle, `drizzle-session-store.ts`, `drizzle-activity-log.ts`, `drizzle-idempotency-key-store.ts`, `postgres-identity-directory.ts`, `casl-access-policy.ts` y los adaptadores de plantillas sobre `@app/documents` y `@app/storage` |
+| `contracts/` | `actorSchema` (Zod) y `ActorDto` inferido de él, `logoutResponseSchema`, `idempotencyKeyHeader` (`'idempotency-key'`), `formSchemaInputSchema` (forma del esquema de una plantilla) y los de recordatorios (`reminderSubjectParamsSchema`, `scheduleReminderRequestSchema`, `reminderSchema`, `reminderNoticeListSchema`) |
 
 `application/` no importa paquetes npm (regla `application-no-npm`): CASL y Drizzle solo viven en
 `infrastructure/`.
@@ -102,6 +102,26 @@ marcadores) en el almacenamiento de objetos y su esquema de campos, versión ofi
 Hoy registra el operador con `pnpm form-template:register` (ver `apps/api/README.md`); la ruta HTTP
 con `platform:form_template:register` llega con F0-12.
 
+## Recordatorios
+
+Nota personal de un usuario sobre un objeto de un módulo (`subject`: tipo + id; hoy solo `audit`). El
+porqué: `docs/diseno/013-F0-09-recordatorios.md`.
+
+- **Uno por usuario y objeto** (`reminders_user_subject_unique`): `scheduleReminder` inserta o
+  actualiza y conserva el `id` de la primera vez. `completeReminder` lo borra (idempotente).
+  `getReminder` solo devuelve el propio.
+- **Programar** exige que el actor vea el objeto: `platform` no importa al módulo dueño, pregunta por
+  el puerto `ReminderSubjects` (`resolve(actor, subject) → { label } | null`), que la raíz conecta a
+  `getAudit` (`reminderSubjectsOf`). Guarda una copia de la etiqueta (`subjectLabel`, hasta 200) para el
+  texto del aviso. Sin llave foránea hacia el objeto.
+- **Fecha** (`dueOn`, `YYYY-MM-DD`): posterior a hoy. "Hoy" lo da la raíz (`today: () => string`, en
+  `America/Bogota`); el dominio no conoce zonas horarias. Sin festivos ni días hábiles.
+- **Avisos** (`noticeFor`, la regla única para cualquier canal): `upcoming` desde `dueOn −
+  earlyNoticeDays` (1 o 2) hasta el día anterior, `due_today` el día y `overdue` después, hasta
+  completarlo. Se calculan al leer (`listReminderNotices`, hasta 200, por fecha); ningún proceso los
+  empuja.
+- Sin bitácora ni historial: es un dato personal, no una decisión sobre un documento.
+
 ## Operaciones de administración
 
 `provisionEntity`, `createRole`, `registerUser`, `linkExternalIdentity`, `disableUser` y
@@ -127,7 +147,8 @@ Quitar una capacidad del catálogo la apaga en todos los roles guardados sin mig
 
 ## Pruebas
 
-- Casos de uso: `application/*.test.ts` con `createInMemoryPlatform()`.
+- Casos de uso: `application/*.test.ts` con `createInMemoryPlatform()` (los de recordatorios, además,
+  con `createFakeReminderSubjects()` y `testing/reminder-fixture.ts`).
 - Adaptadores: `infrastructure/*.int.test.ts` contra Postgres real (arnés `@app/database/testing`),
   incluida la prueba de dos alcaldías.
 - Contrato de un puerto: una suite en `application/testing/` que corre contra el falso

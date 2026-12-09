@@ -9,3 +9,4 @@ export { createPostgresIdentityDirectory } from './postgres-identity-directory.t
 export { createDocxFormDesignInspector } from './docx-form-design-inspector.ts';
 export { createDrizzleFormTemplateRepository } from './drizzle-form-template-repository.ts';
 export { createObjectStorageFormDesignStore } from './object-storage-form-design-store.ts';
+export { createDrizzleReminderRepository } from './drizzle-reminder-repository.ts';

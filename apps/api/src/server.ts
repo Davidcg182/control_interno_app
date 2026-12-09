@@ -1,12 +1,13 @@
 import { createDatabase } from '@app/database/client';
 import { buildApp } from './app.ts';
-import { composeAudits, composePlatform } from './composition-root.ts';
+import { composeAudits, composePlatform, composeReminders } from './composition-root.ts';
 import { loadConfig } from './config.ts';
 import { createOpenIdIdentityProvider } from './identity/openid-identity-provider.ts';
 
 const config = loadConfig(process.env);
 const { db, close } = createDatabase(config.databaseUrl);
 const platform = composePlatform(db);
+const audits = composeAudits(db, platform);
 const app = buildApp({
   config,
   identityProvider: createOpenIdIdentityProvider({
@@ -15,7 +16,8 @@ const app = buildApp({
   }),
   sessions: platform,
   accessPolicy: platform.accessPolicy,
-  audits: composeAudits(db, platform),
+  audits,
+  reminders: composeReminders(db, audits),
 });
 
 // Cloud Run sends SIGTERM before stopping the instance: finish in-flight requests, then the pool.

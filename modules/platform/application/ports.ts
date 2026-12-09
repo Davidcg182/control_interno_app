@@ -10,9 +10,16 @@ import type { DesignTag } from '../domain/form-design.ts';
 import type { FormField } from '../domain/form-schema.ts';
 import type { FormTemplateVersion, StoredDesign } from '../domain/form-template-version.ts';
 import type { IdempotencyKey } from '../domain/idempotency-key.ts';
+import type {
+  EarlyNoticeDays,
+  Reminder,
+  ReminderSubject,
+  ReminderSubjectType,
+} from '../domain/reminder.ts';
 import type { Role } from '../domain/role.ts';
 import type { Session } from '../domain/session.ts';
 import type { User } from '../domain/user.ts';
+import type { Actor } from './actor.ts';
 
 // Every method that reads or writes entity data takes the entity: adapters filter by it and
 // run under its RLS context (double barrier). Only IdentityDirectory works without one.
@@ -116,4 +123,28 @@ export type DesignInspection =
 // the bytes it reads.
 export interface FormDesignInspector {
   inspect(bytes: Uint8Array): Promise<DesignInspection>;
+}
+
+export interface ReminderView {
+  readonly id: string;
+  readonly subjectType: ReminderSubjectType;
+  readonly subjectId: string;
+  readonly subjectLabel: string;
+  readonly dueOn: string;
+  readonly earlyNoticeDays: EarlyNoticeDays;
+}
+
+// Personal: every method takes the user as well as the entity. save inserts or updates by
+// (entity, user, subject) and keeps the id of the first time; remove is idempotent.
+export interface ReminderRepository {
+  save(reminder: Reminder): Promise<void>;
+  find(entityId: string, userId: string, subject: ReminderSubject): Promise<ReminderView | null>;
+  remove(entityId: string, userId: string, subject: ReminderSubject): Promise<void>;
+  listForUser(entityId: string, userId: string, limit: number): Promise<ReminderView[]>;
+}
+
+// Consumer port towards the module that owns the subject, as if it crossed the network. null when
+// the subject does not exist or the actor may not see it: both look the same.
+export interface ReminderSubjects {
+  resolve(actor: Actor, subject: ReminderSubject): Promise<{ label: string } | null>;
 }

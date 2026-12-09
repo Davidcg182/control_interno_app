@@ -3,21 +3,28 @@ import { createDrizzleAuditRepository } from '@app/audits/infrastructure';
 import { auditsCatalog } from '@app/audits/contracts';
 import type { Database } from '@app/database/client';
 import {
+  type Actor,
   claimIdempotencyKey,
+  completeReminder,
   createRole,
   disableUser,
   endSession,
   getEffectiveFormTemplateVersion,
+  getReminder,
   linkExternalIdentity,
+  listReminderNotices,
   provisionEntity,
   purgeExpiredSessions,
   purgeIdempotencyKeys,
   recordActivity,
   registerFormTemplateVersion,
   registerUser,
+  type ReminderSubjects,
+  type ReminderSubjectType,
   resolveActor,
   resumeSession,
   type RoleTemplate,
+  scheduleReminder,
   startSession,
 } from '@app/platform/application';
 import {
@@ -27,6 +34,7 @@ import {
   createDrizzleEntityRepository,
   createDrizzleFormTemplateRepository,
   createDrizzleIdempotencyKeyStore,
+  createDrizzleReminderRepository,
   createDrizzleRoleRepository,
   createDrizzleSessionStore,
   createDrizzleUserRepository,
@@ -34,6 +42,7 @@ import {
   createPostgresIdentityDirectory,
 } from '@app/platform/infrastructure';
 import type { ObjectStorage } from '@app/storage/object-storage';
+import { todayIn } from './today-in.ts';
 
 type InputOf<T> = T extends (deps: never, input: infer I) => unknown ? I : never;
 
@@ -116,5 +125,39 @@ export function composeAudits(db: Database, platform: Platform) {
     createAudit: (input: InputOf<typeof createAudit>) => createAudit(deps, input),
     getAudit: (input: InputOf<typeof getAudit>) => getAudit(deps, input),
     listAudits: (input: InputOf<typeof listAudits>) => listAudits(deps, input),
+  };
+}
+
+type Audits = ReturnType<typeof composeAudits>;
+
+type SubjectResolver = (actor: Actor, subjectId: string) => Promise<{ label: string } | null>;
+
+// platform never imports a module that owns reminder subjects: each type is wired here, and a new
+// type does not compile until it is. Any error of the module resolves nothing (fails closed).
+export const reminderSubjectsOf = (audits: Pick<Audits, 'getAudit'>): ReminderSubjects => {
+  const resolvers: Record<ReminderSubjectType, SubjectResolver> = {
+    audit: async (actor, auditId) => {
+      const found = await audits.getAudit({ actor, auditId });
+      return found.ok ? { label: found.value.title } : null;
+    },
+  };
+  return { resolve: (actor, subject) => resolvers[subject.type](actor, subject.id) };
+};
+
+// The entities are Colombian public bodies: a due date is a day in Colombia.
+export const entityTimeZone = 'America/Bogota';
+
+export function composeReminders(db: Database, audits: Pick<Audits, 'getAudit'>) {
+  const deps = {
+    reminders: createDrizzleReminderRepository(db),
+    subjects: reminderSubjectsOf(audits),
+    today: todayIn(entityTimeZone),
+  };
+  return {
+    scheduleReminder: (input: InputOf<typeof scheduleReminder>) => scheduleReminder(deps, input),
+    getReminder: (input: InputOf<typeof getReminder>) => getReminder(deps, input),
+    completeReminder: (input: InputOf<typeof completeReminder>) => completeReminder(deps, input),
+    listReminderNotices: (input: InputOf<typeof listReminderNotices>) =>
+      listReminderNotices(deps, input),
   };
 }

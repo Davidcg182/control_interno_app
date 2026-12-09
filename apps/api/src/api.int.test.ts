@@ -5,7 +5,7 @@ import { actorSchema } from '@app/platform/contracts';
 import type { LightMyRequestResponse } from 'fastify';
 import { afterAll, describe, expect, it } from 'vitest';
 import { buildApp } from './app.ts';
-import { composeAudits, composePlatform } from './composition-root.ts';
+import { composeAudits, composePlatform, composeReminders } from './composition-root.ts';
 import { createFakeIdentityProvider } from './identity/testing/fake-identity-provider.ts';
 
 const issuer = 'https://idp.test/realms/control-interno';
@@ -13,13 +13,15 @@ const publicOrigin = 'https://control-interno.test';
 const { db, close } = runtimeDatabase();
 const owner = ownerPool();
 const platform = composePlatform(db);
+const audits = composeAudits(db, platform);
 const identity = createFakeIdentityProvider();
 const app = buildApp({
   config: { publicOrigin, cookieSecret: 's'.repeat(32), logLevel: 'warn', trustProxy: false },
   identityProvider: identity.provider,
   sessions: platform,
   accessPolicy: platform.accessPolicy,
-  audits: composeAudits(db, platform),
+  audits,
+  reminders: composeReminders(db, audits),
 });
 
 afterAll(async () => {

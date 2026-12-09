@@ -9,6 +9,7 @@ import {
   jsonb,
   pgEnum,
   primaryKey,
+  smallint,
   text,
   timestamp,
   unique,
@@ -16,6 +17,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { activityOrigins } from '../domain/activity-log-entry.ts';
 import type { FormField } from '../domain/form-schema.ts';
+import { type EarlyNoticeDays, reminderSubjectTypes } from '../domain/reminder.ts';
 
 // Foreign keys skip RLS, so every reference carries entity_id: a row of entity A can never point
 // at a user or role of entity B, even if it knows the id.
@@ -221,5 +223,35 @@ export const formTemplateVersions = entityScopedTable(
       columns: [t.entityId],
       foreignColumns: [entities.entityId],
     }),
+  ],
+);
+
+export const reminderSubjectType = pgEnum('reminder_subject_type', reminderSubjectTypes);
+
+// One per user and subject. No foreign key towards the subject: it lives in another module, which
+// platform never reads. Completing a reminder deletes it, so the table stays small.
+export const reminders = entityScopedTable(
+  'reminders',
+  {
+    id: uuid('id').primaryKey(),
+    userId: uuid('user_id').notNull(),
+    subjectType: reminderSubjectType('subject_type').notNull(),
+    subjectId: uuid('subject_id').notNull(),
+    subjectLabel: text('subject_label').notNull(),
+    dueOn: date('due_on', { mode: 'string' }).notNull(),
+    earlyNoticeDays: smallint('early_notice_days').$type<EarlyNoticeDays>().notNull(),
+    createdAt: createdAt(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique('reminders_user_subject_unique').on(t.entityId, t.userId, t.subjectType, t.subjectId),
+    index('reminders_user_due_on_idx').on(t.entityId, t.userId, t.dueOn),
+    foreignKey({
+      name: 'reminders_user_fk',
+      columns: [t.userId, t.entityId],
+      foreignColumns: [users.id, users.entityId],
+    }),
+    check('reminders_subject_label_length', sql`char_length(${t.subjectLabel}) between 1 and 200`),
+    check('reminders_early_notice_days', sql`${t.earlyNoticeDays} in (1, 2)`),
   ],
 );

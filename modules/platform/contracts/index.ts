@@ -39,3 +39,37 @@ const formFieldInputSchema: z.ZodType<FormFieldInputDto> = z.strictObject({
 export const formSchemaInputSchema = z.strictObject({ fields: z.array(formFieldInputSchema) });
 
 export type FormSchemaInputDto = z.infer<typeof formSchemaInputSchema>;
+
+export const reminderSubjectTypeSchema = z.enum(['audit']);
+
+export const reminderSubjectParamsSchema = z.object({
+  subjectType: reminderSubjectTypeSchema,
+  subjectId: z.uuid(),
+});
+
+export const earlyNoticeDaysSchema = z.union([z.literal(1), z.literal(2)]);
+
+export const scheduleReminderRequestSchema = z.object({
+  dueOn: z.iso.date(),
+  earlyNoticeDays: earlyNoticeDaysSchema.default(1),
+});
+
+export type ScheduleReminderRequestDto = z.input<typeof scheduleReminderRequestSchema>;
+
+export const reminderSchema = z.object({
+  subjectType: reminderSubjectTypeSchema,
+  subjectId: z.uuid(),
+  subjectLabel: z.string(),
+  dueOn: z.iso.date(),
+  earlyNoticeDays: earlyNoticeDaysSchema,
+});
+
+export type ReminderDto = z.infer<typeof reminderSchema>;
+
+export const reminderNoticeSchema = reminderSchema.extend({
+  notice: z.enum(['upcoming', 'due_today', 'overdue']),
+});
+
+export type ReminderNoticeDto = z.infer<typeof reminderNoticeSchema>;
+
+export const reminderNoticeListSchema = z.object({ notices: z.array(reminderNoticeSchema) });

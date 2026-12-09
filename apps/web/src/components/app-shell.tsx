@@ -1,6 +1,7 @@
 import { Link, Outlet } from '@tanstack/react-router';
 import { LogoutButton } from './logout-button';
 import { ModuleNav } from './module-nav';
+import { ReminderBell } from './reminder-bell';
 
 export function AppShell() {
   return (
@@ -11,7 +12,8 @@ export function AppShell() {
             Control Interno
           </Link>
           <ModuleNav />
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-2">
+            <ReminderBell />
             <LogoutButton />
           </div>
         </div>

@@ -11,3 +11,8 @@ export {
   type InMemoryFormTemplates,
   sha256Of,
 } from './in-memory-form-templates.ts';
+export { auditorActor, createFakeReminderSubjects } from './fake-reminder-subjects.ts';
+export {
+  describeReminderSubjectsContract,
+  type ReminderSubjectsContractSetup,
+} from './reminder-subjects-contract.ts';

@@ -26,7 +26,7 @@ interface RequestOptions {
 }
 
 async function request<T>(
-  method: 'GET' | 'POST',
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   path: string,
   schema: z.ZodType<T>,
   options: RequestOptions = {},
@@ -39,7 +39,7 @@ async function request<T>(
     ...(hasBody ? { body: JSON.stringify(options.body) } : {}),
   });
   const correlationId = response.headers.get('x-correlation-id');
-  const body: unknown = await response.json();
+  const body: unknown = response.status === 204 ? undefined : await response.json();
   if (!response.ok) {
     const problem = problemSchema.safeParse(body);
     throw new ApiProblem(response.status, problem.data?.code ?? 'unknown', correlationId);
@@ -53,3 +53,8 @@ export const getJson = <T>(path: string, schema: z.ZodType<T>) => request('GET',
 
 export const postJson = <T>(path: string, schema: z.ZodType<T>, options?: RequestOptions) =>
   request('POST', path, schema, options);
+
+export const putJson = <T>(path: string, schema: z.ZodType<T>, options?: RequestOptions) =>
+  request('PUT', path, schema, options);
+
+export const deleteResource = (path: string) => request('DELETE', path, z.undefined());

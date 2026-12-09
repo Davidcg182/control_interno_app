@@ -24,12 +24,13 @@ las reglas de seguridad: `docs/diseno/000-D0-6-seguridad-base.md`.
 | `src/main.tsx` | Arranque: `createApp` con `navigateExternal = window.location.assign` |
 | `src/app.tsx` | `createApp({ navigateExternal, history? })` → `{ router, queryClient }` y `<App />`. Un 401 sobre datos que ya estaban cargados (sesión vencida o revocada) limpia la caché y vuelve a `/` |
 | `src/router-context.ts` | Contexto del router: `queryClient` y `navigateExternal` |
-| `src/api/client.ts` | `getJson` / `postJson(path, schema, { body?, headers? })` del mismo origen (cuerpo JSON con `content-type: application/json`) y `ApiProblem` (`status`, `code`, `correlationId` de la cabecera `x-correlation-id`) |
+| `src/api/client.ts` | `getJson` / `postJson` / `putJson(path, schema, { body?, headers? })` y `deleteResource(path)` (espera 204) del mismo origen (cuerpo JSON con `content-type: application/json`) y `ApiProblem` (`status`, `code`, `correlationId` de la cabecera `x-correlation-id`) |
 | `src/api/audits.ts` | `auditsQueryOptions`, `auditQueryOptions(id)` (sin consultas al enfocar la ventana), `createAudit(title, idempotencyKey)` y las etiquetas en español del tipo y del papel |
+| `src/api/reminders.ts` | `reminderNoticesQueryOptions` (clave `['reminders']`, sin consultas en bucle ni al enfocar), `reminderQueryOptions(subject)` (un 404 es `null`), `scheduleReminder`, `completeReminder`, `formatDueOn` (en UTC, para que la fecha no se corra un día) y `noticeText` |
 | `src/api/session.ts` | `meQueryOptions` (`GET /api/me`, sin consultas en bucle ni al enfocar la ventana), `useActor()` y `logout()` |
 | `src/routes/` | Rutas por archivo; el plugin genera `src/routeTree.gen.ts` (versionado, fuera de ESLint y Prettier) |
 | `src/modules/registry.ts` | `moduleRegistry`: clave del módulo → etiqueta, ícono y ruta |
-| `src/components/` | Marco (`AppShell`, `ModuleNav`, `LogoutButton`), `NoAccess`, `SessionError`; `ui/` son los de shadcn |
+| `src/components/` | Marco (`AppShell`, `ModuleNav`, `ReminderBell`, `LogoutButton`), `ReminderDialog`, `NoAccess`, `SessionError`; `ui/` son los de shadcn |
 | `e2e/` | Playwright contra Keycloak, Postgres, API y Vite reales (`pnpm e2e`) |
 
 ## Rutas
@@ -41,9 +42,21 @@ las reglas de seguridad: `docs/diseno/000-D0-6-seguridad-base.md`.
 | `/home` | Módulos visibles o "No tienes módulos asignados." |
 | `/audits` | Auditorías en las que el actor participa (título, tipo, papel y fecha) o "Aún no tienes auditorías."; botón "Nueva auditoría" solo con `audits:audit:create` |
 | `/audits/new` | Campo "Título" y "Crear auditoría". Cada intento lleva una `Idempotency-Key` (`crypto.randomUUID()`): "Reintentar" reenvía la misma clave; otro título, otra. Al crear, siembra el detalle en la caché, descarta la lista (para no mostrar una copia sin la auditoría nueva) y navega al detalle |
-| `/audits/$auditId` | Título, tipo, papel del actor y fecha; un 404 muestra "No encontramos esta auditoría." |
+| `/audits/$auditId` | Título, tipo, papel del actor y fecha; un 404 muestra "No encontramos esta auditoría.". Botón "Programar recordatorio" o "Recordatorio: vence el …", que abre `ReminderDialog` |
 
 Las tres rutas de `/audits` pintan "Sin acceso" si `audits` no está en `actor.modules`.
+
+## Recordatorios
+
+- **Campana** (`ReminderBell`, en el encabezado): "Avisos: N", la lista con el texto de cada aviso
+  (enlace a la auditoría) y "Marcar como hecho". Consulta `GET /api/reminders` al cargar la app y tras
+  cada cambio; nunca en bucle ni al enfocar la ventana (cada consulta despierta la base).
+- **Diálogo** (`ReminderDialog({ subject })`): trae su propio botón y el recordatorio actual. Fecha con
+  `<input type="date">` nativo (`min` en mañana; la API decide con la fecha de Colombia), aviso previo
+  de 1 o 2 días, Guardar, Marcar como hecho (si existe) y Cancelar. Es reutilizable para otros objetos
+  (Fase 1: al guardar o descargar el informe).
+- Una fecha `YYYY-MM-DD` se formatea con `timeZone: 'UTC'`; el proyecto `web` de Vitest corre con
+  `TZ=America/Bogota` para que una prueba atrape el día corrido en cualquier máquina.
 
 ## Agregar un módulo a la navegación
 
@@ -60,11 +73,12 @@ verificación CSRF. `PUBLIC_ORIGIN` debe ser `http://localhost:5173`. Componente
 
 ## Probar
 
-- `src/app.test.tsx` y `src/audits.test.tsx` (proyecto `web` de Vitest, jsdom): monta el router real con
+- `src/app.test.tsx`, `src/audits.test.tsx` y `src/reminders.test.tsx` (proyecto `web` de Vitest, jsdom): monta el router real con
   `createMemoryHistory` y responde la API con MSW (`src/test/setup.ts`, `server.use(...)` en cada
-  prueba). Se prueba lo que el usuario ve y la solicitud que salió, no los componentes internos.
-- `pnpm e2e`: el recorrido de sesión (`e2e/session.spec.ts`) y el de crear una auditoría vacía
-  (`e2e/audits.spec.ts`, criterio de salida de la Fase 0) con Keycloak real. Antes: `pnpm dev:up && pnpm db:setup &&
+  prueba; `GET /api/reminders` responde `{ notices: [] }` por defecto). Se prueba lo que el usuario ve y la solicitud que salió, no los componentes internos.
+- `pnpm e2e`: el recorrido de sesión (`e2e/session.spec.ts`) el de crear una auditoría vacía
+  (`e2e/audits.spec.ts`, criterio de salida de la Fase 0) y el de programar un recordatorio y marcarlo
+  como hecho desde la campana (`e2e/reminders.spec.ts`) con Keycloak real. Antes: `pnpm dev:up && pnpm db:setup &&
   pnpm db:seed` y, una vez, `pnpm --filter @app/web exec playwright install chromium`. Levanta la
   API y Vite si no están arriba. Lee `KEYCLOAK_AUDITOR_PASSWORD` del `.env`. No corre en
   `pnpm check` ni en la integración continua (necesita Keycloak).

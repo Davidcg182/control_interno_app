@@ -3,6 +3,7 @@ import { err, ok } from '@app/kernel/result';
 import type { RecordedActivity } from '../../domain/activity-log-entry.ts';
 import type { Entity } from '../../domain/entity.ts';
 import type { IdempotencyKey } from '../../domain/idempotency-key.ts';
+import type { ReminderProps, ReminderSubject } from '../../domain/reminder.ts';
 import type { Role } from '../../domain/role.ts';
 import type { RoleAssignment } from '../../domain/role-assignment.ts';
 import type { Session } from '../../domain/session.ts';
@@ -12,6 +13,8 @@ import type {
   EntityRepository,
   IdempotencyKeyStore,
   IdentityDirectory,
+  ReminderRepository,
+  ReminderView,
   RoleRepository,
   SessionStore,
   UserRepository,
@@ -41,6 +44,7 @@ export interface InMemoryPlatform {
     sessions: StoredSession[];
     activityEntries: RecordedActivity[];
     idempotencyKeys: { key: IdempotencyKey; createdAt: Date }[];
+    reminders: ReminderProps[];
   };
   entities: EntityRepository;
   roles: RoleRepository;
@@ -49,6 +53,7 @@ export interface InMemoryPlatform {
   sessions: SessionStore;
   activityLog: ActivityLog;
   idempotencyKeys: IdempotencyKeyStore;
+  reminders: ReminderRepository;
 }
 
 const hashOf = (token: string) => createHash('sha256').update(token).digest('hex');
@@ -68,6 +73,7 @@ export function createInMemoryPlatform(
     sessions: [],
     activityEntries: [],
     idempotencyKeys: [],
+    reminders: [],
   };
   const isLinked = (issuer: string, subject: string) =>
     store.identities.some((i) => i.issuer === issuer && i.subject === subject);
@@ -226,7 +232,64 @@ export function createInMemoryPlatform(
     },
   };
 
-  return { store, entities, roles, users, identities, sessions, activityLog, idempotencyKeys };
+  const subjectKey = (subject: ReminderSubject) => `${subject.type}:${subject.id}`;
+  const isReminderOf =
+    (entityId: string, userId: string, subject: ReminderSubject) => (stored: ReminderProps) =>
+      stored.entityId === entityId &&
+      stored.userId === userId &&
+      subjectKey(stored.subject) === subjectKey(subject);
+  const viewOf = (r: ReminderProps): ReminderView => ({
+    id: r.id,
+    subjectType: r.subject.type,
+    subjectId: r.subject.id,
+    subjectLabel: r.subjectLabel,
+    dueOn: r.dueOn,
+    earlyNoticeDays: r.earlyNoticeDays,
+  });
+
+  const reminders: ReminderRepository = {
+    save: (reminder) => {
+      if (!store.users.some((u) => u.entityId === reminder.entityId && u.id === reminder.userId)) {
+        return Promise.reject(new Error('the reminder user is not a user of the entity'));
+      }
+      const { id, entityId, userId, subject, subjectLabel, dueOn, earlyNoticeDays } = reminder;
+      const props = { id, entityId, userId, subject, subjectLabel, dueOn, earlyNoticeDays };
+      const same = isReminderOf(entityId, userId, subject);
+      const existing = store.reminders.find(same);
+      store.reminders = existing
+        ? store.reminders.map((r) => (same(r) ? { ...props, id: existing.id } : r))
+        : [...store.reminders, props];
+      return Promise.resolve();
+    },
+    find: (entityId, userId, subject) => {
+      const found = store.reminders.find(isReminderOf(entityId, userId, subject));
+      return Promise.resolve(found ? viewOf(found) : null);
+    },
+    remove: (entityId, userId, subject) => {
+      store.reminders = store.reminders.filter((r) => !isReminderOf(entityId, userId, subject)(r));
+      return Promise.resolve();
+    },
+    listForUser: (entityId, userId, limit) =>
+      Promise.resolve(
+        store.reminders
+          .filter((r) => r.entityId === entityId && r.userId === userId)
+          .sort((a, b) => (a.dueOn < b.dueOn ? -1 : a.dueOn > b.dueOn ? 1 : 0))
+          .slice(0, limit)
+          .map(viewOf),
+      ),
+  };
+
+  return {
+    store,
+    entities,
+    roles,
+    users,
+    identities,
+    sessions,
+    activityLog,
+    idempotencyKeys,
+    reminders,
+  };
 }
 
 export async function plantEntity(platform: InMemoryPlatform, name: string): Promise<string> {

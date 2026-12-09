@@ -11,7 +11,8 @@ Adaptador HTTP (Fastify 5) del núcleo y raíz de composición. Las reglas de se
 | `src/server.ts` | Arranque: `loadConfig` → `createDatabase` → `buildApp` → `listen`; `SIGTERM` cierra la app y el pool |
 | `src/app.ts` | `buildApp(deps)`: crea la instancia sin escuchar (las pruebas usan `inject()`) |
 | `src/config.ts` | `loadConfig(env)`: esquema Zod de las variables; falla al arrancar nombrando cada variable inválida. `loadObjectStorageConfig(env)`: las `OBJECT_STORAGE_*`, solo para lo que guarda objetos |
-| `src/composition-root.ts` | Único archivo que importa `infrastructure/` de los módulos: arma los casos de uso (`composePlatform`, `composeFormTemplates`, `composeAudits`) y conecta los puertos consumidores de `audits` a la fachada de `platform` (`auditActivityLogOf`, `accessPolicy`) |
+| `src/composition-root.ts` | Único archivo que importa `infrastructure/` de los módulos: arma los casos de uso (`composePlatform`, `composeFormTemplates`, `composeAudits`, `composeReminders`) y conecta los puertos consumidores: los de `audits` a la fachada de `platform` (`auditActivityLogOf`, `accessPolicy`) y `ReminderSubjects` de `platform` a `getAudit` (`reminderSubjectsOf`). `entityTimeZone` (`America/Bogota`) fija el "hoy" de los recordatorios |
+| `src/today-in.ts` | `todayIn(timeZone, now?)`: la fecha `YYYY-MM-DD` en una zona horaria |
 | `src/plugins/` | Plugins comunes (tabla siguiente) |
 | `src/identity/` | Puerto `IdentityProvider` (OIDC), adaptador `openid-client` y su falso en `testing/` |
 | `src/modules/<m>/` | Rutas de cada módulo; solo importan su `application` y sus `contracts` |
@@ -54,6 +55,22 @@ El orden importa: el 404 de `problem-details` usa el limitador que registra `sec
 | `GET /api/audits/:auditId` | `audits:audit:read` | 200 `AuditDto`; 404 `not_found` si no existe, es de otra entidad o el actor no participa (sin distinguir) |
 
 La creación queda en la bitácora (`audits:audit:created`) con el `correlationId` de la solicitud.
+
+## Recordatorios
+
+Personales: todas exigen solo sesión (`app.requireActor`); programar lo autoriza el módulo dueño del
+objeto (para `audit`, `audits:audit:read` y participación, a través de `ReminderSubjects`).
+`:subjectType` es `audit`; `:subjectId`, un UUID. Sin `Idempotency-Key`: `PUT` y `DELETE` por objeto
+ya son idempotentes.
+
+| Ruta | Respuestas |
+|---|---|
+| `GET /api/reminders` | 200 `{ notices: ReminderNoticeDto[] }`: avisos activos del actor según la fecha de hoy en Colombia (`upcoming`, `due_today`, `overdue`), vencidos primero y luego por fecha |
+| `GET /api/reminders/:subjectType/:subjectId` | 200 `ReminderDto`; 404 `not_found` si el actor no tiene recordatorio sobre ese objeto |
+| `PUT /api/reminders/:subjectType/:subjectId` (`{ dueOn, earlyNoticeDays? }`) | 200 `ReminderDto` (programa o reprograma; uno por usuario y objeto); 400 `validation_failed` (fecha mal formada o inexistente, aviso distinto de 1 o 2, tipo o id inválidos); 400 `due_date_not_in_future`; 404 `not_found` si el objeto no existe, es de otra entidad o el actor no lo ve (sin distinguir) |
+| `DELETE /api/reminders/:subjectType/:subjectId` | 204 siempre (marcar como hecho borra; repetirlo no falla) |
+
+El título del objeto y las fechas no van a los logs: la URL solo lleva tipo e id.
 
 ## Registrar una plantilla (operador)
 
@@ -102,14 +119,15 @@ responde 500 y no entrega la cookie.
 
 ## Probar
 
-- Rutas: `src/app.test.ts` y `src/audit-routes.test.ts` con `buildApp`, `inject()`,
+- Rutas: `src/app.test.ts`, `src/audit-routes.test.ts` y `src/reminder-routes.test.ts` con `buildApp`, `inject()`,
   `createInMemoryPlatform()` (`@app/platform/application/testing`), `inMemoryDeps()` y
   `createFakeIdentityProvider()`. Una ruta de prueba se
   registra en la propia prueba antes del primer `inject()`.
 - Con la base real: `src/api.int.test.ts` con `composePlatform`, `composeAudits` y el mismo proveedor
   falso; `src/audit-activity-log.contract.int.test.ts` corre el contrato de `AuditActivityLog` contra
-  el adaptador de la raíz.
+  el adaptador de la raíz, y `src/reminder-subjects.contract.int.test.ts` el de `ReminderSubjects`
+  contra `reminderSubjectsOf(composeAudits(…))`.
 - A mano: `pnpm dev:up && pnpm db:setup && pnpm db:seed`, `pnpm dev:api` y `pnpm dev:web`, y abrir
   <http://localhost:5173> (usuario `auditor`, contraseña `KEYCLOAK_AUDITOR_PASSWORD`). El navegador
   llega a la API por el proxy de Vite, así que `PUBLIC_ORIGIN` es `http://localhost:5173` y los
-  `POST` llevan ese `Origin`. Con curl, también por `http://localhost:5173/api/...`.
+  `POST`, `PUT` y `DELETE` llevan ese `Origin`. Con curl, también por `http://localhost:5173/api/...`.

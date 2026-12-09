@@ -49,7 +49,17 @@ Los valores de enumeraciones van en `snake_case`; los tipos y clases en `PascalC
 | Inspector de diseños | `FormDesignInspector` | Puerto de `platform`: guardas del archivo, marcadores, SHA-256 y tamaño; adaptador sobre `packages/documents` |
 | Registrar una versión de plantilla | `registerFormTemplateVersion` | Caso de uso del operador (`pnpm form-template:register`) |
 | Versión vigente de una plantilla | `getEffectiveFormTemplateVersion` | Caso de uso: entidad + código + fecha → la vigente o nada |
-| Calendario de días hábiles | `BusinessCalendar`, `Holiday` |  |
+| Calendario de días hábiles | `BusinessCalendar`, `Holiday` | Reservados: recordatorios por defecto del jefe. Los recordatorios de F0-09 no calculan festivos ni días hábiles |
+| Recordatorio | `Reminder` (tabla `reminders`) | Nota personal de un usuario sobre un objeto de un módulo: uno por usuario y objeto; marcarlo como hecho lo borra |
+| Objeto del recordatorio | `ReminderSubject` (`subject_type`, `subject_id`; enum `reminder_subject_type`) | Tipo (`audit`) + UUID del objeto en su módulo; sin llave foránea hacia ese módulo |
+| Etiqueta del objeto | `subjectLabel` (`subject_label`) | Copia del título del objeto al programar, para el texto del aviso; de 1 a 200 caracteres |
+| Fecha de vencimiento | `dueOn` (`due_on`) | Fecha `YYYY-MM-DD` en hora de Colombia (`America/Bogota`), posterior a hoy al programar |
+| Días de aviso previo | `earlyNoticeDays` (`early_notice_days`) | 1 o 2; 1 por defecto |
+| Aviso de un recordatorio | `ReminderNotice`: `upcoming`, `due_today`, `overdue` | Se calcula al leer (`noticeFor`): próxima a vencer, vence hoy, vencida |
+| Repositorio de recordatorios | `ReminderRepository` | Puerto; adaptador Drizzle |
+| Objetos que admiten recordatorio | `ReminderSubjects` | Puerto del consumidor: ¿el actor ve el objeto?, y su etiqueta. La raíz lo conecta a cada módulo (`reminderSubjectsOf`) |
+| Programar / ver / marcar como hecho un recordatorio | `scheduleReminder`, `getReminder`, `completeReminder` | Casos de uso; programar otra vez reprograma |
+| Avisos activos del actor | `listReminderNotices` | Caso de uso: vencidos primero y luego por fecha |
 | Almacenamiento de objetos | `ObjectStorage` | Puerto técnico de `packages/storage` (`put`, `get`, `exists`); Garage en local y en pruebas, Cloudflare R2 en el beta |
 | Historial de cambios por fila | `RecordChange` (tabla `record_changes`) | Quién creó o actualizó qué fila de qué tabla y cuándo. Lo viejo se archiva en BigQuery. Distinto de `ActivityLog` |
 | Archivo del historial de cambios | `RecordChangeArchive` | Puerto; adaptador hacia BigQuery |
@@ -166,6 +176,8 @@ Identificadores técnicos de `apps/api`. Cómo se usan: `apps/api/README.md`.
 | Identificador de correlación | `correlationId` (cabecera `x-correlation-id`) | Une la respuesta con sus logs |
 | Error en formato estándar | `ProblemDetails` (`application/problem+json`) | RFC 9457, con `code` estable y `correlationId` |
 | Exigir una capacidad en una ruta | `requireCapability(capability)` | Decorador de Fastify: `preHandler` que exige sesión (401) y la capacidad (403 `forbidden`) |
+| Avisos de recordatorios | `GET /api/reminders` | Avisos activos del actor (`notices`) |
+| Recordatorio de un objeto | `GET`, `PUT`, `DELETE` `/api/reminders/:subjectType/:subjectId` | Ver, programar (o reprogramar) y marcar como hecho |
 
 ## Web
 
@@ -181,3 +193,5 @@ Identificadores técnicos de `apps/web`. Cómo se usan: `apps/web/README.md`.
 | Registro de módulos de la web | `moduleRegistry`, `ModuleEntry` | Clave del módulo → etiqueta, ícono y ruta; una clave que la web no conoce se ignora |
 | Error de la API leído por la web | `ApiProblem` | `status`, `code` y `correlationId` del cuerpo RFC 9457 |
 | Navegar fuera de la SPA | `navigateExternal` | Navegación completa del documento (login y cierre de sesión); se inyecta por el contexto del router |
+| Campana de avisos | `ReminderBell` | Encabezado: número de avisos, su lista, enlace al objeto y "Marcar como hecho" |
+| Diálogo del recordatorio | `ReminderDialog` | Fecha, aviso previo (1 o 2 días), Guardar, Marcar como hecho y Cancelar |

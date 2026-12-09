@@ -1,4 +1,5 @@
 import { err, ok, type Result } from '@app/kernel/result';
+import { isCalendarDate } from './calendar-date.ts';
 import type { FormSchema } from './form-schema.ts';
 
 export type FormTemplateVersionError =
@@ -13,10 +14,6 @@ export interface StoredDesign {
 // Official codes of the entity's document control: FO-EM-05, FO-DE-01, PR-EM-01.
 const formCode = /^[A-Z]{2,4}(-[A-Z0-9]{2,4}){1,3}$/;
 const formVersion = /^[A-Za-z0-9]{1,10}$/;
-const isoDate = /^\d{4}-\d{2}-\d{2}$/;
-
-const isCalendarDate = (text: string): boolean =>
-  isoDate.test(text) && new Date(`${text}T00:00:00Z`).toISOString().startsWith(text);
 
 export const formTemplateObjectKey = (entityId: string, versionId: string): string =>
   `entities/${entityId}/form-templates/${versionId}.docx`;

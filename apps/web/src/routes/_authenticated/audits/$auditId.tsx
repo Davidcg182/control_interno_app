@@ -4,6 +4,7 @@ import { auditQueryOptions, auditRoleLabels, auditTypeLabels, formatAuditDate } 
 import { ApiProblem } from '@/api/client';
 import { useActor } from '@/api/session';
 import { NoAccess } from '@/components/no-access';
+import { ReminderDialog } from '@/components/reminder-dialog';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 export const Route = createFileRoute('/_authenticated/audits/$auditId')({
@@ -54,6 +55,7 @@ function AuditDetail({ auditId }: { auditId: string }) {
         <dt className="text-muted-foreground">Creada</dt>
         <dd>{formatAuditDate(createdAt)}</dd>
       </dl>
+      <ReminderDialog subject={{ subjectType: 'audit', subjectId: auditId }} />
     </article>
   );
 }
