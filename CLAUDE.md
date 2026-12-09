@@ -61,8 +61,9 @@ El comportamiento de una librería se consulta, no se recuerda.
   procedimientos y corpus. Cada documento generado guarda las versiones que usó.
 - **Sin fuente, no hay afirmación:** cada hallazgo cita su fragmento de evidencia y cada norma cita
   su fragmento vigente; si no hay fuente, la IA responde "sin fuente".
-- **Datos personales:** los documentos reales se usan solo seudonimizados; nunca se versionan datos
-  personales ni credenciales.
+- **Datos personales:** nunca se versionan datos personales ni credenciales. En el MVP los documentos
+  reales pueden usarse sin seudonimizar (decisión del 08/12/2026); lo que se versione a partir de ellos
+  lleva los nombres de personas reemplazados por etiquetas.
 - **Seguridad por defecto (D0-6).** App de gobierno expuesta a abuso: cada feature nace segura,
   también en el MVP. Ningún token llega al navegador (sesión BFF con cookie `__Host-` `HttpOnly`,
   `Secure`, `SameSite=Strict` y sesión revocable en Postgres); todo método que cambia datos exige
