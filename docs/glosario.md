@@ -145,6 +145,10 @@ Identificadores técnicos de `packages/database`. Por qué y cómo se usan: `pac
 | Propuesta de la IA | `AiProposal` | Se aplica, edita o rechaza |
 | Decisión del auditor sobre la propuesta | `ProposalDecision`: `applied`, `edited`, `rejected` |  |
 | Instrucciones versionadas de la IA | `PromptVersion` |  |
+| Resultado de la propuesta de hallazgo | `FindingProposalOutcome`: `finding`, `no_finding`, `no_source` | `no_source`: falta un dato o una norma que no está en los fragmentos (S0-04) |
+| Redactor de hallazgos (modelo) | `FindingDrafter` | Puerto; un adaptador por proveedor según el plan de la entidad (S0-04) |
+| Cita de una propuesta | `ProposalCitation`: `chunkId`, `quote` | `quote` es texto literal del fragmento |
+| Plan de IA de la entidad | `AiPlan`: `free`, `paid` | Elige el modelo que redacta (S0-04) |
 | Corpus normativo | `RegulatoryCorpus` |  |
 | Documento del corpus / fuente oficial | `CorpusDocument`, `CorpusSource` |  |
 | Versión candidata / curador | `candidate` (estado), `Curator` |  |
