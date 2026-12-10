@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadConfig, loadObjectStorageConfig } from './config.ts';
+import { loadConfig, loadObjectStorageConfig, loadRegulationsConfig } from './config.ts';
 
 const valid = {
   DATABASE_URL: 'postgres://app_runtime:secret@127.0.0.1:5432/control_interno',
@@ -86,16 +86,16 @@ describe('loadConfig', () => {
   });
 });
 
-describe('loadObjectStorageConfig', () => {
-  const storage = {
-    DATABASE_URL: valid.DATABASE_URL,
-    OBJECT_STORAGE_ENDPOINT: 'http://127.0.0.1:3900',
-    OBJECT_STORAGE_REGION: 'garage',
-    OBJECT_STORAGE_BUCKET: 'control-interno-dev',
-    OBJECT_STORAGE_ACCESS_KEY_ID: 'GK0123456789abcdef01234567',
-    OBJECT_STORAGE_SECRET_ACCESS_KEY: 'storage-secret-value',
-  };
+const storage = {
+  DATABASE_URL: valid.DATABASE_URL,
+  OBJECT_STORAGE_ENDPOINT: 'http://127.0.0.1:3900',
+  OBJECT_STORAGE_REGION: 'garage',
+  OBJECT_STORAGE_BUCKET: 'control-interno-dev',
+  OBJECT_STORAGE_ACCESS_KEY_ID: 'GK0123456789abcdef01234567',
+  OBJECT_STORAGE_SECRET_ACCESS_KEY: 'storage-secret-value',
+};
 
+describe('loadObjectStorageConfig', () => {
   it('reads the object storage variables with a 10 s timeout by default', () => {
     expect(loadObjectStorageConfig(storage)).toEqual({
       databaseUrl: valid.DATABASE_URL,
@@ -133,6 +133,54 @@ describe('loadObjectStorageConfig', () => {
     );
     expect(() => loadObjectStorageConfig({ ...storage, OBJECT_STORAGE_REGION: '' })).toThrow(
       expect.objectContaining({ message: expect.not.stringContaining(secret) as string }),
+    );
+  });
+});
+
+describe('loadRegulationsConfig', () => {
+  const regulations = { ...storage, GEMINI_API_KEY: 'gemini-secret-value' };
+
+  it('reads the Gemini key with a 20 s timeout and the three public hosts by default', () => {
+    const config = loadRegulationsConfig(regulations);
+
+    expect(config.gemini).toEqual({ apiKey: 'gemini-secret-value', timeoutMs: 20_000 });
+    expect(config.sourceHosts).toEqual([
+      'cancilleria.gov.co',
+      'funcionpublica.gov.co',
+      'secretariasenado.gov.co',
+    ]);
+    expect(config.objectStorage).toEqual(loadObjectStorageConfig(storage).objectStorage);
+  });
+
+  it('reads the optional timeout and host list', () => {
+    const config = loadRegulationsConfig({
+      ...regulations,
+      GEMINI_TIMEOUT_MS: '1',
+      CORPUS_SOURCE_HOSTS: 'cancilleria.gov.co, normas.example.gov.co',
+    });
+
+    expect(config.gemini.timeoutMs).toBe(1);
+    expect(config.sourceHosts).toEqual(['cancilleria.gov.co', 'normas.example.gov.co']);
+  });
+
+  it('names a missing key or a bad host list without echoing secrets', () => {
+    expect(() =>
+      loadRegulationsConfig({
+        ...regulations,
+        GEMINI_API_KEY: undefined,
+        CORPUS_SOURCE_HOSTS: 'https://x/',
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        message: expect.stringMatching(
+          /GEMINI_API_KEY is required\nCORPUS_SOURCE_HOSTS must be a comma-separated list of host names$/,
+        ) as string,
+      }),
+    );
+    expect(() => loadRegulationsConfig({ ...regulations, GEMINI_TIMEOUT_MS: 'x' })).toThrow(
+      expect.objectContaining({
+        message: expect.not.stringContaining('gemini-secret-value') as string,
+      }),
     );
   });
 });

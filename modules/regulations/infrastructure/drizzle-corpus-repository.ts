@@ -1,0 +1,211 @@
+import type { Database } from '@app/database/client';
+import { and, eq, sql } from 'drizzle-orm';
+import type {
+  CatalogEntry,
+  CorpusRepository,
+  CorpusSource,
+  CorpusVersion,
+  StoredChunk,
+} from '../application/index.ts';
+import { effectiveVersions } from './effective-versions.ts';
+import {
+  corpusChunkEmbeddings,
+  corpusChunks,
+  corpusSources,
+  corpusVersionApprovals,
+  corpusVersions,
+} from './regulations.schema.ts';
+
+type SourceRow = typeof corpusSources.$inferSelect;
+type VersionRow = Omit<typeof corpusVersions.$inferSelect, 'createdAt'>;
+
+const toSource = (row: SourceRow): CorpusSource => ({
+  id: row.id,
+  code: row.code,
+  title: row.title,
+  kind: row.kind,
+  url: row.url,
+  articlePrefixes: row.articlePrefixes,
+  ...(row.compilesInto ? { compilesInto: row.compilesInto } : {}),
+});
+
+const toVersion = (row: VersionRow & { sourceCode: string }): CorpusVersion => ({
+  id: row.id,
+  sourceId: row.sourceId,
+  sourceCode: row.sourceCode,
+  contentSha256: row.contentSha256,
+  rawSha256: row.rawSha256,
+  rawObjectKey: row.rawObjectKey,
+  retrievedAt: row.retrievedAt.toISOString(),
+  ...(row.publisherUpdatedOn ? { publisherUpdatedOn: row.publisherUpdatedOn } : {}),
+  articleCount: row.articleCount,
+});
+
+const locatorColumns = (locator: StoredChunk['locator']) =>
+  locator.kind === 'section'
+    ? { locatorKind: 'section' as const, section: locator.section }
+    : {
+        locatorKind: 'article' as const,
+        article: locator.article,
+        literal: locator.literal ?? null,
+        numeral: locator.numeral ?? null,
+        compiledArticle: locator.compiledArticle ?? null,
+        compiledIn: locator.compiledIn ?? null,
+      };
+
+const presentOnly = <T extends Record<string, unknown>>(row: T) =>
+  Object.fromEntries(Object.entries(row).filter(([, v]) => v !== null)) as {
+    [K in keyof T]: Exclude<T[K], null>;
+  };
+
+interface CatalogRow extends Record<string, unknown> {
+  document: string;
+  article: string;
+  literal: string | null;
+  numeral: string | null;
+  compiledArticle: string | null;
+  compiledIn: string | null;
+  indexable: boolean;
+}
+
+interface CandidateRow extends Record<string, unknown> {
+  versionId: string;
+  sourceCode: string;
+  sourceTitle: string;
+  contentSha256: string;
+  retrievedAt: Date | string;
+  publisherUpdatedOn: string | null;
+  articleCount: number;
+  chunkCount: number;
+  indexableCount: number;
+}
+
+// No entity context: the corpus tables have no entity_id and no RLS (see regulations.schema.ts).
+export function createDrizzleCorpusRepository(db: Database): CorpusRepository {
+  const versionQuery = () =>
+    db
+      .select({
+        id: corpusVersions.id,
+        sourceId: corpusVersions.sourceId,
+        sourceCode: corpusSources.code,
+        contentSha256: corpusVersions.contentSha256,
+        rawSha256: corpusVersions.rawSha256,
+        rawObjectKey: corpusVersions.rawObjectKey,
+        retrievedAt: corpusVersions.retrievedAt,
+        publisherUpdatedOn: corpusVersions.publisherUpdatedOn,
+        articleCount: corpusVersions.articleCount,
+      })
+      .from(corpusVersions)
+      .innerJoin(corpusSources, eq(corpusSources.id, corpusVersions.sourceId));
+
+  return {
+    findSource: async (code) => {
+      const [row] = await db.select().from(corpusSources).where(eq(corpusSources.code, code));
+      return row ? toSource(row) : null;
+    },
+    listSources: async () =>
+      (
+        await db.select().from(corpusSources).orderBy(corpusSources.createdAt, corpusSources.code)
+      ).map(toSource),
+    saveSource: async (source) => {
+      await db.insert(corpusSources).values({
+        id: source.id,
+        code: source.code,
+        title: source.title,
+        kind: source.kind,
+        url: source.url,
+        articlePrefixes: [...source.articlePrefixes],
+        compilesInto: source.compilesInto ?? null,
+      });
+    },
+    findVersionByContent: async (sourceId, contentSha256) => {
+      const [row] = await versionQuery().where(
+        and(eq(corpusVersions.sourceId, sourceId), eq(corpusVersions.contentSha256, contentSha256)),
+      );
+      return row ? toVersion(row) : null;
+    },
+    saveVersion: async (version, chunks, model) => {
+      await db.transaction(async (tx) => {
+        await tx.insert(corpusVersions).values({
+          id: version.id,
+          sourceId: version.sourceId,
+          contentSha256: version.contentSha256,
+          rawSha256: version.rawSha256,
+          rawObjectKey: version.rawObjectKey,
+          retrievedAt: new Date(version.retrievedAt),
+          publisherUpdatedOn: version.publisherUpdatedOn ?? null,
+          articleCount: version.articleCount,
+        });
+        if (chunks.length === 0) return;
+        await tx.insert(corpusChunks).values(
+          chunks.map((chunk) => ({
+            id: chunk.id,
+            versionId: version.id,
+            ordinal: chunk.ordinal,
+            heading: chunk.heading,
+            body: chunk.body,
+            indexable: chunk.indexable,
+            ...locatorColumns(chunk.locator),
+          })),
+        );
+        const embedded = chunks.flatMap((chunk) =>
+          chunk.embedding ? [{ chunkId: chunk.id, model, embedding: [...chunk.embedding] }] : [],
+        );
+        if (embedded.length > 0) await tx.insert(corpusChunkEmbeddings).values(embedded);
+      });
+    },
+    findVersion: async (versionId) => {
+      const [row] = await versionQuery().where(eq(corpusVersions.id, versionId));
+      return row ? toVersion(row) : null;
+    },
+    listApprovals: async (sourceId) =>
+      db
+        .select({
+          versionId: corpusVersionApprovals.versionId,
+          sourceId: corpusVersionApprovals.sourceId,
+          effectiveFrom: corpusVersionApprovals.effectiveFrom,
+          approvedBy: corpusVersionApprovals.approvedBy,
+          note: corpusVersionApprovals.note,
+        })
+        .from(corpusVersionApprovals)
+        .where(eq(corpusVersionApprovals.sourceId, sourceId))
+        .orderBy(corpusVersionApprovals.effectiveFrom),
+    saveApproval: async (approval) => {
+      await db.insert(corpusVersionApprovals).values(approval);
+    },
+    listCandidates: async () => {
+      const rows = await db.execute<CandidateRow>(
+        sql`select v.id as "versionId", s.code as "sourceCode", s.title as "sourceTitle",
+                   v.content_sha256 as "contentSha256", v.retrieved_at as "retrievedAt",
+                   v.publisher_updated_on::text as "publisherUpdatedOn", v.article_count as "articleCount",
+                   (select count(*)::int from corpus_chunks c where c.version_id = v.id) as "chunkCount",
+                   (select count(*)::int from corpus_chunks c
+                     where c.version_id = v.id and c.indexable) as "indexableCount"
+              from corpus_versions v
+              join corpus_sources s on s.id = v.source_id
+             where not exists (select 1 from corpus_version_approvals a where a.version_id = v.id)
+             order by v.created_at, s.code`,
+        'objects',
+      );
+      return rows.map(({ retrievedAt, publisherUpdatedOn, ...row }) => ({
+        ...row,
+        retrievedAt: new Date(retrievedAt).toISOString(),
+        ...(publisherUpdatedOn ? { publisherUpdatedOn } : {}),
+      }));
+    },
+    catalogEntries: async ({ asOf, documentCodes }) => {
+      const rows = await db.execute<CatalogRow>(
+        sql`with ${effectiveVersions(asOf, documentCodes)}
+            select s.code as document, c.article, c.literal, c.numeral,
+                   c.compiled_article as "compiledArticle", c.compiled_in as "compiledIn", c.indexable
+              from effective e
+              join corpus_sources s on s.id = e.source_id
+              join corpus_chunks c on c.version_id = e.version_id
+             where c.locator_kind = 'article'
+             order by s.code, c.ordinal`,
+        'objects',
+      );
+      return rows.map((row): CatalogEntry => ({ ...presentOnly(row), indexable: row.indexable }));
+    },
+  };
+}

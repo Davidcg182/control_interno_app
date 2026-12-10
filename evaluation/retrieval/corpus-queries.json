@@ -1,0 +1,786 @@
+[
+  {
+    "id": "E01",
+    "type": "exact",
+    "group": "calibration",
+    "text": "¿Qué dice el artículo 12 de la Ley 87 de 1993?",
+    "expected": [
+      {
+        "document": "LEY-87-1993",
+        "article": "12"
+      }
+    ],
+    "reason": "Funciones de los auditores internos."
+  },
+  {
+    "id": "E02",
+    "type": "exact",
+    "group": "validation",
+    "text": "Ley 87 de 1993, artículo 1",
+    "expected": [
+      {
+        "document": "LEY-87-1993",
+        "article": "1"
+      }
+    ],
+    "reason": "Definición del control interno."
+  },
+  {
+    "id": "E03",
+    "type": "exact",
+    "group": "calibration",
+    "text": "literal e) del artículo 12 de la Ley 87 de 1993",
+    "expected": [
+      {
+        "document": "LEY-87-1993",
+        "article": "12",
+        "literal": "e"
+      }
+    ],
+    "reason": "Velar por el cumplimiento de leyes, normas, políticas…"
+  },
+  {
+    "id": "E04",
+    "type": "exact",
+    "group": "validation",
+    "text": "art 12 lit. g de la Ley 87",
+    "expected": [
+      {
+        "document": "LEY-87-1993",
+        "article": "12",
+        "literal": "g"
+      }
+    ],
+    "reason": "Verificar los procesos de manejo de recursos, bienes y sistemas de información."
+  },
+  {
+    "id": "E05",
+    "type": "exact",
+    "group": "calibration",
+    "text": "art. 9 Ley 87",
+    "expected": [
+      {
+        "document": "LEY-87-1993",
+        "article": "9"
+      }
+    ],
+    "reason": "Definición de la unidad u oficina de coordinación del control interno."
+  },
+  {
+    "id": "E06",
+    "type": "exact",
+    "group": "validation",
+    "text": "Ley 87 art 14",
+    "expected": [
+      {
+        "document": "LEY-87-1993",
+        "article": "14"
+      }
+    ],
+    "reason": "Reportes del responsable de control interno."
+  },
+  {
+    "id": "E07",
+    "type": "exact",
+    "group": "calibration",
+    "text": "artículo 2 literal f de la Ley 87 de 1993",
+    "expected": [
+      {
+        "document": "LEY-87-1993",
+        "article": "2",
+        "literal": "f"
+      }
+    ],
+    "reason": "Objetivo: prevenir riesgos, detectar y corregir desviaciones."
+  },
+  {
+    "id": "E08",
+    "type": "exact",
+    "group": "validation",
+    "text": "artículo 4 literal h de la ley 87",
+    "expected": [
+      {
+        "document": "LEY-87-1993",
+        "article": "4",
+        "literal": "h"
+      }
+    ],
+    "reason": "Mecanismos que faciliten el control ciudadano."
+  },
+  {
+    "id": "E09",
+    "type": "exact",
+    "group": "calibration",
+    "text": "Ley 87 de 1993 artículo 7",
+    "expected": [
+      {
+        "document": "LEY-87-1993",
+        "article": "7"
+      }
+    ],
+    "reason": "Contratación del servicio de control interno con empresas privadas."
+  },
+  {
+    "id": "E10",
+    "type": "exact",
+    "group": "validation",
+    "text": "¿Qué establece el artículo 13 de la Ley 87?",
+    "expected": [
+      {
+        "document": "LEY-87-1993",
+        "article": "13"
+      }
+    ],
+    "reason": "Comité de coordinación del sistema de control interno."
+  },
+  {
+    "id": "E11",
+    "type": "exact",
+    "group": "calibration",
+    "text": "Decreto 648 de 2017, artículo 19",
+    "expected": [
+      {
+        "document": "DEC-648-2017",
+        "article": "19"
+      }
+    ],
+    "reason": "Vigencia y derogatorias."
+  },
+  {
+    "id": "E12",
+    "type": "exact",
+    "group": "validation",
+    "text": "Decreto 648 de 2017 artículo 14",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.21.3.12"
+      },
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.21.3.13"
+      },
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.21.3.14"
+      }
+    ],
+    "reason": "El artículo 14 del Decreto 648 adiciona al 1083 los artículos 2.2.21.3.12 a 2.2.21.3.14: la referencia lleva a ellos."
+  },
+  {
+    "id": "E13",
+    "type": "exact",
+    "group": "calibration",
+    "text": "artículo 2.2.21.4.9 del Decreto 1083 de 2015",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.21.4.9"
+      }
+    ],
+    "reason": "Informes del jefe de control interno; antes se citaba como texto compilado del 648."
+  },
+  {
+    "id": "E14",
+    "type": "exact",
+    "group": "validation",
+    "text": "artículo 2.2.21.1.6 del Decreto 1083",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.21.1.6"
+      }
+    ],
+    "reason": "Funciones del comité institucional de coordinación de control interno; antes, texto compilado del 648."
+  },
+  {
+    "id": "E16",
+    "type": "exact",
+    "group": "validation",
+    "text": "artículo 12",
+    "expected": [
+      {
+        "document": "LEY-87-1993",
+        "article": "12"
+      },
+      {
+        "document": "DEC-648-2017",
+        "article": "12"
+      }
+    ],
+    "reason": "Ambigua: existe en la Ley 87 y en el Decreto 648; vale cualquiera de los dos. El art. 12 del 648 solo suprime el 2.2.21.3.10: no redirige, se cita su propio texto."
+  },
+  {
+    "id": "E17",
+    "type": "exact",
+    "group": "calibration",
+    "text": "artículo 2.2.21.1.6 literal b) del Decreto 1083 de 2015",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.21.1.6",
+        "literal": "b"
+      }
+    ],
+    "reason": "Aprobar el Plan Anual de Auditoría."
+  },
+  {
+    "id": "E18",
+    "type": "exact",
+    "group": "validation",
+    "text": "Decreto 1083, art. 2.2.21.8.6, numeral 3",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.21.8.6",
+        "numeral": "3"
+      }
+    ],
+    "reason": "Actividades de auditoría o seguimiento como experiencia relacionada (sin año: se completa con el catálogo)."
+  },
+  {
+    "id": "E19",
+    "type": "exact",
+    "group": "calibration",
+    "text": "Decreto 1499 de 2017, artículo 2",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.23.1"
+      },
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.23.2"
+      },
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.23.3"
+      },
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.23.4"
+      }
+    ],
+    "reason": "Modifica el Título 23 del 1083: la referencia lleva a sus artículos."
+  },
+  {
+    "id": "E20",
+    "type": "exact",
+    "group": "validation",
+    "text": "artículo 1 del Decreto 338 de 2019",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.21.4.7"
+      }
+    ],
+    "reason": "Modifica el parágrafo 1 del artículo 2.2.21.4.7 del 1083."
+  },
+  {
+    "id": "E21",
+    "type": "exact",
+    "group": "calibration",
+    "text": "numeral 8 del artículo 2.2.22.2.1 del Decreto 1083 de 2015",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.22.2.1",
+        "numeral": "8"
+      }
+    ],
+    "reason": "Participación ciudadana en la gestión pública."
+  },
+  {
+    "id": "S01",
+    "type": "semantic",
+    "group": "calibration",
+    "text": "¿Quién designa al jefe de control interno en un municipio y por cuánto tiempo?",
+    "expected": [
+      {
+        "document": "LEY-87-1993",
+        "article": "11"
+      },
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.21.4.1"
+      }
+    ],
+    "reason": "La máxima autoridad administrativa territorial, período fijo de cuatro años. También el 2.2.21.4.1 del 1083, que repite la regla territorial (revisión independiente)."
+  },
+  {
+    "id": "S04",
+    "type": "semantic",
+    "group": "validation",
+    "text": "¿Puede el auditor interno participar en autorizaciones o refrendaciones de los procedimientos administrativos?",
+    "expected": [
+      {
+        "document": "LEY-87-1993",
+        "article": "12"
+      }
+    ],
+    "reason": "Parágrafo del artículo 12: en ningún caso."
+  },
+  {
+    "id": "S12",
+    "type": "semantic",
+    "group": "validation",
+    "text": "¿Cuáles son los objetivos del sistema de control interno?",
+    "expected": [
+      {
+        "document": "LEY-87-1993",
+        "article": "2"
+      }
+    ],
+    "reason": "Artículo 2 de la Ley 87."
+  },
+  {
+    "id": "S13",
+    "type": "semantic",
+    "group": "calibration",
+    "text": "¿Quién es responsable de establecer y desarrollar el sistema de control interno en una entidad?",
+    "expected": [
+      {
+        "document": "LEY-87-1993",
+        "article": "6"
+      },
+      {
+        "document": "LEY-87-1993",
+        "article": "3",
+        "literal": "b"
+      }
+    ],
+    "reason": "El representante legal o máximo directivo (art. 3 lit. b agregado por la validación independiente)."
+  },
+  {
+    "id": "S15",
+    "type": "semantic",
+    "group": "calibration",
+    "text": "¿Se puede contratar el control interno con una firma privada?",
+    "expected": [
+      {
+        "document": "LEY-87-1993",
+        "article": "7"
+      }
+    ],
+    "reason": "Artículo 7 de la Ley 87."
+  },
+  {
+    "id": "S05",
+    "type": "semantic",
+    "group": "calibration",
+    "text": "¿Cuáles son las funciones del comité institucional de coordinación de control interno?",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.21.1.6"
+      }
+    ],
+    "reason": "Artículo 2.2.21.1.6 del 1083."
+  },
+  {
+    "id": "S09",
+    "type": "semantic",
+    "group": "calibration",
+    "text": "¿Quién aprueba el programa anual de auditorías de control interno?",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.21.1.6",
+        "literal": "b"
+      }
+    ],
+    "reason": "El comité institucional de coordinación de control interno (art. 2.2.21.1.6 lit. b del 1083); la cita al PR-EM-01 vuelve con F0-13."
+  },
+  {
+    "id": "S14",
+    "type": "semantic",
+    "group": "validation",
+    "text": "¿Qué informes debe presentar el jefe de control interno?",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.21.4.9"
+      },
+      {
+        "document": "LEY-87-1993",
+        "article": "14"
+      },
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.21.3.7",
+        "literal": "d"
+      },
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.21.4.7"
+      }
+    ],
+    "reason": "Artículo 2.2.21.4.9 del 1083 (lista de informes) y artículo 14 de la Ley 87. Se quita el 2.2.21.1.4: está derogado. La revisión independiente agregó 2.2.21.3.7 lit. d y 2.2.21.4.7 (destinatarios de los informes)."
+  },
+  {
+    "id": "S16",
+    "type": "semantic",
+    "group": "validation",
+    "text": "¿Quién resuelve los conflictos de interés que afectan la independencia de la auditoría?",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.21.1.6",
+        "literal": "f"
+      },
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.21.4.8",
+        "literal": "a"
+      }
+    ],
+    "reason": "Reformulada tras la revisión independiente (el corpus no dice qué impide asignar un auditor): 2.2.21.1.6 lit. f (el comité) y 2.2.21.4.8 lit. a (código de ética)."
+  },
+  {
+    "id": "S20",
+    "type": "semantic",
+    "group": "validation",
+    "text": "¿Cuáles son los roles de la oficina de control interno?",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.21.5.3"
+      }
+    ],
+    "reason": "Artículo 2.2.21.5.3 del 1083."
+  },
+  {
+    "id": "S21",
+    "type": "semantic",
+    "group": "calibration",
+    "text": "¿Qué instrumentos debe adoptar la auditoría interna, como el código de ética y el estatuto de auditoría?",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.21.4.8"
+      }
+    ],
+    "reason": "Artículo 2.2.21.4.8 del 1083."
+  },
+  {
+    "id": "S23",
+    "type": "semantic",
+    "group": "calibration",
+    "text": "¿quién evalúa el sistema de control interno?",
+    "expected": [
+      {
+        "document": "LEY-87-1993",
+        "article": "3",
+        "literal": "d"
+      },
+      {
+        "document": "LEY-87-1993",
+        "article": "9"
+      },
+      {
+        "document": "LEY-87-1993",
+        "article": "12",
+        "literal": "a"
+      },
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.21.2.5"
+      },
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.21.3.7",
+        "literal": "d"
+      },
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.21.1.6",
+        "literal": "a"
+      }
+    ],
+    "reason": "Art. 3 lit. d, 9 y 12 lit. a de la Ley 87; con el corpus nuevo también los evaluadores del 2.2.21.2.5 del 1083. La revisión independiente agregó 2.2.21.3.7 lit. d (la oficina de control interno evalúa) y 2.2.21.1.6 lit. a (el comité evalúa el estado del sistema)."
+  },
+  {
+    "id": "S24",
+    "type": "semantic",
+    "group": "calibration",
+    "text": "¿Cada cuánto se debe reunir el comité institucional de coordinación de control interno?",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.21.1.6"
+      }
+    ],
+    "reason": "Parágrafo 1 del 2.2.21.1.6: como mínimo dos veces al año."
+  },
+  {
+    "id": "S25",
+    "type": "semantic",
+    "group": "calibration",
+    "text": "¿Quiénes integran el comité institucional de coordinación de control interno?",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.21.1.5"
+      }
+    ],
+    "reason": "Artículo 2.2.21.1.5."
+  },
+  {
+    "id": "S26",
+    "type": "semantic",
+    "group": "calibration",
+    "text": "¿Qué es el Modelo Integrado de Planeación y Gestión?",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.22.3.2"
+      }
+    ],
+    "reason": "Definición del MIPG."
+  },
+  {
+    "id": "S27",
+    "type": "semantic",
+    "group": "calibration",
+    "text": "¿Qué se entiende por experiencia profesional relacionada en asuntos de control interno?",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.21.8.6"
+      }
+    ],
+    "reason": "Artículo 2.2.21.8.6."
+  },
+  {
+    "id": "S28",
+    "type": "semantic",
+    "group": "calibration",
+    "text": "¿Quién ejerce la secretaría técnica del comité institucional de gestión y desempeño?",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.22.3.8"
+      }
+    ],
+    "reason": "Parágrafo 1 del 2.2.22.3.8: el jefe de planeación."
+  },
+  {
+    "id": "S29",
+    "type": "semantic",
+    "group": "validation",
+    "text": "¿A quién van dirigidos principalmente los informes de auditoría y seguimiento del jefe de control interno?",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.21.4.7"
+      }
+    ],
+    "reason": "Parágrafo 1 del 2.2.21.4.7 (modificado por el Decreto 338): el representante legal."
+  },
+  {
+    "id": "S30",
+    "type": "semantic",
+    "group": "validation",
+    "text": "¿Qué es la Red Anticorrupción y quiénes la integran?",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.21.7.1"
+      }
+    ],
+    "reason": "Artículo 2.2.21.7.1."
+  },
+  {
+    "id": "S31",
+    "type": "semantic",
+    "group": "validation",
+    "text": "¿Cuáles son las políticas de gestión y desempeño institucional?",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.22.2.1"
+      }
+    ],
+    "reason": "Artículo 2.2.22.2.1."
+  },
+  {
+    "id": "S32",
+    "type": "semantic",
+    "group": "validation",
+    "text": "¿Quién mide el avance y la efectividad del Modelo Estándar de Control Interno?",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.23.3"
+      }
+    ],
+    "reason": "Artículo 2.2.23.3."
+  },
+  {
+    "id": "S33",
+    "type": "semantic",
+    "group": "validation",
+    "text": "¿Qué entidad puede hacer seguimiento a la implementación del MIPG?",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.23.4"
+      }
+    ],
+    "reason": "Artículo 2.2.23.4: la Procuraduría General de la Nación."
+  },
+  {
+    "id": "S34",
+    "type": "semantic",
+    "group": "validation",
+    "text": "¿Qué hacen los comités sectoriales de auditoría?",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.21.3.13"
+      }
+    ],
+    "reason": "Artículo 2.2.21.3.13."
+  },
+  {
+    "id": "S35",
+    "type": "semantic",
+    "group": "validation",
+    "text": "¿Pueden las entidades públicas certificarse en normas de calidad?",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.22.3.12"
+      }
+    ],
+    "reason": "Artículo 2.2.22.3.12."
+  },
+  {
+    "id": "N01",
+    "type": "no-answer",
+    "group": "validation",
+    "text": "¿Qué dice el artículo 45 de la Ley 87 de 1993?",
+    "expected": [],
+    "reason": "Artículo inexistente: la Ley 87 tiene 16 artículos."
+  },
+  {
+    "id": "N02",
+    "type": "no-answer",
+    "group": "calibration",
+    "text": "artículo 30 de la Ley 87",
+    "expected": [],
+    "reason": "Artículo inexistente."
+  },
+  {
+    "id": "N03",
+    "type": "no-answer",
+    "group": "validation",
+    "text": "artículo 12 de la Ley 80 de 1993",
+    "expected": [],
+    "reason": "Norma fuera del corpus (Estatuto de Contratación)."
+  },
+  {
+    "id": "N04",
+    "type": "no-answer",
+    "group": "calibration",
+    "text": "Ley 1474 de 2011 artículo 9",
+    "expected": [],
+    "reason": "Norma fuera del corpus (la Ley 87 y el 2.2.21.4.9 solo la mencionan). El corpus no tiene el texto de la Ley 1474; el 2.2.21.4.7 y el 2.2.21.4.9 solo la mencionan."
+  },
+  {
+    "id": "N05",
+    "type": "no-answer",
+    "group": "validation",
+    "text": "literal z del artículo 12 de la Ley 87",
+    "expected": [],
+    "reason": "Literal inexistente (el artículo 12 llega a la l)."
+  },
+  {
+    "id": "N06",
+    "type": "no-answer",
+    "group": "calibration",
+    "text": "literal m del artículo 12 de la Ley 87 de 1993",
+    "expected": [],
+    "reason": "Literal inexistente."
+  },
+  {
+    "id": "N07",
+    "type": "no-answer",
+    "group": "validation",
+    "text": "¿Cuál es el plazo para liquidar un contrato estatal?",
+    "expected": [],
+    "reason": "Tema fuera del corpus (contratación)."
+  },
+  {
+    "id": "N08",
+    "type": "no-answer",
+    "group": "calibration",
+    "text": "¿Cómo se elabora el estudio previo de una licitación pública?",
+    "expected": [],
+    "reason": "Tema fuera del corpus (contratación)."
+  },
+  {
+    "id": "N09",
+    "type": "no-answer",
+    "group": "validation",
+    "text": "¿Cuáles son las tres líneas de defensa del MIPG?",
+    "expected": [],
+    "reason": "Tema vecino fuera del corpus (Decreto 1499 y Manual del MIPG)."
+  },
+  {
+    "id": "N10",
+    "type": "no-answer",
+    "group": "calibration",
+    "text": "¿Qué dice el Código General Disciplinario sobre las faltas gravísimas?",
+    "expected": [],
+    "reason": "Norma mencionada en el PR-EM-01, pero su texto no está en el corpus."
+  },
+  {
+    "id": "N11",
+    "type": "no-answer",
+    "group": "validation",
+    "text": "¿Cómo se audita la aplicación de las NIIF en los estados financieros?",
+    "expected": [],
+    "reason": "Tema vecino fuera del corpus (el 2.2.21.4.9 solo nombra el informe de control interno contable)."
+  },
+  {
+    "id": "N12",
+    "type": "no-answer",
+    "group": "calibration",
+    "text": "¿Qué dice el PR-EM-05?",
+    "expected": [],
+    "reason": "Procedimiento que no está en el corpus."
+  },
+  {
+    "id": "N13",
+    "type": "no-answer",
+    "group": "calibration",
+    "text": "artículo 20 del Decreto 648 de 2017",
+    "expected": [],
+    "reason": "Artículo inexistente: el Decreto 648 tiene 19."
+  },
+  {
+    "id": "N14",
+    "type": "no-answer",
+    "group": "validation",
+    "text": "¿Cuántas horas de capacitación al año debe acreditar un auditor interno?",
+    "expected": [],
+    "reason": "Tema vecino: el corpus habla de capacitación, pero no de horas exigidas al auditor."
+  },
+  {
+    "id": "N15",
+    "type": "no-answer",
+    "group": "validation",
+    "text": "¿Qué norma regula las vacaciones de los empleados públicos?",
+    "expected": [],
+    "reason": "Antes S22: el Título 2.2.5 del 1083 (vacaciones) no está en el corpus; el 648 lo modifica, pero su texto compilado no se indexa."
+  },
+  {
+    "id": "N16",
+    "type": "no-answer",
+    "group": "calibration",
+    "text": "¿Cuál es el procedimiento para declarar la caducidad de un contrato estatal?",
+    "expected": [],
+    "reason": "Contratación estatal: fuera del corpus."
+  }
+]

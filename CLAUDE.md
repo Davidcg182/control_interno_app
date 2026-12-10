@@ -56,7 +56,10 @@ El comportamiento de una librería se consulta, no se recuerda.
 - **Autorización por capacidades** con una sola política central (CASL). Nunca
   `if (rol === 'auditor')`.
 - **Doble barrera de aislamiento.** `entity_id` en todas las tablas y filtro por entidad en cada
-  repositorio, **y además** RLS en Postgres con un rol de aplicación sin `BYPASSRLS`.
+  repositorio, **y además** RLS en Postgres con un rol de aplicación sin `BYPASSRLS`. Única excepción:
+  las tablas del corpus normativo nacional (`corpus_*`), comunes a todas las entidades y de solo
+  escritura; `verify-roles` falla con cualquier otra tabla sin `entity_id`
+  (`docs/diseno/014-F0-10-corpus-normativo.md`).
 - **Todo lo normativo está versionado:** plantillas, esquemas, instrucciones de la IA,
   procedimientos y corpus. Cada documento generado guarda las versiones que usó.
 - **Sin fuente, no hay afirmación:** cada hallazgo cita su fragmento de evidencia y cada norma cita

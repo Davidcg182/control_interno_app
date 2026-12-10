@@ -1,6 +1,6 @@
 # Módulos
 
-Un módulo es un área funcional (`platform`, `audits`…) con cuatro capas:
+Un módulo es un área funcional (`platform`, `audits`, `regulations`…) con cuatro capas:
 
 | Capa              | Contiene                                              | Puede importar                             |
 | ----------------- | ----------------------------------------------------- | ------------------------------------------ |

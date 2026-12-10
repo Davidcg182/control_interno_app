@@ -17,7 +17,7 @@ Adaptador HTTP (Fastify 5) del núcleo y raíz de composición. Las reglas de se
 | `src/identity/` | Puerto `IdentityProvider` (OIDC), adaptador `openid-client` y su falso en `testing/` |
 | `src/modules/<m>/` | Rutas de cada módulo; solo importan su `application` y sus `contracts` |
 | `src/testing/` | `inMemoryDeps(platform, now)`: los falsos cableados como la raíz cablea los adaptadores |
-| `scripts/` | `seed.ts` (`pnpm db:seed`), `purge-sessions.ts` (`pnpm sessions:purge`), `purge-idempotency-keys.ts` (`pnpm idempotency:purge`) y `register-form-template.ts` (`pnpm form-template:register`) |
+| `scripts/` | `seed.ts` (`pnpm db:seed`), `purge-sessions.ts` (`pnpm sessions:purge`), `purge-idempotency-keys.ts` (`pnpm idempotency:purge`) `register-form-template.ts` (`pnpm form-template:register`) y `regulations.ts` (`pnpm regulations:*`, con `corpus-calibration.ts`) |
 
 ## Plugins, en orden de registro
 
@@ -92,6 +92,32 @@ El esquema es un JSON `{ "fields": [{ "name": "auditTitle", "kind": "text" }, �
 
 Repetirlo con los mismos datos responde `duplicate_version` y no duplica nada. Si el almacenamiento no
 responde (`OBJECT_STORAGE_TIMEOUT_MS`, 10 s por defecto), el comando falla sin dejar fila.
+
+## Corpus normativo (operador)
+
+Un comando con subcomandos, `apps/api/scripts/regulations.ts`. Necesita `DATABASE_URL`, las
+`OBJECT_STORAGE_*` y `GEMINI_API_KEY` (opcionales `GEMINI_TIMEOUT_MS`, 20 s, y `CORPUS_SOURCE_HOSTS`). Nunca
+imprime la clave.
+
+| Comando | Qué hace |
+|---|---|
+| `pnpm regulations:source:add --code DEC-1083-2015 --title "Decreto 1083 de 2015" --kind decree --url <https> [--prefixes 2.2.21.,2.2.22.] [--compiles-into DEC-1083-2015]` | Registra una norma (idempotente) |
+| `pnpm regulations:ingest --code <código>` | Descarga, analiza y guarda una versión candidata con sus vectores, o responde `unchanged` |
+| `pnpm regulations:watch` | `ingest` de todas las normas; una que falla no detiene las demás |
+| `pnpm regulations:candidates` | Versiones sin aprobar, con conteos y *hash* |
+| `pnpm regulations:approve --version <uuid> --effective-from AAAA-MM-DD --by "<nombre>" --note "<motivo>"` | Vuelve vigente una versión desde esa fecha |
+| `pnpm regulations:search --query "<texto>" [--as-of AAAA-MM-DD] [--codes A,B] [--k 5]` | Busca en lo vigente (hoy en Bogotá por defecto) y muestra citas o el motivo de "sin fuente" |
+| `pnpm regulations:calibrate [--queries <archivo>] [--as-of …] [--codes …]` | Calibra el umbral y mide CA10 (`evaluation/retrieval/README.md`) |
+
+Códigos de salida: 0 hecho o `unchanged`; 1 rechazado por una regla (`Rejected: <error>`), una fuente que
+falló en `watch` o CA10 sin cumplir en `calibrate`; 2 argumentos o archivo de consultas inválidos.
+
+Alta del corpus base (Cancillería, `https://cancilleria.gov.co/sites/default/files/Normograma/docs/`, sin
+`www`, que responde 403): Ley 87 de 1993 (`ley_0087_1993.htm`); Decreto 1083 de 2015
+(`decreto_1083_2015.htm`, `--prefixes 2.2.21.,2.2.22.,2.2.23.`) antes que los que lo modifican; Decretos 648
+de 2017, 1499 de 2017 y 338 de 2019 (`decreto_0648_2017.htm`, `decreto_1499_2017.htm`,
+`decreto_0338_2019.htm`, con `--compiles-into DEC-1083-2015`). Después `ingest` de cada uno, revisar
+`candidates`, `approve` y `calibrate`.
 
 ## Errores
 

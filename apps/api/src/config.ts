@@ -90,20 +90,56 @@ const objectStorageEnvironmentSchema = z.object({
     .default(10_000),
 });
 
+const objectStorageOf = (e: z.infer<typeof objectStorageEnvironmentSchema>) => ({
+  endpoint: e.OBJECT_STORAGE_ENDPOINT,
+  region: e.OBJECT_STORAGE_REGION,
+  bucket: e.OBJECT_STORAGE_BUCKET,
+  accessKeyId: e.OBJECT_STORAGE_ACCESS_KEY_ID,
+  secretAccessKey: e.OBJECT_STORAGE_SECRET_ACCESS_KEY,
+  timeoutMs: e.OBJECT_STORAGE_TIMEOUT_MS,
+  // Garage needs path-style URLs; R2 accepts them too.
+  forcePathStyle: true,
+});
+
 // Read only by what stores objects (today the form-template:register command), not by the server.
 export function loadObjectStorageConfig(env: Record<string, string | undefined>) {
   const e = parseEnvironment(objectStorageEnvironmentSchema, env);
+  return { databaseUrl: e.DATABASE_URL, objectStorage: objectStorageOf(e) };
+}
+
+const hostList = z
+  .string()
+  .transform((value) =>
+    value
+      .split(',')
+      .map((host) => host.trim())
+      .filter(Boolean),
+  )
+  .refine((hosts) => hosts.length > 0 && hosts.every((host) => /^[a-z0-9.-]+$/.test(host)), {
+    error: 'must be a comma-separated list of host names',
+  });
+
+const regulationsEnvironmentSchema = objectStorageEnvironmentSchema.extend({
+  GEMINI_API_KEY: required,
+  GEMINI_TIMEOUT_MS: z.coerce
+    .number({ error: 'must be a number of milliseconds' })
+    .int('must be a number of milliseconds')
+    .positive('must be a number of milliseconds')
+    .default(20_000),
+  CORPUS_SOURCE_HOSTS: hostList.default([
+    'cancilleria.gov.co',
+    'funcionpublica.gov.co',
+    'secretariasenado.gov.co',
+  ]),
+});
+
+// Read only by the pnpm regulations commands. The key is passed on, never printed.
+export function loadRegulationsConfig(env: Record<string, string | undefined>) {
+  const e = parseEnvironment(regulationsEnvironmentSchema, env);
   return {
     databaseUrl: e.DATABASE_URL,
-    objectStorage: {
-      endpoint: e.OBJECT_STORAGE_ENDPOINT,
-      region: e.OBJECT_STORAGE_REGION,
-      bucket: e.OBJECT_STORAGE_BUCKET,
-      accessKeyId: e.OBJECT_STORAGE_ACCESS_KEY_ID,
-      secretAccessKey: e.OBJECT_STORAGE_SECRET_ACCESS_KEY,
-      timeoutMs: e.OBJECT_STORAGE_TIMEOUT_MS,
-      // Garage needs path-style URLs; R2 accepts them too.
-      forcePathStyle: true,
-    },
+    objectStorage: objectStorageOf(e),
+    gemini: { apiKey: e.GEMINI_API_KEY, timeoutMs: e.GEMINI_TIMEOUT_MS },
+    sourceHosts: e.CORPUS_SOURCE_HOSTS,
   };
 }

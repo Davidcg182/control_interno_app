@@ -4,10 +4,12 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@app/ai": "workspace:*",
     "@app/audits": "workspace:*",
     "@app/database": "workspace:*",
     "@app/kernel": "workspace:*",
     "@app/platform": "workspace:*",
+    "@app/regulations": "workspace:*",
     "@app/storage": "workspace:*",
     "@fastify/cookie": "11.1.5",
     "@fastify/helmet": "13.2.0",

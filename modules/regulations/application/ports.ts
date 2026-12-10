@@ -1,0 +1,123 @@
+import type { Result } from '@app/kernel/result';
+import type { CorpusChunk } from '../domain/chunking.ts';
+import type { Locator } from '../domain/citation.ts';
+import type { CorpusSource } from '../domain/corpus-source.ts';
+import type { CorpusVersion, CorpusVersionApproval } from '../domain/corpus-version.ts';
+import type { CatalogEntry, ReferenceTarget } from '../domain/references.ts';
+import type { RegulationText } from '../domain/regulation-text.ts';
+
+export type FetchFailure =
+  | 'not_https'
+  | 'host_not_allowed'
+  | 'redirect_not_allowed'
+  | 'http_status'
+  | 'not_html'
+  | 'too_large'
+  | 'timeout'
+  | 'network';
+
+export interface FetchedSource {
+  readonly bytes: Uint8Array;
+  readonly contentType: string;
+}
+
+// The same rule answers before storing a URL and before downloading it.
+export interface SourceFetcher {
+  isAllowed(url: string): boolean;
+  fetch(url: string): Promise<Result<FetchedSource, FetchFailure>>;
+}
+
+export type ParseFailure = 'markers_not_found' | 'unknown_entity' | 'no_articles';
+
+export interface ParsedRegulation {
+  readonly text: RegulationText;
+  // SHA-256 of the normalized text: markup or ads around it do not change it.
+  readonly contentSha256: string;
+  readonly publisherUpdatedOn?: string;
+}
+
+export interface RegulationParser {
+  parse(source: FetchedSource): Result<ParsedRegulation, ParseFailure>;
+}
+
+// Write-once: the same key with other bytes throws.
+export interface RawSourceStore {
+  put(key: string, bytes: Uint8Array): Promise<void>;
+}
+
+export interface EmbeddingInput {
+  readonly title: string;
+  readonly text: string;
+}
+
+// Fails closed: no answer in time is an error, never an empty or partial result.
+export interface EmbeddingModel {
+  readonly model: string;
+  readonly dimensions: number;
+  embedDocuments(
+    inputs: readonly EmbeddingInput[],
+  ): Promise<Result<number[][], 'embedding_unavailable'>>;
+  embedQuery(text: string): Promise<Result<number[], 'embedding_unavailable'>>;
+}
+
+export interface StoredChunk extends CorpusChunk {
+  readonly id: string;
+  readonly versionId: string;
+  readonly embedding: readonly number[] | null;
+}
+
+export interface CorpusCandidate {
+  readonly versionId: string;
+  readonly sourceCode: string;
+  readonly sourceTitle: string;
+  readonly contentSha256: string;
+  readonly retrievedAt: string;
+  readonly publisherUpdatedOn?: string;
+  readonly articleCount: number;
+  readonly chunkCount: number;
+  readonly indexableCount: number;
+}
+
+export interface CorpusRepository {
+  findSource(code: string): Promise<CorpusSource | null>;
+  listSources(): Promise<CorpusSource[]>;
+  saveSource(source: CorpusSource): Promise<void>;
+  findVersionByContent(sourceId: string, contentSha256: string): Promise<CorpusVersion | null>;
+  // One transaction: the version, its chunks and their vectors, or nothing.
+  saveVersion(version: CorpusVersion, chunks: readonly StoredChunk[], model: string): Promise<void>;
+  findVersion(versionId: string): Promise<CorpusVersion | null>;
+  listApprovals(sourceId: string): Promise<CorpusVersionApproval[]>;
+  saveApproval(approval: CorpusVersionApproval): Promise<void>;
+  listCandidates(): Promise<CorpusCandidate[]>;
+  // Article locators of the versions effective on asOf, for the reference reader.
+  catalogEntries(filters: {
+    asOf: string;
+    documentCodes?: readonly string[];
+  }): Promise<CatalogEntry[]>;
+}
+
+export interface RetrievedChunk {
+  readonly chunkId: string;
+  readonly versionId: string;
+  readonly documentCode: string;
+  readonly documentTitle: string;
+  readonly sourceUrl: string;
+  readonly effectiveFrom: string;
+  readonly heading: string;
+  readonly body: string;
+  readonly locator: Locator;
+  readonly similarity: number;
+}
+
+export interface ChunkFilters {
+  readonly asOf: string;
+  readonly k: number;
+  readonly documentCodes?: readonly string[];
+  // Only the chunks these references point to.
+  readonly targets?: readonly ReferenceTarget[];
+}
+
+// Indexable chunks of the versions effective on asOf, most similar first.
+export interface ChunkRetriever {
+  searchSimilar(vector: readonly number[], filters: ChunkFilters): Promise<RetrievedChunk[]>;
+}

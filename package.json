@@ -28,6 +28,13 @@
     "sessions:purge": "node --env-file-if-exists=.env apps/api/scripts/purge-sessions.ts",
     "idempotency:purge": "node --env-file-if-exists=.env apps/api/scripts/purge-idempotency-keys.ts",
     "form-template:register": "node --env-file-if-exists=.env apps/api/scripts/register-form-template.ts",
+    "regulations:source:add": "node --env-file-if-exists=.env apps/api/scripts/regulations.ts source:add",
+    "regulations:ingest": "node --env-file-if-exists=.env apps/api/scripts/regulations.ts ingest",
+    "regulations:watch": "node --env-file-if-exists=.env apps/api/scripts/regulations.ts watch",
+    "regulations:candidates": "node --env-file-if-exists=.env apps/api/scripts/regulations.ts candidates",
+    "regulations:approve": "node --env-file-if-exists=.env apps/api/scripts/regulations.ts approve",
+    "regulations:search": "node --env-file-if-exists=.env apps/api/scripts/regulations.ts search",
+    "regulations:calibrate": "node --env-file-if-exists=.env apps/api/scripts/regulations.ts calibrate",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm boundaries && pnpm test && pnpm build:web && pnpm check:extractor",
     "prepare": "simple-git-hooks"
   },

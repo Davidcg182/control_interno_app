@@ -1,4 +1,5 @@
 import pg from 'pg';
+import { findTablesWithoutEntity } from './entity-sweep.ts';
 import { requiredEnv } from './env.ts';
 import { findUnsafeFunctions } from './function-sweep.ts';
 import { findUnprotectedTables } from './rls-sweep.ts';
@@ -21,13 +22,14 @@ async function withClient<T>(url: string, work: (client: pg.Client) => Promise<T
 
 // Asks the server who each URL logs in as: the variable names prove nothing.
 export async function verifyRoles(ownerUrl: string, runtimeUrl: string): Promise<string[]> {
-  const { ownerRole, unprotectedTables, unsafeFunctions } = await withClient(
+  const { ownerRole, unprotectedTables, tablesWithoutEntity, unsafeFunctions } = await withClient(
     ownerUrl,
     async (client) => {
       const { rows } = await client.query<{ current_user: string }>('select current_user');
       return {
         ownerRole: rows[0]?.current_user,
         unprotectedTables: await findUnprotectedTables(client),
+        tablesWithoutEntity: await findTablesWithoutEntity(client),
         unsafeFunctions: await findUnsafeFunctions(client),
       };
     },
@@ -53,6 +55,7 @@ export async function verifyRoles(ownerUrl: string, runtimeUrl: string): Promise
     ...(role.rolbypassrls ? [`${subject}, which has BYPASSRLS`] : []),
     ...ownedTables.map((table) => `${subject}, which owns ${table}: owners bypass RLS`),
     ...unprotectedTables,
+    ...tablesWithoutEntity,
     ...unsafeFunctions,
   ];
 }

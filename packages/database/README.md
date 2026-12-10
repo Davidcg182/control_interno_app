@@ -37,7 +37,8 @@ pnpm db:setup   # bootstrap-roles → migrate → verify-roles
 - `migrate` aplica `migrations/` con el rol dueño.
 - `verify-roles` (solo lectura) pregunta a la base quién es cada URL y falla si la aplicación sería
   superusuario, tendría `BYPASSRLS`, sería dueña de una tabla o el mismo rol que el dueño, o si
-  alguna tabla con `entity_id` no tiene RLS o una política que lea `app.entity_id`, o si alguna
+  alguna tabla con `entity_id` no tiene RLS o una política que lea `app.entity_id`, si alguna tabla
+  sin `entity_id` está fuera de la lista cerrada (ver "Tablas sin entidad"), o si alguna
   función `SECURITY DEFINER` de `public` no fija `search_path` o la puede ejecutar `PUBLIC`.
 
 Las tres son idempotentes: se pueden repetir en cada despliegue.
@@ -100,9 +101,10 @@ dueño (`app_owner`), que salta el RLS, así que se escriben acotadas y en una m
 
 ## Tablas de solo escritura
 
-Una tabla que nadie debe editar ni borrar (hoy, `activity_log_entries` y
-`form_template_versions`) se crea con
-`entityScopedTable` y, en una migración a mano aparte, se cierra así:
+Una tabla que nadie debe editar ni borrar (hoy, `activity_log_entries`,
+`form_template_versions` y las cinco del corpus normativo) se crea con
+`entityScopedTable` (o `pgTable` si es una tabla sin entidad) y, en una migración a mano aparte, se
+cierra así:
 
 - `REVOKE UPDATE, DELETE ON public.<tabla> FROM app_runtime` (los privilegios por defecto los dieron;
   `TRUNCATE` nunca se otorgó). La aplicación recibe `42501`.
@@ -115,6 +117,19 @@ Una tabla que nadie debe editar ni borrar (hoy, `activity_log_entries` y
 
 Las funciones de trigger son `SECURITY INVOKER` con `search_path` fijo y `REVOKE ALL … FROM PUBLIC`:
 Postgres no comprueba `EXECUTE` al disparar un trigger, solo al crearlo.
+
+## Tablas sin entidad
+
+Toda tabla de `public` lleva `entity_id` y RLS. La única excepción es el corpus normativo nacional
+(`corpus_sources`, `corpus_versions`, `corpus_version_approvals`, `corpus_chunks` y
+`corpus_chunk_embeddings`): es común a todas las entidades, no tiene datos de ninguna y es de solo
+escritura. Esas tablas se crean con `pgTable`, sin política, y se consultan sin
+`withEntityContext`.
+
+La lista es cerrada y vive en `scripts/entity-sweep.ts`: `verify-roles` recorre el catálogo y falla
+con cualquier otra tabla sin `entity_id`. Agregar una tabla a la lista es una decisión de
+arquitectura con su registro en `docs/diseno/`, no un arreglo para que pase el chequeo. El porqué:
+`docs/diseno/014-F0-10-corpus-normativo.md`.
 
 ## Consultar
 

@@ -67,8 +67,9 @@ composición, ningún archivo podía construir los repositorios. Ver `001-F0-01-
 
 ## Queda abierto
 Resueltos en F0-01 (`001-F0-01-monorepo-base.md`): la herramienta de límites (dependency-cruiser), el
-orquestador (scripts de pnpm, sin Turborepo) y el prefijo de los paquetes (`@app/`).
+orquestador (scripts de pnpm, sin Turborepo) y el prefijo de los paquetes (`@app/`). Resuelto en F0-10
+(`014-F0-10-corpus-normativo.md`): el corpus vive en su propio módulo, `regulations`, y su ingesta y
+vigilancia son comandos del operador en `apps/api/scripts/` (luego un Cloud Run Job), sin `apps/worker`.
 
 - **Formato del trabajo del extractor:** fuente única en Zod exportada a JSON Schema, que Python valida con pydantic. Se concreta en la feature que crea la cola (F0-01 lo pospuso: aún no existe la forma del trabajo).
-- **`apps/worker`** para la ingesta y la vigilancia del corpus, y en qué módulo vive el corpus: se decide en F0-10.
 - **Clave del módulo de Contratación:** se decide cuando ese módulo exista.

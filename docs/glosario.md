@@ -14,7 +14,7 @@ Los valores de enumeraciones van en `snake_case`; los tipos y clases en `PascalC
 | Entidad (alcaldía, inquilino) | `Entity`, `entity_id` | Llave de aislamiento y de RLS |
 | Usuario | `User` | La llave no es el correo |
 | Identidad externa vinculada | `ExternalIdentity` | Proveedor + sujeto OIDC |
-| Módulo | `Module` | Clave: `audits`. Las de módulos futuros se deciden al crearlos. `contracts` está ocupado: es la carpeta de los esquemas de la API de cada módulo (sugerencia para Contratación: `procurement`) |
+| Módulo | `Module` | Claves: `audits` y `regulations` (corpus normativo, sin `regulations:access` ni entrada en la web hasta F0-12). Las de módulos futuros se deciden al crearlos. `contracts` está ocupado: es la carpeta de los esquemas de la API de cada módulo (sugerencia para Contratación: `procurement`) |
 | Capacidad | `Capability` | Formato `<module>:<resource>:<action>`; ver un módulo es `<module>:access` |
 | Rol | `Role` | Dato por entidad; agrupa capacidades |
 | Asignación de un rol a un usuario | `RoleAssignment` (tabla `user_roles`) | Usuario + rol de la misma entidad |
@@ -94,6 +94,7 @@ Identificadores técnicos de `packages/database`. Por qué y cómo se usan: `pac
 | Resolver una sesión sin contexto de entidad | `resolve_session` | Función `SECURITY DEFINER`: *hash* exacto del token → la sesión |
 | Borrar las sesiones vencidas de todas las entidades | `purge_expired_sessions` | Función `SECURITY DEFINER`: recibe la inactividad máxima y devuelve cuántas borró |
 | Borrar las claves de idempotencia viejas de todas las entidades | `purge_idempotency_keys` | Función `SECURITY DEFINER`: recibe la edad máxima y devuelve cuántas borró |
+| Tablas sin entidad | `corpus_sources`, `corpus_versions`, `corpus_version_approvals`, `corpus_chunks`, `corpus_chunk_embeddings` | Lista cerrada que vigila `verify-roles` (`entity-sweep`) |
 | Rechazar cambios a una tabla de solo escritura | `reject_mutation` | Función de trigger genérica (`SECURITY INVOKER`) para `UPDATE`, `DELETE` y `TRUNCATE`; rechaza también al dueño |
 | Fijar la hora de una entrada de la bitácora | `stamp_occurred_at` | Función de trigger `BEFORE INSERT`: `occurred_at := now()` |
 | Clave de un objeto en el almacenamiento | `objectKey` | Con la entidad como prefijo: `entities/<entityId>/form-templates/<versionId>.docx` |
@@ -159,12 +160,46 @@ Identificadores técnicos de `packages/database`. Por qué y cómo se usan: `pac
 | Redactor de hallazgos (modelo) | `FindingDrafter` | Puerto; un adaptador por proveedor según el plan de la entidad (S0-04) |
 | Cita de una propuesta | `ProposalCitation`: `chunkId`, `quote` | `quote` es texto literal del fragmento |
 | Plan de IA de la entidad | `AiPlan`: `free`, `paid` | Elige el modelo que redacta (S0-04) |
-| Corpus normativo | `RegulatoryCorpus` |  |
-| Documento del corpus / fuente oficial | `CorpusDocument`, `CorpusSource` |  |
-| Versión candidata / curador | `candidate` (estado), `Curator` |  |
+| Corpus normativo | `RegulatoryCorpus` | Normas nacionales del módulo `regulations`; sin `entity_id` (excepción de `CLAUDE.md`) |
+| Documento del corpus | `CorpusDocument` | Reservado para F0-13 (documentos de la entidad) |
+| Versión candidata / curador | `candidate` (estado), `Curator` | Candidata = versión sin aprobación; el curador es el operador hasta F0-12 |
 | Extractor de contenido | `ContentExtractor` | Puerto hacia el servicio de Python |
-| Recuperador de fragmentos | `ChunkRetriever.searchSimilar(query, filters)` |  |
+| Recuperador de fragmentos | `ChunkRetriever.searchSimilar(vector, filters)` | Puerto de `regulations`: vigentes en `asOf`, `documentCodes` y `k`; adaptador pgvector |
 | Conjunto de evaluación | `EvalSet`, `EvalCase` |  |
+
+## Corpus normativo (módulo `regulations`)
+
+Por qué y cómo se usan: `modules/regulations/README.md`.
+
+| Español | Código | Nota |
+|---|---|---|
+| Fuente oficial de una norma | `CorpusSource` (tabla `corpus_sources`) | Código (`LEY-87-1993`, `DEC-1083-2015`), título, tipo, URL oficial (https), alcance y decreto en el que se compila |
+| Tipo de norma | `CorpusSourceKind`: `law`, `decree` |  |
+| Alcance por prefijo de artículo | `articlePrefixes` (`article_prefixes`) | Solo entran los artículos que empiezan así (`2.2.21.`); vacío = todos |
+| Decreto en el que se compila | `compilesInto` (`compiles_into`) | Código de otra fuente: los segmentos que la modifican se guardan como redirección, sin vector |
+| Versión del texto de una fuente | `CorpusVersion` (tabla `corpus_versions`) | Inmutable; única por fuente y `contentSha256`. Sin aprobación es candidata |
+| *Hash* del texto normalizado / del original | `contentSha256`, `rawSha256` | El primero detecta el cambio; el segundo identifica la copia del original |
+| Copia del original | `rawObjectKey` | `regulations/<code>/<rawSha256>.html` en el almacenamiento de objetos |
+| Fecha de consulta / de actualización del publicador | `retrievedAt`, `publisherUpdatedOn` |  |
+| Aprobación de una versión | `CorpusVersionApproval` (tabla `corpus_version_approvals`) | `effectiveFrom`, `approvedBy` (texto hasta F0-12) y `note`; inmutable, una por versión |
+| Versión vigente de una fuente en una fecha | `effectiveVersionAt` | La aprobada de mayor `effectiveFrom` ≤ `asOf` |
+| Fecha de la consulta | `asOf` | `YYYY-MM-DD`; por defecto, hoy en Colombia |
+| Texto analizado de una norma | `RegulationText` | Preámbulo, artículos con segmentos y párrafos (`literal`, `numeral`), cierre |
+| Fragmento del corpus | `CorpusChunk` (tabla `corpus_chunks`) | Por literal y por numeral; `indexable` = tiene vector y sale en la búsqueda vectorial |
+| Vector de un fragmento | tabla `corpus_chunk_embeddings` | `model` y `vector(768)` |
+| Ubicación citable | `Locator` | `article` con `article`, `literal`, `numeral`, `compiledArticle` y `compiledIn`; `section` para el preámbulo y el cierre |
+| Cita del corpus | `CorpusCitation` | Norma, versión, ubicación, URL y texto citado; `formatCitation` la escribe |
+| Catálogo de referencias | `ReferenceCatalog` | Artículos, literales, numerales y redirecciones de las versiones vigentes |
+| Referencia explícita / su resolución | `parseReferences`, `resolveReference` |  |
+| Motivo de "sin fuente" | `NoSourceReason`: `missing_document`, `missing_article`, `missing_literal`, `missing_numeral`, `below_threshold`, `empty` |  |
+| Perfil de búsqueda | `CorpusRetrievalProfile` | Id, modelo, dimensiones, umbral, `k` y fecha de calibración; cada respuesta lleva su id |
+| Modelo de *embeddings* | `EmbeddingModel` | Puerto (`embedDocuments`, `embedQuery`); error `embedding_unavailable` |
+| Descargar una fuente | `SourceFetcher` | Puerto: https, hosts permitidos, *timeout*, tope de 10 MB y `text/html` |
+| Analizador del texto publicado | `RegulationParser` | Puerto; adaptador del marcado del normograma (`avance-juridico-parser`) |
+| Almacén de originales | `RawSourceStore` | Puerto; adaptador sobre `ObjectStorage` |
+| Repositorio del corpus | `CorpusRepository` | Puerto; adaptador Drizzle |
+| Casos de uso del corpus | `addCorpusSource`, `ingestCorpusSource`, `watchCorpusSources`, `listCorpusCandidates`, `approveCorpusVersion`, `searchCorpus` | Del operador por comandos (`pnpm regulations:*`) |
+
 | Seudonimizar | `pseudonymize` |  |
 
 ## API

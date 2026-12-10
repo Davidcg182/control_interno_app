@@ -36,7 +36,8 @@ En `011-S0-03-rag-citas.md` (*embeddings*) y `012-S0-04-hallazgo-estructurado.md
 
 - **El MVP usa la capa gratuita**, contra la condición de A0-03 de "no entrenar con los datos": en esa capa Google
   usa lo enviado para mejorar sus productos, y sus términos piden no enviar información confidencial ni personal.
-  Decisión del usuario del 08/12/2026, pendiente de confirmación del negocio.
+  Decisión del usuario del 08/12/2026. Ya no condiciona el MVP (08/12/2026: los documentos reales pueden usarse
+  sin seudonimizar); la confirmación del negocio queda anotada en `tmp/mvp/fase-0/A0-cierre.md`.
 
 ## Fuentes
 
@@ -46,8 +47,6 @@ En `011-S0-03-rag-citas.md` (*embeddings*) y `012-S0-04-hallazgo-estructurado.md
 
 ## Queda abierto
 
-- **Confidencialidad en la capa gratuita:** confirmación del negocio. Mientras tanto, los documentos reales solo se
-  usan seudonimizados (regla de `CLAUDE.md`).
 - **Vigencia de la lista de la SIC y transmisión frente a transferencia:** asesoría jurídica, antes de usar datos
   reales (A0-03).
 - **Región y retención del plan de pago:** se fijan al elegir entre la API de Anthropic y Vertex AI.

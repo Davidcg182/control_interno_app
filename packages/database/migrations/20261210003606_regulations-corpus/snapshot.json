@@ -1,0 +1,1230 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "f79e7663-3036-48db-b81b-270291d27ac3",
+  "prevIds": ["c11d17e2-0b3c-4025-89af-9c61644e1f82"],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": ["enum", "public", "corpus_locator_kind"],
+      "writes": [
+        "s|enum|public.corpus_locator_kind",
+        "n|enum|public.corpus_locator_kind",
+        "e|enum|public.corpus_locator_kind",
+        "n|type|public.corpus_locator_kind"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": ["enum", "public", "corpus_source_kind"],
+      "writes": [
+        "s|enum|public.corpus_source_kind",
+        "n|enum|public.corpus_source_kind",
+        "e|enum|public.corpus_source_kind",
+        "n|type|public.corpus_source_kind"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "corpus_chunk_embeddings"],
+      "writes": [
+        "s|tbl|public.corpus_chunk_embeddings",
+        "n|tbl|public.corpus_chunk_embeddings",
+        "e|tbl|public.corpus_chunk_embeddings",
+        "n|rel|public.corpus_chunk_embeddings",
+        "n|type|public.corpus_chunk_embeddings",
+        "n|rel|public.corpus_chunk_embeddings_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "corpus_chunks"],
+      "writes": [
+        "s|tbl|public.corpus_chunks",
+        "n|tbl|public.corpus_chunks",
+        "e|tbl|public.corpus_chunks",
+        "n|rel|public.corpus_chunks",
+        "n|type|public.corpus_chunks",
+        "n|rel|public.corpus_chunks_pkey",
+        "n|rel|public.corpus_chunks_version_ordinal_unique"
+      ],
+      "reads": ["n|sch|public", "n|enum|public.corpus_locator_kind"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "corpus_sources"],
+      "writes": [
+        "s|tbl|public.corpus_sources",
+        "n|tbl|public.corpus_sources",
+        "e|tbl|public.corpus_sources",
+        "n|rel|public.corpus_sources",
+        "n|type|public.corpus_sources",
+        "n|rel|public.corpus_sources_pkey",
+        "n|rel|public.corpus_sources_code_unique"
+      ],
+      "reads": ["n|sch|public", "n|enum|public.corpus_source_kind"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "corpus_version_approvals"],
+      "writes": [
+        "s|tbl|public.corpus_version_approvals",
+        "n|tbl|public.corpus_version_approvals",
+        "e|tbl|public.corpus_version_approvals",
+        "n|rel|public.corpus_version_approvals",
+        "n|type|public.corpus_version_approvals",
+        "n|rel|public.corpus_version_approvals_pkey",
+        "n|rel|public.corpus_version_approvals_source_effective_unique"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "corpus_versions"],
+      "writes": [
+        "s|tbl|public.corpus_versions",
+        "n|tbl|public.corpus_versions",
+        "e|tbl|public.corpus_versions",
+        "n|rel|public.corpus_versions",
+        "n|type|public.corpus_versions",
+        "n|rel|public.corpus_versions_pkey",
+        "n|rel|public.corpus_versions_source_content_unique",
+        "n|rel|public.corpus_versions_id_source_unique"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "corpus_chunk_embeddings",
+        "corpus_chunk_embeddings_hnsw_idx"
+      ],
+      "writes": [
+        "s|idx|public.corpus_chunk_embeddings_hnsw_idx",
+        "n|idx|public.corpus_chunk_embeddings_hnsw_idx",
+        "e|idx|public.corpus_chunk_embeddings_hnsw_idx",
+        "n|rel|public.corpus_chunk_embeddings_hnsw_idx"
+      ],
+      "reads": [
+        "n|tbl|public.corpus_chunk_embeddings",
+        "n|sch|public",
+        "n|col|public.corpus_chunk_embeddings.embedding"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "corpus_chunks", "corpus_chunks_locator_idx"],
+      "writes": [
+        "s|idx|public.corpus_chunks_locator_idx",
+        "n|idx|public.corpus_chunks_locator_idx",
+        "e|idx|public.corpus_chunks_locator_idx",
+        "n|rel|public.corpus_chunks_locator_idx"
+      ],
+      "reads": [
+        "n|tbl|public.corpus_chunks",
+        "n|sch|public",
+        "n|col|public.corpus_chunks.version_id",
+        "n|col|public.corpus_chunks.article",
+        "n|col|public.corpus_chunks.literal",
+        "n|col|public.corpus_chunks.numeral",
+        "n|col|public.corpus_chunks.compiled_article"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "corpus_chunk_embeddings"],
+      "writes": [
+        "s|fk|public.corpus_chunk_embeddings.corpus_chunk_embeddings_chunk_id_corpus_chunks_id_fkey",
+        "n|fk|public.corpus_chunk_embeddings.corpus_chunk_embeddings_chunk_id_corpus_chunks_id_fkey",
+        "e|fk|public.corpus_chunk_embeddings.corpus_chunk_embeddings_chunk_id_corpus_chunks_id_fkey",
+        "n|con|public.corpus_chunk_embeddings.corpus_chunk_embeddings_chunk_id_corpus_chunks_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.corpus_chunk_embeddings",
+        "n|sch|public",
+        "n|tbl|public.corpus_chunks",
+        "n|sch|public",
+        "n|col|public.corpus_chunk_embeddings.chunk_id",
+        "n|col|public.corpus_chunks.id",
+        "e|uniqueness|public.corpus_chunks.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "corpus_chunks"],
+      "writes": [
+        "s|fk|public.corpus_chunks.corpus_chunks_version_id_corpus_versions_id_fkey",
+        "n|fk|public.corpus_chunks.corpus_chunks_version_id_corpus_versions_id_fkey",
+        "e|fk|public.corpus_chunks.corpus_chunks_version_id_corpus_versions_id_fkey",
+        "n|con|public.corpus_chunks.corpus_chunks_version_id_corpus_versions_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.corpus_chunks",
+        "n|sch|public",
+        "n|tbl|public.corpus_versions",
+        "n|sch|public",
+        "n|col|public.corpus_chunks.version_id",
+        "n|col|public.corpus_versions.id",
+        "e|uniqueness|public.corpus_versions.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "corpus_sources"],
+      "writes": [
+        "s|fk|public.corpus_sources.corpus_sources_compiles_into_fk",
+        "n|fk|public.corpus_sources.corpus_sources_compiles_into_fk",
+        "e|fk|public.corpus_sources.corpus_sources_compiles_into_fk",
+        "n|con|public.corpus_sources.corpus_sources_compiles_into_fk"
+      ],
+      "reads": [
+        "n|tbl|public.corpus_sources",
+        "n|sch|public",
+        "n|tbl|public.corpus_sources",
+        "n|sch|public",
+        "n|col|public.corpus_sources.compiles_into",
+        "n|col|public.corpus_sources.code",
+        "e|uniqueness|public.corpus_sources.code"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "corpus_version_approvals"],
+      "writes": [
+        "s|fk|public.corpus_version_approvals.corpus_version_approvals_version_fk",
+        "n|fk|public.corpus_version_approvals.corpus_version_approvals_version_fk",
+        "e|fk|public.corpus_version_approvals.corpus_version_approvals_version_fk",
+        "n|con|public.corpus_version_approvals.corpus_version_approvals_version_fk"
+      ],
+      "reads": [
+        "n|tbl|public.corpus_version_approvals",
+        "n|sch|public",
+        "n|tbl|public.corpus_versions",
+        "n|sch|public",
+        "n|col|public.corpus_version_approvals.version_id",
+        "n|col|public.corpus_version_approvals.source_id",
+        "n|col|public.corpus_versions.id",
+        "n|col|public.corpus_versions.source_id",
+        "e|uniqueness|public.corpus_versions.id.source_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "corpus_versions"],
+      "writes": [
+        "s|fk|public.corpus_versions.corpus_versions_source_id_corpus_sources_id_fkey",
+        "n|fk|public.corpus_versions.corpus_versions_source_id_corpus_sources_id_fkey",
+        "e|fk|public.corpus_versions.corpus_versions_source_id_corpus_sources_id_fkey",
+        "n|con|public.corpus_versions.corpus_versions_source_id_corpus_sources_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.corpus_versions",
+        "n|sch|public",
+        "n|tbl|public.corpus_sources",
+        "n|sch|public",
+        "n|col|public.corpus_versions.source_id",
+        "n|col|public.corpus_sources.id",
+        "e|uniqueness|public.corpus_sources.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "corpus_chunk_embeddings",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "corpus_chunks",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "corpus_sources",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "corpus_version_approvals",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "corpus_versions",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "corpus_locator_kind",
+        "values": ["article", "section"],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "corpus_source_kind",
+        "values": ["law", "decree"],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_chunk_embeddings",
+        "name": "chunk_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_chunk_embeddings",
+        "name": "model",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_chunk_embeddings",
+        "name": "embedding",
+        "type": "vector(768)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_chunk_embeddings",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_chunks",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_chunks",
+        "name": "version_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_chunks",
+        "name": "ordinal",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_chunks",
+        "name": "heading",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_chunks",
+        "name": "body",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_chunks",
+        "name": "locator_kind",
+        "type": "corpus_locator_kind",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_chunks",
+        "name": "article",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_chunks",
+        "name": "literal",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_chunks",
+        "name": "numeral",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_chunks",
+        "name": "compiled_article",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_chunks",
+        "name": "compiled_in",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_chunks",
+        "name": "section",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_chunks",
+        "name": "indexable",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_chunks",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_sources",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_sources",
+        "name": "code",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_sources",
+        "name": "title",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_sources",
+        "name": "kind",
+        "type": "corpus_source_kind",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_sources",
+        "name": "url",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_sources",
+        "name": "article_prefixes",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 1,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_sources",
+        "name": "compiles_into",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_sources",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_version_approvals",
+        "name": "version_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_version_approvals",
+        "name": "source_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_version_approvals",
+        "name": "effective_from",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_version_approvals",
+        "name": "approved_by",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_version_approvals",
+        "name": "note",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_version_approvals",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_versions",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_versions",
+        "name": "source_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_versions",
+        "name": "content_sha256",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_versions",
+        "name": "raw_sha256",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_versions",
+        "name": "raw_object_key",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_versions",
+        "name": "retrieved_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_versions",
+        "name": "publisher_updated_on",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_versions",
+        "name": "article_count",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_versions",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_chunk_embeddings",
+        "name": "corpus_chunk_embeddings_hnsw_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "embedding",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": {
+              "name": "vector_ip_ops",
+              "default": false
+            }
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "m=24, ef_construction=200",
+        "method": "hnsw",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_chunks",
+        "name": "corpus_chunks_locator_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "version_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "article",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "literal",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "numeral",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "compiled_article",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_chunk_embeddings",
+        "name": "corpus_chunk_embeddings_chunk_id_corpus_chunks_id_fkey",
+        "nameExplicit": false,
+        "columns": ["chunk_id"],
+        "schemaTo": "public",
+        "tableTo": "corpus_chunks",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_chunks",
+        "name": "corpus_chunks_version_id_corpus_versions_id_fkey",
+        "nameExplicit": false,
+        "columns": ["version_id"],
+        "schemaTo": "public",
+        "tableTo": "corpus_versions",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_sources",
+        "name": "corpus_sources_compiles_into_fk",
+        "nameExplicit": true,
+        "columns": ["compiles_into"],
+        "schemaTo": "public",
+        "tableTo": "corpus_sources",
+        "columnsTo": ["code"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_version_approvals",
+        "name": "corpus_version_approvals_version_fk",
+        "nameExplicit": true,
+        "columns": ["version_id", "source_id"],
+        "schemaTo": "public",
+        "tableTo": "corpus_versions",
+        "columnsTo": ["id", "source_id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_versions",
+        "name": "corpus_versions_source_id_corpus_sources_id_fkey",
+        "nameExplicit": false,
+        "columns": ["source_id"],
+        "schemaTo": "public",
+        "tableTo": "corpus_sources",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_chunk_embeddings",
+        "name": "corpus_chunk_embeddings_pkey",
+        "columns": ["chunk_id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_chunks",
+        "name": "corpus_chunks_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_sources",
+        "name": "corpus_sources_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_version_approvals",
+        "name": "corpus_version_approvals_pkey",
+        "columns": ["version_id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_versions",
+        "name": "corpus_versions_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_chunks",
+        "name": "corpus_chunks_version_ordinal_unique",
+        "nameExplicit": true,
+        "columns": ["version_id", "ordinal"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_sources",
+        "name": "corpus_sources_code_unique",
+        "nameExplicit": true,
+        "columns": ["code"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_version_approvals",
+        "name": "corpus_version_approvals_source_effective_unique",
+        "nameExplicit": true,
+        "columns": ["source_id", "effective_from"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_versions",
+        "name": "corpus_versions_source_content_unique",
+        "nameExplicit": true,
+        "columns": ["source_id", "content_sha256"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_versions",
+        "name": "corpus_versions_id_source_unique",
+        "nameExplicit": true,
+        "columns": ["id", "source_id"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

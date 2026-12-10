@@ -41,6 +41,27 @@ import {
   createObjectStorageFormDesignStore,
   createPostgresIdentityDirectory,
 } from '@app/platform/infrastructure';
+import {
+  addCorpusSource,
+  approveCorpusVersion,
+  type CorpusRetrievalProfile,
+  corpusRetrievalProfile,
+  type EmbeddingModel,
+  ingestCorpusSource,
+  listCorpusCandidates,
+  searchCorpus,
+  type SourceFetcher,
+  watchCorpusSources,
+} from '@app/regulations/application';
+import {
+  createAvanceJuridicoParser,
+  createDrizzleCorpusRepository,
+  createGeminiEmbeddingModel,
+  createHttpsSourceFetcher,
+  createObjectStorageRawSourceStore,
+  createPgvectorChunkRetriever,
+} from '@app/regulations/infrastructure';
+import { createGeminiEmbedder, type GeminiEmbedderOptions } from '@app/ai/gemini-embedder';
 import type { ObjectStorage } from '@app/storage/object-storage';
 import { todayIn } from './today-in.ts';
 
@@ -161,3 +182,46 @@ export function composeReminders(db: Database, audits: Pick<Audits, 'getAudit'>)
       listReminderNotices(deps, input),
   };
 }
+
+// The national corpus has no entity: these use cases take no actor until F0-12 brings the
+// operator's capabilities. The profile is replaceable only for calibration.
+export function composeRegulations(
+  db: Database,
+  objectStorage: ObjectStorage,
+  embedder: EmbeddingModel,
+  fetcher: SourceFetcher,
+  profile: CorpusRetrievalProfile = corpusRetrievalProfile,
+) {
+  const corpus = createDrizzleCorpusRepository(db);
+  const ingestDeps = {
+    corpus,
+    fetcher,
+    parser: createAvanceJuridicoParser(),
+    rawSources: createObjectStorageRawSourceStore(objectStorage),
+    embedder,
+    now: () => new Date(),
+  };
+  const searchDeps = { corpus, retriever: createPgvectorChunkRetriever(db), embedder, profile };
+  return {
+    profile,
+    addCorpusSource: (input: InputOf<typeof addCorpusSource>) =>
+      addCorpusSource({ corpus, fetcher }, input),
+    ingestCorpusSource: (input: InputOf<typeof ingestCorpusSource>) =>
+      ingestCorpusSource(ingestDeps, input),
+    watchCorpusSources: () => watchCorpusSources(ingestDeps),
+    listCorpusCandidates: () => listCorpusCandidates({ corpus }),
+    approveCorpusVersion: (input: InputOf<typeof approveCorpusVersion>) =>
+      approveCorpusVersion({ corpus }, input),
+    searchCorpus: (input: InputOf<typeof searchCorpus>) => searchCorpus(searchDeps, input),
+  };
+}
+
+export const corpusToday = todayIn(entityTimeZone);
+
+export const composeCorpusOutbound = (config: {
+  gemini: GeminiEmbedderOptions;
+  sourceHosts: readonly string[];
+}) => ({
+  embedder: createGeminiEmbeddingModel(createGeminiEmbedder(config.gemini)),
+  fetcher: createHttpsSourceFetcher({ allowedHosts: config.sourceHosts }),
+});

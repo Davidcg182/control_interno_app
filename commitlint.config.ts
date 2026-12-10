@@ -11,6 +11,7 @@ const config: UserConfig = {
         'web',
         'platform',
         'audits',
+        'regulations',
         'kernel',
         'database',
         'extractor',

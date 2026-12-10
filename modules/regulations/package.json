@@ -1,0 +1,20 @@
+{
+  "name": "@app/regulations",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./contracts": "./contracts/index.ts",
+    "./application": "./application/index.ts",
+    "./application/testing": "./application/testing/index.ts",
+    "./infrastructure": "./infrastructure/index.ts"
+  },
+  "dependencies": {
+    "@app/ai": "workspace:*",
+    "@app/database": "workspace:*",
+    "@app/kernel": "workspace:*",
+    "@app/storage": "workspace:*",
+    "drizzle-orm": "1.0.0-rc.6",
+    "zod": "4.6.7"
+  }
+}
