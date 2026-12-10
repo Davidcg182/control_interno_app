@@ -7,6 +7,7 @@
     "@app/ai": "workspace:*",
     "@app/audits": "workspace:*",
     "@app/database": "workspace:*",
+    "@app/evaluation": "workspace:*",
     "@app/kernel": "workspace:*",
     "@app/platform": "workspace:*",
     "@app/regulations": "workspace:*",

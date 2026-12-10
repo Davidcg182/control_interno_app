@@ -1,0 +1,17 @@
+{
+  "name": "@app/evaluation",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./retrieval": "./src/retrieval/index.ts",
+    "./findings": "./src/findings/index.ts",
+    "./report": "./src/report.ts"
+  },
+  "dependencies": {
+    "@app/audits": "workspace:*",
+    "@app/kernel": "workspace:*",
+    "@app/regulations": "workspace:*",
+    "zod": "4.6.7"
+  }
+}

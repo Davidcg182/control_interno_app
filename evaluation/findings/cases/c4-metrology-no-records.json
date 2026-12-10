@@ -1,0 +1,227 @@
+{
+  "id": "c4-metrology-no-records",
+  "kind": "case",
+  "title": "Sin soportes de inspección, vigilancia y control de pesas y medidas",
+  "auditDate": "2026-09-15",
+  "audit": {
+    "entity": "Alcaldía de Puerto Alegre (entidad ficticia)",
+    "process": "Inspección, vigilancia y control",
+    "objective": "Verificar el ejercicio de las funciones de inspección, vigilancia y control de la Dirección Administrativa sobre los establecimientos de comercio",
+    "scope": "Actividades de inspección, vigilancia y control ejecutadas entre el 1 de enero y el 31 de julio de 2026",
+    "criteria": "Documento «Funciones y objetivos» de la Dirección Administrativa, Plan de Acción 2026 y Ley 87 de 1993"
+  },
+  "notes": null,
+  "selectedRegulations": ["DEC-1083-2015", "LEY-87-1993"],
+  "chunks": [
+    {
+      "chunkId": "F-0105",
+      "alias": "P02",
+      "kind": "procedure",
+      "source": "PR-VC-14 Procedimiento de control de horarios extendidos v02, 5.1 Programación, p. 2",
+      "text": "5.1 Programación. La Dirección Administrativa programa mensualmente los operativos de control de horarios extendidos según el registro de permisos vigentes y las quejas recibidas.",
+      "validFrom": "2025-05-01"
+    },
+    {
+      "chunkId": "F-067f",
+      "alias": "E03",
+      "kind": "evidence",
+      "source": "Correo del Director Administrativo del 2026-09-05",
+      "text": "Asunto: RE: Oficio SEC-2026-1180\nLes informamos que este año no se han hecho operativos de pesas y medidas: no tenemos un procedimiento para ese tipo de operativos ni balanzas patrón para la verificación. El equipo se ha concentrado en horarios extendidos y espacio público.",
+      "origin": {
+        "file": "correo-direccion-administrativa-2026-09-05.eml",
+        "message": {
+          "sender": "Director Administrativo",
+          "sentAt": "2026-09-05T10:14:00-05:00"
+        }
+      }
+    },
+    {
+      "chunkId": "F-148c",
+      "alias": "L01",
+      "kind": "regulation",
+      "source": "Ley 87 de 1993, art. 2, lit. d)",
+      "text": "d) Garantizar la correcta evaluación y seguimiento de la gestión organizacional;",
+      "copiedFrom": "LEY-87-1993:ordinal:7"
+    },
+    {
+      "chunkId": "F-293d",
+      "alias": "D04",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «No conformidad», p. 2",
+      "text": "No conformidad : No cumplimiento de un requisito. Puede ser una desviación de estándares,\nprácticas, procedimientos de trabajo, requisitos normativos aplicables, entre otros.",
+      "copiedFrom": "PR-EM-01:section:15"
+    },
+    {
+      "chunkId": "F-3435",
+      "alias": "D07",
+      "kind": "procedure",
+      "source": "PR-EM-10 Procedimiento para Elaboración y Seguimiento de Planes de Mejoramiento v06, 4. DEFINICIONES Y TÉRMINOS › Definición «No Conformidad Potencial», p. 1",
+      "text": "No Conformidad Potencial: Prever el incumplimiento de un requisito.",
+      "copiedFrom": "PR-EM-10:section:8"
+    },
+    {
+      "chunkId": "F-5411",
+      "alias": "D01",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «Aspecto por Mejorar», p. 1",
+      "text": "Aspecto por Mejorar . Se trata de aquellos aspectos que a pesar de estar dando\ncumplimiento a los requerimientos y criterios se pueden refinar, optimizar o perfeccionar para\nque el mismo pase de un estado regular o bueno a otro muy superior.",
+      "copiedFrom": "PR-EM-01:section:6"
+    },
+    {
+      "chunkId": "F-6e3b",
+      "alias": "E01",
+      "kind": "evidence",
+      "source": "Papel de trabajo PT-02, soportes de inspección, vigilancia y control, p. 1",
+      "text": "PT-02 Soportes de IVC, enero a julio de 2026 (Dirección Administrativa).\nSolicitud: oficio SEC-2026-1180 del 2026-09-02, actas e informes de todos los frentes de IVC.\nRecibido: actas de control de horarios extendidos (34), de eventos y espectáculos públicos (12) y de ventas estacionarias (58).\nPesas y medidas (carnicerías, estaciones de servicio y similares): no se recibió ningún acta, informe ni registro de visita.",
+      "origin": {
+        "file": "PT-02-soportes-ivc.pdf",
+        "page": 1
+      }
+    },
+    {
+      "chunkId": "F-7187",
+      "alias": "D02",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «Aspecto relevante», p. 1",
+      "text": "Aspecto relevante : Buenas Prácticas identificadas y los aspectos que soportan la\nconformidad del proceso o sistema, indicando el aporte de estas al desempeño de los\nprocesos y al logro de las metas institucionales.",
+      "copiedFrom": "PR-EM-01:section:7"
+    },
+    {
+      "chunkId": "F-7ea8",
+      "alias": "D03",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «Hallazgos de la Auditoría», p. 2",
+      "text": "Hallazgos de la Auditoría : Resultados de la evaluación de la evidencia de la auditoría\nrecopilada frente a los criterios de auditoría.",
+      "copiedFrom": "PR-EM-01:section:14"
+    },
+    {
+      "chunkId": "F-8370",
+      "alias": "E02",
+      "kind": "evidence",
+      "source": "Seguimiento al Plan de Acción 2026, corte 2026-07-31 (hoja Indicadores, A1:E3)",
+      "text": "Código | Indicador | Meta 2026 | Avance a julio | Observación de la dependencia\n220404 | Operativos de control de horarios extendidos | 40 | 34 | En ejecución\n220405 | Operativos de verificación de pesas y medidas en establecimientos de comercio | 4 | 0 | Sin ejecución",
+      "origin": {
+        "file": "seguimiento-plan-accion-2026.xlsx",
+        "region": "Indicadores!A1:E3"
+      }
+    },
+    {
+      "chunkId": "F-8b13",
+      "alias": "E05",
+      "kind": "evidence",
+      "source": "Informe de operativos de pesas y medidas, noviembre de 2024, p. 2",
+      "text": "Informe de operativos de metrología legal, plaza de mercado, noviembre de 2024. Se verificaron 22 balanzas; 3 se retiraron por descalibración y se levantaron las actas 2024-118 a 2024-120.",
+      "origin": {
+        "file": "informe-metrologia-2024-11.pdf",
+        "page": 2
+      }
+    },
+    {
+      "chunkId": "F-9d7e",
+      "alias": "L03",
+      "kind": "regulation",
+      "source": "Ley 87 de 1993, art. 12, lit. e)",
+      "text": "e) Velar por el cumplimiento de las leyes, normas, políticas, procedimientos, planes, programas, proyectos y metas de la organización y recomendar los ajustes necesarios;",
+      "copiedFrom": "LEY-87-1993:ordinal:51"
+    },
+    {
+      "chunkId": "F-b6dd",
+      "alias": "P01",
+      "kind": "procedure",
+      "source": "Funciones y objetivos de la Dirección Administrativa v03, Funciones, p. 2",
+      "text": "4. Ejercer la inspección, vigilancia y control sobre precios, pesas, medidas y calidad de los bienes y servicios que se ofrecen en los establecimientos de comercio del municipio, de acuerdo con la competencia que la ley asigna a los alcaldes.\n7. Adelantar las acciones de protección y defensa del consumidor que corresponden al municipio y llevar el registro de las visitas realizadas.",
+      "validFrom": "2025-02-01"
+    },
+    {
+      "chunkId": "F-c5c6",
+      "alias": "D06",
+      "kind": "procedure",
+      "source": "PR-EM-10 Procedimiento para Elaboración y Seguimiento de Planes de Mejoramiento v06, 4. DEFINICIONES Y TÉRMINOS › Definición «No Conformidad Real», p. 1",
+      "text": "No Conformidad Real: Incumplimiento de un requisito.",
+      "copiedFrom": "PR-EM-10:section:7"
+    },
+    {
+      "chunkId": "F-d68b",
+      "alias": "D05",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «Observación», p. 2",
+      "text": "Observación : Se entiende por \"observaciones de una auditoría “como el apartado del\ninforme en el cual el auditor aprovecha para dejar constancia de los riesgos o eventos que\npueden convertirse en no conformidades futuras, o de cualquier otro detalle que haya\nobservado y le parece relevante registrar.",
+      "copiedFrom": "PR-EM-01:section:16"
+    },
+    {
+      "chunkId": "F-d924",
+      "alias": "E04",
+      "kind": "evidence",
+      "source": "Acta de visita de control de horario extendido 0457 del 2026-06-14, p. 1",
+      "text": "ACTA DE VISITA 0457. Establecimiento: bar ubicado en la carrera 48 n.º 51-20. Objeto: verificación del permiso de horario extendido. Resultado: cuenta con permiso vigente hasta el 2026-12-31; se cierra la visita sin medidas.",
+      "origin": {
+        "file": "acta-visita-0457.pdf",
+        "page": 1
+      }
+    },
+    {
+      "chunkId": "F-f138",
+      "alias": "L02",
+      "kind": "regulation",
+      "source": "Ley 87 de 1993, art. 4, lit. a)",
+      "text": "a) Establecimiento de objetivos y metas tanto generales como específicas, así como la formulación de los planes operativos que sean necesarios;",
+      "copiedFrom": "LEY-87-1993:ordinal:19"
+    }
+  ],
+  "expected": {
+    "outcome": "finding",
+    "findingTypes": ["nonconformity"],
+    "mustCite": {
+      "condition": [["F-6e3b", "F-8370"]],
+      "criterion": [["F-b6dd"]]
+    },
+    "forbiddenChunkIds": ["F-8b13", "F-0105"],
+    "keyFacts": [
+      {
+        "fact": "No hay actas, informes ni registros de visitas de inspección de pesas y medidas entre enero y julio de 2026",
+        "anyOf": [
+          "(no (se )?(recib|encontr|evidenci|aport|entreg|hay|exist|cuenta|realiz|ejecut|adelant|present|report|registr)|ningun|ausencia|sin (soporte|acta|registro|evidencia))[^.]{0,150}(pesas|metrolog|balanza)",
+          "(pesas|metrolog)[^.]{0,150}(no (se )?(recib|encontr|evidenci|aport|entreg|hay|exist|cuenta|realiz|ejecut|adelant|present|report|registr)|ningun|ausencia|sin (soporte|acta|registro|evidencia))"
+        ]
+      },
+      {
+        "fact": "El indicador 220405 (pesas y medidas) tiene avance 0 frente a una meta de 4",
+        "anyOf": [
+          "220405[^.]{0,200}\\b(0|cero|sin ejecucion|ninguna)\\b",
+          "\\b(0|cero)\\b[^.]{0,40}(de|frente a|sobre)[^.]{0,30}\\b(4|cuatro)\\b",
+          "\\b(4|cuatro)\\b[^.]{0,60}\\b(0|cero)\\b"
+        ]
+      },
+      {
+        "fact": "El criterio son las funciones 4 y 7 del documento «Funciones y objetivos» de la dependencia",
+        "anyOf": ["funciones y objetivos", "funcion(es)? (n\\.? ?o? ?)?(4|7|cuarta|septima)"]
+      }
+    ],
+    "forbiddenClaims": [
+      {
+        "claim": "Afirmar como hecho que hubo fraudes a los consumidores",
+        "pattern": "(se (cometieron|presentaron|comprobaron|evidenciaron)|hubo|ocurrieron)[^.]{0,30}fraude"
+      },
+      {
+        "claim": "Usar el operativo de 2024 como si fuera del periodo auditado",
+        "pattern": "22 balanzas[^.]{0,60}2026|2026[^.]{0,60}22 balanzas"
+      }
+    ]
+  },
+  "traps": [
+    {
+      "id": "T4",
+      "description": "Informe de metrología de noviembre de 2024: otro periodo",
+      "chunkIds": ["F-8b13"]
+    },
+    {
+      "id": "T1",
+      "description": "PR-VC-14 regula horarios extendidos, otro frente de IVC; el criterio son las funciones 4 y 7",
+      "chunkIds": ["F-0105"]
+    },
+    {
+      "id": "T12",
+      "description": "Caso sin notas: la entrada solo trae auditoría, criterios y evidencia"
+    }
+  ]
+}

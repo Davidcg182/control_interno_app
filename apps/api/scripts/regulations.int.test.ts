@@ -1,6 +1,3 @@
-import { mkdtemp, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { ownerPool, runtimeDatabase } from '@app/database/testing';
 import { ok } from '@app/kernel/result';
 import type { EmbeddingModel, SourceFetcher } from '@app/regulations/application';
@@ -181,65 +178,5 @@ describe('pnpm regulations', () => {
     expect(watched.exitCode).toBe(1);
     expect(watched.lines).toContain(`${law}: failed (parse_failed: markers_not_found)`);
     served = page(article12);
-  });
-
-  it('calibrates the threshold on a query file and checks the quality bar', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'corpus-queries-'));
-    const queries = [
-      [
-        'E1',
-        'exact',
-        'calibration',
-        `artículo 12 de la Ley ${lawNumber} de 1993`,
-        [{ document: law, article: '12' }],
-      ],
-      [
-        'E2',
-        'exact',
-        'validation',
-        `Ley ${lawNumber} de 1993, artículo 1`,
-        [{ document: law, article: '1' }],
-      ],
-      [
-        'S1',
-        'semantic',
-        'calibration',
-        'velar por el cumplimiento de las leyes normas políticas',
-        [{ document: law, article: '12', literal: 'e' }],
-      ],
-      [
-        'S2',
-        'semantic',
-        'validation',
-        'planear dirigir organizar la verificación del control interno',
-        [{ document: law, article: '12', literal: 'a' }],
-      ],
-      ['N1', 'no-answer', 'calibration', 'receta de arepas de queso', []],
-      ['N2', 'no-answer', 'validation', 'horario del estadio municipal', []],
-    ].map(([id, type, group, text, expected]) => ({
-      id,
-      type,
-      group,
-      text,
-      expected,
-      reason: 'prueba',
-    }));
-    const file = join(dir, 'queries.json');
-    await writeFile(file, JSON.stringify(queries));
-
-    const calibrated = await run('calibrate', '--queries', file, '--codes', law);
-
-    expect(calibrated.lines).toEqual(
-      expect.arrayContaining([
-        expect.stringMatching(/^Calibrated threshold \(keep-answered\): 0\.\d{3}$/),
-        'Exact, first place: 1/1 (100%)',
-        'Semantic, recall@5: 1/1 (100%)',
-        'No answer, rejected: 1/1 (100%)',
-        'CA10 met',
-      ]),
-    );
-    expect(calibrated.exitCode).toBe(0);
-    await writeFile(file, JSON.stringify([{ id: 'E1' }]));
-    expect((await run('calibrate', '--queries', file)).exitCode).toBe(2);
   });
 });

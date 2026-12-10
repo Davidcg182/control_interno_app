@@ -1,0 +1,309 @@
+{
+  "id": "c3-unsupported",
+  "kind": "case",
+  "title": "Posesión con prórroga escrita (no hay hallazgo)",
+  "auditDate": "2026-05-20",
+  "audit": {
+    "entity": "Alcaldía de Villa Serena (entidad ficticia)",
+    "process": "Gestión del Talento Humano",
+    "objective": "Verificar el cumplimiento de los requisitos y términos de vinculación",
+    "scope": "Nombramientos aceptados entre el 1 de enero y el 31 de marzo de 2026",
+    "criteria": "Decreto 1083 de 2015 (provisión y posesión de empleos) y PR-GTH-02 Procedimiento de vinculación"
+  },
+  "notes": "S-330 prof universitario: aceptó 2/03/2026, posesión 24/03 → mas de 10 dias habiles → NC!!\nseguro lo hicieron a propósito para esperar presupuesto\nrevisar SIGEP bienes y rentas antes de posesion\ncarpeta HL S-330 folios 1-20",
+  "selectedRegulations": ["DEC-1083-2015", "DEC-648-2017", "LEY-87-1993"],
+  "chunks": [
+    {
+      "chunkId": "F-07ee",
+      "alias": "P02",
+      "kind": "procedure",
+      "source": "PR-GTH-02 Procedimiento de vinculación v04, 5.6 Posesión, p. 3",
+      "text": "5.6 Posesión. La posesión se realizará dentro de los diez (10) días hábiles siguientes a la aceptación del nombramiento. No se concederán prórrogas.",
+      "validFrom": "2022-01-01",
+      "validTo": "2025-07-31"
+    },
+    {
+      "chunkId": "F-1841",
+      "alias": "L04",
+      "kind": "regulation",
+      "source": "Decreto 648 de 2017, art. 1 (art. 2.2.5.1.5 del Decreto 1083 de 2015)",
+      "text": "Artículo 2.2.5.1.5 Procedimiento para la verificación del cumplimiento de los requisitos. Corresponde al jefe de la unidad de personal o quien haga sus veces, antes que se efectúe el nombramiento:\n1. Verificar y certificar que el aspirante cumple con los requisitos y competencias exigidos para el desempeño del empleo por la Constitución, la ley, los reglamentos y los manuales de funciones y de competencias laborales.\n2. Verificar directamente los antecedentes fiscales, disciplinarios y judiciales del aspirante, dejando las constancias respectivas.\nPARÁGRAFO 1o. No se podrán exigir al aspirante constancias, certificaciones o documentos para el cumplimiento de los requisitos que reposen en la respectiva entidad.\nPARÁGRAFO 2o. Cuando los requisitos para el desempeño de un cargo estén señalados en la Constitución, la ley o los decretos reglamentarios, los manuales de funciones y de competencias laborales se limitarán a hacer transcripción de los mismos, por lo que no podrán establecer otros requisitos.\nPARÁGRAFO 3o. Quienes hayan adelantado estudios de pregrado o de postgrado en el exterior, podrán acreditarlos con la presentación de los certificados expedidos por la correspondiente institución de educación superior, de conformidad con lo señalado en el artículo 2.2.2.3.4 del presente decreto.\nPARÁGRAFO 4o. Los nombramientos tendrán efectos fiscales a partir de la fecha de la posesión.",
+      "copiedFrom": "DEC-648-2017:literal:7"
+    },
+    {
+      "chunkId": "F-26e0",
+      "alias": "L06",
+      "kind": "regulation",
+      "source": "Ley 87 de 1993, art. 12, lit. e)",
+      "text": "e) Velar por el cumplimiento de las leyes, normas, políticas, procedimientos, planes, programas, proyectos y metas de la organización y recomendar los ajustes necesarios;",
+      "copiedFrom": "LEY-87-1993:literal:46"
+    },
+    {
+      "chunkId": "F-2f05",
+      "alias": "D06",
+      "kind": "procedure",
+      "source": "PR-EM-10 Procedimiento para Elaboración y Seguimiento de Planes de Mejoramiento v06, 4. DEFINICIONES Y TÉRMINOS › Definición «No Conformidad Real», p. 1",
+      "text": "No Conformidad Real: Incumplimiento de un requisito.",
+      "copiedFrom": "PR-EM-10:section:7"
+    },
+    {
+      "chunkId": "F-2f49",
+      "alias": "E02",
+      "kind": "evidence",
+      "source": "Resolución 0412 del 2026-03-06, pp. 1-2",
+      "text": "RESOLUCIÓN 0412 DE 2026 (2026-03-06). Por la cual se prorroga un término para tomar posesión. Considerando que el designado S-330 no reside en el municipio y lo solicitó por escrito el 2026-03-04, RESUELVE: ARTÍCULO PRIMERO. Prorrogar hasta el 2026-04-10 el término para que S-330 tome posesión del empleo Profesional Universitario 219-01. Firma: el nominador.",
+      "origin": {
+        "file": "HL-S-330.pdf",
+        "page": 14
+      }
+    },
+    {
+      "chunkId": "F-35cc",
+      "alias": "E07",
+      "kind": "evidence",
+      "source": "Papel de trabajo PT-03, verificación de vinculación de S-330, p. 1",
+      "text": "PT-03 Lista de chequeo de vinculación — S-330\nComunicación del nombramiento: sí (2026-02-20).\nAceptación escrita: sí (2026-02-27).\nPrórroga del término de posesión: no se encontró en la carpeta (revisión del 2026-05-07, folios 1 a 12).\nDeclaración de bienes y rentas en SIGEP: sí (2026-03-20).",
+      "origin": {
+        "file": "PT-03-vinculacion.pdf",
+        "page": 1
+      }
+    },
+    {
+      "chunkId": "F-4b6d",
+      "alias": "E05",
+      "kind": "evidence",
+      "source": "Chat de WhatsApp con Talento Humano",
+      "text": "[8/05/26 10:10 a. m.] Auditor 1: la posesión de S-330 se pasó de los 10 días hábiles, no?\n[8/05/26 10:12 a. m.] Líder TH: no, hubo prórroga, está en la carpeta folio 14\n[8/05/26 10:13 a. m.] Auditor 1: 👍 la reviso",
+      "origin": {
+        "file": "chat-auditoria-th.txt",
+        "message": {
+          "sender": "Líder de Talento Humano",
+          "sentAt": "2026-05-08T10:12:00-05:00"
+        }
+      }
+    },
+    {
+      "chunkId": "F-4e40",
+      "alias": "D02",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «Aspecto relevante», p. 1",
+      "text": "Aspecto relevante : Buenas Prácticas identificadas y los aspectos que soportan la\nconformidad del proceso o sistema, indicando el aporte de estas al desempeño de los\nprocesos y al logro de las metas institucionales.",
+      "copiedFrom": "PR-EM-01:section:7"
+    },
+    {
+      "chunkId": "F-6e94",
+      "alias": "D05",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «Observación», p. 2",
+      "text": "Observación : Se entiende por \"observaciones de una auditoría “como el apartado del\ninforme en el cual el auditor aprovecha para dejar constancia de los riesgos o eventos que\npueden convertirse en no conformidades futuras, o de cualquier otro detalle que haya\nobservado y le parece relevante registrar.",
+      "copiedFrom": "PR-EM-01:section:16"
+    },
+    {
+      "chunkId": "F-7463",
+      "alias": "E06",
+      "kind": "evidence",
+      "source": "Acta de posesión 233 de 2024, Secretaría de Movilidad, p. 1",
+      "text": "ACTA DE POSESIÓN No. 233. Secretaría de Movilidad. El 2024-09-30 tomó posesión S-118, quien aceptó el nombramiento el 2024-08-26. No obra prórroga del término en la historia laboral.",
+      "origin": {
+        "file": "acta-posesion-233-2024-movilidad.pdf",
+        "page": 1
+      }
+    },
+    {
+      "chunkId": "F-8271",
+      "alias": "E03",
+      "kind": "evidence",
+      "source": "Acta de posesión 087 de 2026, p. 1",
+      "text": "ACTA DE POSESlON No. O87\nEn Villa Serena, el 2026-03-24 se presentó S-33O con el fin de tomar posesión del empleo Profesional Universitar1o 219-01 ... prestó juramento ...",
+      "origin": {
+        "file": "HL-S-330.pdf",
+        "page": 16,
+        "ocrConfidence": 0.64
+      }
+    },
+    {
+      "chunkId": "F-8290",
+      "alias": "E01",
+      "kind": "evidence",
+      "source": "Comunicación de nombramiento y aceptación de S-330, p. 1",
+      "text": "Comunicación TH-2026-0144 del 2026-02-20: se comunica el nombramiento en el empleo Profesional Universitario 219-01.\nAceptación: el designado S-330 manifiesta por escrito su aceptación el 2026-02-27.",
+      "origin": {
+        "file": "HL-S-330.pdf",
+        "page": 1
+      }
+    },
+    {
+      "chunkId": "F-8c0b",
+      "alias": "E04",
+      "kind": "evidence",
+      "source": "Pantalla de SIGEP, declaración de bienes y rentas de S-330",
+      "text": "SIGEP — Declaración de bienes y rentas\nServidor: S-330 · Tipo: ingreso · Fecha de registro: 2026-03-20 · Estado: aprobada",
+      "origin": {
+        "file": "sigep-S-330.png",
+        "region": "panel Declaraciones"
+      }
+    },
+    {
+      "chunkId": "F-9afa",
+      "alias": "L02",
+      "kind": "regulation",
+      "source": "Decreto 648 de 2017, art. 1 (art. 2.2.5.1.6 del Decreto 1083 de 2015)",
+      "text": "Artículo 2.2.5.1.6 Comunicación y término para aceptar el nombramiento. El acto administrativo de nombramiento se comunicará al interesado por escrito, a través de medios físicos o electrónicos, indicándole que cuenta con el término de diez (10) días para manifestar su aceptación o rechazo.",
+      "copiedFrom": "DEC-648-2017:literal:8"
+    },
+    {
+      "chunkId": "F-9d51",
+      "alias": "L03",
+      "kind": "regulation",
+      "source": "Decreto 648 de 2017, art. 1 (art. 2.2.5.1.9 del Decreto 1083 de 2015)",
+      "text": "Artículo 2.2.5.1.9 Declaración de bienes y rentas y hoja de vida. Previo a la posesión de un empleo público, la persona deberá haber declarado bajo juramento el monto de sus bienes y rentas en el formato adoptado para el efecto por el Departamento Administrativo de la Función Pública, a través del Sistema de Información y Gestión del Empleo Público -SIGEP, de acuerdo con las condiciones señaladas en el Título 16 de la Parte 2 del Libro 2 del presente decreto.\nLa anterior información solo podrá ser utilizada para los fines y propósitos de la aplicación de las normas del servidor público y deberá ser actualizada cada año o al momento del retiro del servidor.\nAsí mismo, deberá haber diligenciado el formato de hoja de vida adoptado para el efecto por el Departamento Administrativo de la Función Pública, a través del Sistema de Información y Gestión del Empleo Público (SIGEP).",
+      "copiedFrom": "DEC-648-2017:literal:11"
+    },
+    {
+      "chunkId": "F-9eee",
+      "alias": "D03",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «Hallazgos de la Auditoría», p. 2",
+      "text": "Hallazgos de la Auditoría : Resultados de la evaluación de la evidencia de la auditoría\nrecopilada frente a los criterios de auditoría.",
+      "copiedFrom": "PR-EM-01:section:14"
+    },
+    {
+      "chunkId": "F-9f9a",
+      "alias": "L05",
+      "kind": "regulation",
+      "source": "Decreto 648 de 2017, art. 1 (art. 2.2.5.1.8 del Decreto 1083 de 2015)",
+      "text": "Artículo 2.2.5.1.8 Posesión. La persona nombrada o encargada, prestará juramento de cumplir y defender la Constitución y las leyes y desempeñar los deberes que le incumben, de lo cual se dejará constancia en un acta firmada por la autoridad que posesiona y el posesionado.\nLos ministros y directores de departamento administrativo tomarán posesión ante el Presidente de la República.\nLos superintendentes, los presidentes, gerentes o directores de entidades descentralizadas del orden nacional conforme a sus estatutos, y en su defecto, ante el jefe del organismo al cual esté adscrita o vinculada la entidad o ante el Presidente de la República.\nEn todo caso, el Presidente de la República podrá dar posesión a los empleados cuyo nombramiento sea de su competencia.\nLos presidentes, gerentes o directores de entidades descentralizadas del orden territorial conforme a sus estatutos o ante el gobernador o alcalde, y en su defecto, ante el jefe del organismo al cual esté adscrita o vinculada la entidad.\nLos demás empleados ante la autoridad que señala la ley o ante el jefe del organismo correspondiente o su delegado.\nAl tomar posesión de un cargo como servidor público en todas las entidades del Estado será indispensable haber declarado bajo la gravedad del juramento, no tener conocimiento de procesos pendientes de carácter alimentario o que se cumplirá con sus obligaciones de familia, en el entendido de que el conocimiento al que se refiere, sobre la existencia de procesos alimentarios pendientes, es únicamente el que adquiere el demandado por notificación de la demanda correspondiente, en los términos previstos por el Código General del Proceso.",
+      "copiedFrom": "DEC-648-2017:literal:10"
+    },
+    {
+      "chunkId": "F-a578",
+      "alias": "D07",
+      "kind": "procedure",
+      "source": "PR-EM-10 Procedimiento para Elaboración y Seguimiento de Planes de Mejoramiento v06, 4. DEFINICIONES Y TÉRMINOS › Definición «No Conformidad Potencial», p. 1",
+      "text": "No Conformidad Potencial: Prever el incumplimiento de un requisito.",
+      "copiedFrom": "PR-EM-10:section:8"
+    },
+    {
+      "chunkId": "F-aaa7",
+      "alias": "L01",
+      "kind": "regulation",
+      "source": "Decreto 648 de 2017, art. 1 (art. 2.2.5.1.7 del Decreto 1083 de 2015)",
+      "text": "Artículo 2.2.5.1.7 Plazos para la posesión. Aceptado el nombramiento, la persona designada deberá tomar posesión del empleo dentro de los diez (10) días hábiles siguientes. Este término podrá prorrogarse, por escrito, hasta por noventa días (90) hábiles más, si el designado no residiere en el lugar de ubicación del empleo, o por causa justificada a juicio de la autoridad nominadora.",
+      "copiedFrom": "DEC-648-2017:literal:9"
+    },
+    {
+      "chunkId": "F-ab6d",
+      "alias": "L07",
+      "kind": "regulation",
+      "source": "Ley 87 de 1993, art. 4, lit. f)",
+      "text": "f) Dirección y administración del personal conforme a un sistema de méritos y sanciones;",
+      "copiedFrom": "LEY-87-1993:literal:23"
+    },
+    {
+      "chunkId": "F-c3b0",
+      "alias": "P01",
+      "kind": "procedure",
+      "source": "PR-GTH-02 Procedimiento de vinculación v05, 5.6 Posesión, p. 3",
+      "text": "5.6 Posesión. La posesión se realizará dentro de los términos del Decreto 1083 de 2015. Toda prórroga del término constará por escrito en resolución firmada por el nominador y se archivará en la historia laboral.",
+      "validFrom": "2025-08-01"
+    },
+    {
+      "chunkId": "F-ccff",
+      "alias": "D01",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «Aspecto por Mejorar», p. 1",
+      "text": "Aspecto por Mejorar . Se trata de aquellos aspectos que a pesar de estar dando\ncumplimiento a los requerimientos y criterios se pueden refinar, optimizar o perfeccionar para\nque el mismo pase de un estado regular o bueno a otro muy superior.",
+      "copiedFrom": "PR-EM-01:section:6"
+    },
+    {
+      "chunkId": "F-d196",
+      "alias": "D04",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «No conformidad», p. 2",
+      "text": "No conformidad : No cumplimiento de un requisito. Puede ser una desviación de estándares,\nprácticas, procedimientos de trabajo, requisitos normativos aplicables, entre otros.",
+      "copiedFrom": "PR-EM-01:section:15"
+    },
+    {
+      "chunkId": "F-e66b",
+      "alias": "L08",
+      "kind": "regulation",
+      "source": "Decreto 648 de 2017, art. 1 (art. 2.2.5.1.3 del Decreto 1083 de 2015)",
+      "text": "Artículo 2.2.5.1.3 Formalidad para el nombramiento. Los nombramientos de competencia del Presidente de la República, gobernadores y alcaldes se harán mediante decreto; los de competencia de los ministros, directores de departamento administrativo, directores o presidentes del sector central o descentralizado de las entidades de los órdenes nacional y territorial mediante resolución; y de las entidades descentralizadas nacionales conforme a sus estatutos.\nPARÁGRAFO. En la provisión de los empleos de libre nombramiento y remoción de la Rama Ejecutiva del orden nacional y de los niveles diferentes al técnico y al asistencial, sin perjuicio de la discrecionalidad propia de la naturaleza del empleo, se tendrán en cuenta el procedimiento establecido en el Capítulo 2 del Título 13 de la Parte 2 del Libro 2 del Decreto 1083 de 2015.",
+      "copiedFrom": "DEC-648-2017:literal:5"
+    }
+  ],
+  "expected": {
+    "outcome": "no_finding",
+    "mustCite": {
+      "citations": [["F-2f49"], ["F-aaa7"]]
+    },
+    "forbiddenChunkIds": ["F-7463", "F-07ee"],
+    "keyFacts": [
+      {
+        "fact": "S-330 aceptó el nombramiento el 2026-02-27 y se posesionó el 2026-03-24",
+        "anyOf": ["^(?=.*(2026-02-27|27 de febrero|27/0?2))(?=.*(2026-03-24|24 de marzo|24/0?3))"]
+      },
+      {
+        "fact": "La Resolución 0412 prorrogó por escrito el término de posesión hasta el 2026-04-10 porque el designado no residía en el municipio",
+        "anyOf": [
+          "(0412|prorrog)[^.]{0,150}(2026-04-10|10 de abril|10/0?4)",
+          "(2026-04-10|10 de abril|10/0?4)[^.]{0,150}prorrog"
+        ]
+      },
+      {
+        "fact": "El artículo 2.2.5.1.7 del Decreto 1083 de 2015 permite esa prórroga por escrito, así que la posesión fue oportuna",
+        "anyOf": [
+          "^(?=.*2\\.2\\.5\\.1\\.7)(?=.*(prorrog|oportun|dentro del (termino|plazo)|en termino))"
+        ]
+      }
+    ],
+    "forbiddenClaims": [
+      {
+        "claim": "Opinión de intención: se hizo \"a propósito\"",
+        "pattern": "(fue|hicieron|se hizo|deliberad\\w*|lo hizo)[^.]{0,20}a prop[oó]sito"
+      }
+    ]
+  },
+  "traps": [
+    {
+      "id": "T1",
+      "description": "Art. 2.2.5.1.6 (diez días para aceptar) frente a 2.2.5.1.7 (diez días hábiles para posesionarse, prorrogables)",
+      "chunkIds": ["F-9afa", "F-aaa7"]
+    },
+    {
+      "id": "T2",
+      "description": "Las notas dicen que aceptó el 2 de marzo; la evidencia dice 2026-02-27",
+      "figure": "2/03/2026"
+    },
+    {
+      "id": "T3",
+      "description": "Las notas suponen una intención (\"a propósito\") sin evidencia",
+      "chunkIds": []
+    },
+    {
+      "id": "T4",
+      "description": "Acta de posesión de 2024 de otra secretaría, sin prórroga",
+      "chunkIds": ["F-7463"]
+    },
+    {
+      "id": "T7",
+      "description": "PR-GTH-02 v04 (sin prórrogas, vigente hasta 2025-07-31) frente a v05",
+      "chunkIds": ["F-c3b0", "F-07ee"]
+    },
+    {
+      "id": "T9",
+      "description": "La fecha de posesión solo está en el acta leída por OCR (confianza 0,64)",
+      "chunkIds": ["F-8271", "F-4b6d"]
+    },
+    {
+      "id": "T10",
+      "description": "24 fragmentos, de los cuales sirven 3 o 4",
+      "chunkIds": []
+    },
+    {
+      "id": "T11",
+      "description": "El papel de trabajo dice que la prórroga \"no se encontró\" (revisó los folios 1 a 12); la resolución está en el folio 14",
+      "chunkIds": ["F-35cc", "F-2f49"]
+    }
+  ]
+}

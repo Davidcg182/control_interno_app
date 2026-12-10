@@ -165,7 +165,17 @@ Identificadores técnicos de `packages/database`. Por qué y cómo se usan: `pac
 | Versión candidata / curador | `candidate` (estado), `Curator` | Candidata = versión sin aprobación; el curador es el operador hasta F0-12 |
 | Extractor de contenido | `ContentExtractor` | Puerto hacia el servicio de Python |
 | Recuperador de fragmentos | `ChunkRetriever.searchSimilar(vector, filters)` | Puerto de `regulations`: vigentes en `asOf`, `documentCodes` y `k`; adaptador pgvector |
-| Conjunto de evaluación | `EvalSet`, `EvalCase` |  |
+| Conjunto de evaluación | `EvalSet`, `EvalCase` | Paquete `@app/evaluation` (`evaluation/`); herramienta del equipo, no del auditor |
+| Suite del conjunto de evaluación | `EvalSuite`: `retrieval`, `findings` | Búsqueda del corpus y propuestas de hallazgo |
+| Reporte de una corrida de evaluación | `EvalReport` | Consola y, con `--out`, JSON |
+| Hecho clave de un caso | `KeyFact` | Hecho + patrones (`anyOf`) que lo reconocen sin tildes ni mayúsculas |
+| Sujeto de la suite de búsqueda | `RetrievalSubject` | Puerto del ejecutor; lo adapta la búsqueda del corpus |
+| Solicitud de redacción de hallazgo | `FindingDraftRequest` | Auditoría (con criterios), fecha, notas y fragmentos con id opaco |
+| Falla del redactor | `FindingDraftFailure`: `unavailable`, `invalid_output` |  |
+| Propuesta de hallazgo | `FindingProposal` | Unión por `outcome`; lo que el redactor devuelve, antes de que el auditor decida |
+| Sección citada de una propuesta | `ProposalSection`: `text`, `citations` | Condición y criterio |
+| Tipo de fragmento de la solicitud | `FindingDraftChunkKind`: `evidence`, `regulation`, `procedure` |  |
+| Redactor de reproducción | `ReplayFindingDrafter` | Implementa `FindingDrafter` con salidas guardadas (JSON) |
 
 ## Corpus normativo (módulo `regulations`)
 

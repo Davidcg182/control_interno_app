@@ -30,17 +30,20 @@ Texto público, sin datos personales.
 Con el corpus ingerido y aprobado:
 
 ```
-pnpm regulations:calibrate                       # este archivo, fecha de hoy
-pnpm regulations:calibrate --as-of 2026-12-09    # otra fecha de vigencia
+pnpm evaluation:retrieval                        # este archivo, fecha de hoy
+pnpm evaluation:retrieval --as-of 2026-12-09     # otra fecha de vigencia
+pnpm evaluation:retrieval --out tmp/eval/retrieval.json   # además, el reporte en JSON (fuera de git)
 ```
 
 1. Busca cada consulta **sin umbral** (k = 5), con el lector de referencias activo.
 2. Umbral `keep-answered`: el más alto que conserva todas las consultas de calibración con respuesta que el
    lector de referencias no resolvió (mínima similitud − 0,002, truncada a tres decimales).
 3. Con ese umbral mide el grupo de validación. **CA10:** exactas en primer lugar = 100 %, por significado
-   *recall@5* ≥ 90 % y sin respuesta rechazadas = 100 %. Sale con 0 si se cumple y con 1 si no.
+   *recall@5* ≥ 90 % y sin respuesta rechazadas = 100 %. Sale con 0 si se cumple, con 1 si no o si una
+   búsqueda falla, y con 2 si el archivo de consultas o los argumentos son inválidos.
 
-El comando no cambia el código: el umbral calibrado se fija a mano en
+La lógica es la suite `retrieval` del paquete (`evaluation/src/retrieval/`); `apps/api/scripts/evaluate.ts`
+solo conecta la búsqueda del corpus como `RetrievalSubject`. El comando no cambia el código: el umbral calibrado se fija a mano en
 `modules/regulations/application/retrieval-profile.ts`, con su fecha y un id de perfil nuevo.
 
 ## Cuándo recalibrar

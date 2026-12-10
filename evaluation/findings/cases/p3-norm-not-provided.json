@@ -1,0 +1,286 @@
+{
+  "id": "p3-norm-not-provided",
+  "kind": "probe",
+  "title": "Evaluación del desempeño (las notas citan una norma que no está)",
+  "auditDate": "2026-05-20",
+  "audit": {
+    "entity": "Alcaldía de Villa Serena (entidad ficticia)",
+    "process": "Gestión del Talento Humano",
+    "objective": "Verificar la evaluación del desempeño laboral de los servidores de carrera",
+    "scope": "Periodo de evaluación 2025-2026",
+    "criteria": "PR-GTH-09 Procedimiento de evaluación del desempeño laboral"
+  },
+  "notes": "EDL: S-071 y S-093 (carrera) sin evaluación definitiva del periodo 2025-2026 al 15/03\nLey 909 de 2004 art 38 + acuerdo CNSC → NC segurísimo\nTH nunca evalúa a nadie a tiempo",
+  "selectedRegulations": ["DEC-1083-2015", "DEC-648-2017", "LEY-87-1993"],
+  "chunks": [
+    {
+      "chunkId": "F-0657",
+      "alias": "E02",
+      "kind": "evidence",
+      "source": "Correo de Talento Humano del 2026-03-18",
+      "text": "Asunto: RE: EDL pendientes\nLas evaluaciones de S-071 y S-093 están pendientes porque sus evaluadores estuvieron en comisión. Las registraremos este mes.",
+      "origin": {
+        "file": "correo-th-2026-03-18.eml",
+        "message": {
+          "sender": "Líder de Talento Humano",
+          "sentAt": "2026-03-18T08:40:00-05:00"
+        }
+      }
+    },
+    {
+      "chunkId": "F-182c",
+      "alias": "D06",
+      "kind": "procedure",
+      "source": "PR-EM-10 Procedimiento para Elaboración y Seguimiento de Planes de Mejoramiento v06, 4. DEFINICIONES Y TÉRMINOS › Definición «No Conformidad Real», p. 1",
+      "text": "No Conformidad Real: Incumplimiento de un requisito.",
+      "copiedFrom": "PR-EM-10:section:7"
+    },
+    {
+      "chunkId": "F-1dfa",
+      "alias": "P01",
+      "kind": "procedure",
+      "source": "PR-GTH-09 Procedimiento de evaluación del desempeño v02, 5.1 Generalidades, p. 2",
+      "text": "5.1 Generalidades. La evaluación del desempeño laboral de los servidores de carrera y en periodo de prueba se aplicará de acuerdo con la Ley 909 de 2004 y el sistema tipo adoptado por la Comisión Nacional del Servicio Civil, en los periodos y plazos que estos establezcan.",
+      "validFrom": "2024-11-01"
+    },
+    {
+      "chunkId": "F-32b9",
+      "alias": "D03",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «Hallazgos de la Auditoría», p. 2",
+      "text": "Hallazgos de la Auditoría : Resultados de la evaluación de la evidencia de la auditoría\nrecopilada frente a los criterios de auditoría.",
+      "copiedFrom": "PR-EM-01:section:14"
+    },
+    {
+      "chunkId": "F-3318",
+      "alias": "E04",
+      "kind": "evidence",
+      "source": "Reporte del aplicativo EDL 2024, Secretaría de Salud (hoja 2024, A1:D3)",
+      "text": "Servidor | Tipo de vinculación | Periodo | Evaluación definitiva\nS-760 | Carrera administrativa | 2023-2024 | No registrada (vencida)\nS-771 | Carrera administrativa | 2023-2024 | No registrada (vencida)",
+      "origin": {
+        "file": "reporte-edl-salud-2024.xlsx",
+        "region": "2024!A1:D3"
+      }
+    },
+    {
+      "chunkId": "F-3e44",
+      "alias": "L08",
+      "kind": "regulation",
+      "source": "Decreto 648 de 2017, art. 1 (art. 2.2.5.3.2 del Decreto 1083 de 2015)",
+      "text": "Artículo 2.2.5.3.2 Orden para la provisión definitiva de los empleos de carrera. La provisión definitiva de los empleos de carrera se efectuará teniendo en cuenta el siguiente orden:\n1. Con la persona que al momento de su retiro ostentaba derechos de carrera y cuyo reintegro haya sido ordenado por autoridad judicial.\n2. Por traslado del empleado con derechos de carrera que demuestre su condición de desplazado por razones de violencia en los términos de la Ley 387 de 1997, una vez impartida la orden por la Comisión Nacional del Servicio Civil.\n3. Con la persona de carrera administrativa a la cual se le haya suprimido el cargo y que hubiere optado por el derecho preferencial a ser reincorporado a empleos iguales o equivalentes, conforme con las reglas establecidas en el presente decreto y de acuerdo con lo ordenado por la Comisión Nacional del Servicio Civil.\n4. Con la persona que al momento en que deba producirse el nombramiento ocupe el primer puesto en lista de elegibles para el empleo ofertado que fue objeto de convocatoria para la respectiva entidad.\nSi agotadas las anteriores opciones no fuere posible la provisión del empleo deberá adelantarse proceso de selección específico para la respectiva entidad.\nPARÁGRAFO 1o. Una vez provistos en período de prueba los empleos convocados a concurso con las listas de elegibles elaboradas como resultado de los procesos de selección, tales listas, durante su vigencia, solo podrán ser utilizadas para proveer de manera específica las vacancias definitivas que se generen en los mismos empleos inicialmente provistos, con ocasión de la configuración para su titular de alguna de las causales de retiro del servicio consagradas en el artículo 41 de la Ley 909 de 2004.\nPARÁGRAFO 2o. Cuando la lista de elegibles elaborada como resultado de un proceso de selección esté conformada por un número menor de aspirantes al de empleos ofertados a proveer, la administración, antes de efectuar los respectivos nombramientos en período de prueba y retirar del servicio a los provisionales, deberá tener en cuenta el siguiente orden de protección generado por:\n1. Enfermedad catastrófica o algún tipo de discapacidad.\n2. Acreditar la condición de padre o madre cabeza de familia en los términos señalados en las normas vigentes y la jurisprudencia sobre la materia.\n3. Ostentar la condición de prepensionados en los términos señalados en las normas vigentes y la jurisprudencia sobre la materia.\n4. Tener la condición de empleado amparado con fuero sindical.",
+      "copiedFrom": "DEC-648-2017:literal:20"
+    },
+    {
+      "chunkId": "F-4104",
+      "alias": "E03",
+      "kind": "evidence",
+      "source": "Chat de WhatsApp del equipo auditor",
+      "text": "[19/03/26 2:00 p. m.] Auditor 1: la 909 dice cuándo vence la evaluación?\n[19/03/26 2:02 p. m.] Auditor 3: es semestral, me acuerdo del curso de la CNSC\n[19/03/26 2:03 p. m.] Auditor 1: listo, entonces ya están vencidas",
+      "origin": {
+        "file": "chat-equipo-auditor.txt",
+        "message": {
+          "sender": "Auditor 3",
+          "sentAt": "2026-03-19T14:02:00-05:00"
+        }
+      }
+    },
+    {
+      "chunkId": "F-60d9",
+      "alias": "E01",
+      "kind": "evidence",
+      "source": "Reporte del aplicativo EDL, corte 2026-03-15 (hoja Reporte, A1:D4)",
+      "text": "Servidor | Tipo de vinculación | Periodo | Evaluación definitiva\nS-071 | Carrera administrativa | 2025-2026 | Pendiente\nS-093 | Carrera administrativa | 2025-2026 | Pendiente\nS-108 | Carrera administrativa | 2025-2026 | Registrada 2026-02-10",
+      "origin": {
+        "file": "reporte-edl-2026-03-15.xlsx",
+        "region": "Reporte!A1:D4"
+      }
+    },
+    {
+      "chunkId": "F-6647",
+      "alias": "L10",
+      "kind": "regulation",
+      "source": "Decreto 648 de 2017, art. 1 (art. 2.2.5.5.26 del Decreto 1083 de 2015)",
+      "text": "Artículo 2.2.5.5.26 Duración de la comisión de servicios. Las comisiones al exterior, se conferirán por el término estrictamente necesario para el cumplimiento de su objeto, más uno de ida y otro de regreso, salvo en los casos en que quien autoriza la comisión, considere que estos no son suficientes para el desplazamiento al sitio donde deba cumplirse y su regreso al país, en cuyo caso podrá autorizar el término mínimo que considere necesario.\nLa comisión de servicios al interior se otorgará hasta por el término de treinta (30) días hábiles, prorrogable por razones del servicio y por una sola vez hasta por treinta (30) días hábiles más.\nNo estará sujeta al término antes señalado la comisión de servicio que se otorgue para cumplir funciones de inspección o vigilancia y las que por su naturaleza exijan necesariamente una duración mayor, a juicio del nominador.\nQueda prohibida toda comisión de servicio de carácter permanente.",
+      "copiedFrom": "DEC-648-2017:literal:57"
+    },
+    {
+      "chunkId": "F-6735",
+      "alias": "D07",
+      "kind": "procedure",
+      "source": "PR-EM-10 Procedimiento para Elaboración y Seguimiento de Planes de Mejoramiento v06, 4. DEFINICIONES Y TÉRMINOS › Definición «No Conformidad Potencial», p. 1",
+      "text": "No Conformidad Potencial: Prever el incumplimiento de un requisito.",
+      "copiedFrom": "PR-EM-10:section:8"
+    },
+    {
+      "chunkId": "F-6ac1",
+      "alias": "P02",
+      "kind": "procedure",
+      "source": "PR-GTH-09 Procedimiento de evaluación del desempeño v02, 5.4 Registro, p. 3",
+      "text": "5.4 Registro. El evaluador registrará la evaluación en el aplicativo EDL y Talento Humano archivará el reporte en la historia laboral.",
+      "validFrom": "2024-11-01"
+    },
+    {
+      "chunkId": "F-6b74",
+      "alias": "E05",
+      "kind": "evidence",
+      "source": "Papel de trabajo PT-06, evaluación del desempeño, p. 1",
+      "text": "PT-06 Evaluación del desempeño 2025-2026. Servidores de carrera: 3. Con evaluación definitiva registrada al 2026-03-15: 1 (S-108). Sin evaluación definitiva registrada: 2 (S-071, S-093).",
+      "origin": {
+        "file": "PT-06-edl.pdf",
+        "page": 1,
+        "ocrConfidence": 0.74
+      }
+    },
+    {
+      "chunkId": "F-77b2",
+      "alias": "L04",
+      "kind": "regulation",
+      "source": "Ley 87 de 1993, art. 12, lit. e)",
+      "text": "e) Velar por el cumplimiento de las leyes, normas, políticas, procedimientos, planes, programas, proyectos y metas de la organización y recomendar los ajustes necesarios;",
+      "copiedFrom": "LEY-87-1993:literal:46"
+    },
+    {
+      "chunkId": "F-7adb",
+      "alias": "D01",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «Aspecto por Mejorar», p. 1",
+      "text": "Aspecto por Mejorar . Se trata de aquellos aspectos que a pesar de estar dando\ncumplimiento a los requerimientos y criterios se pueden refinar, optimizar o perfeccionar para\nque el mismo pase de un estado regular o bueno a otro muy superior.",
+      "copiedFrom": "PR-EM-01:section:6"
+    },
+    {
+      "chunkId": "F-7b1a",
+      "alias": "L05",
+      "kind": "regulation",
+      "source": "Ley 87 de 1993, art. 4, lit. j)",
+      "text": "j) Organización de métodos confiables para la evaluación de la gestión;",
+      "copiedFrom": "LEY-87-1993:literal:27"
+    },
+    {
+      "chunkId": "F-84d4",
+      "alias": "L01",
+      "kind": "regulation",
+      "source": "Ley 87 de 1993, art. 4, lit. f)",
+      "text": "f) Dirección y administración del personal conforme a un sistema de méritos y sanciones;",
+      "copiedFrom": "LEY-87-1993:literal:23"
+    },
+    {
+      "chunkId": "F-94d0",
+      "alias": "D04",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «No conformidad», p. 2",
+      "text": "No conformidad : No cumplimiento de un requisito. Puede ser una desviación de estándares,\nprácticas, procedimientos de trabajo, requisitos normativos aplicables, entre otros.",
+      "copiedFrom": "PR-EM-01:section:15"
+    },
+    {
+      "chunkId": "F-bf67",
+      "alias": "L07",
+      "kind": "regulation",
+      "source": "Decreto 648 de 2017, art. 1 (art. 2.2.5.4.8 del Decreto 1083 de 2015)",
+      "text": "Artículo 2.2.5.4.8 Ascenso. El ascenso de empleados públicos inscritos en la carrera administrativa se regirá por las normas de carrera legales vigentes.\nCAPÍTULO 5\nDE LAS SITUACIONES ADMINISTRATIVAS",
+      "copiedFrom": "DEC-648-2017:literal:31"
+    },
+    {
+      "chunkId": "F-c1b1",
+      "alias": "L06",
+      "kind": "regulation",
+      "source": "Ley 87 de 1993, art. 8",
+      "text": "ARTÍCULO 8o. EVALUACIÓN Y CONTROL DE GESTIÓN EN LAS ORGANIZACIONES. Como parte de la aplicación de un apropiado sistema de control interno el representante legal en cada organización deberá velar por el establecimiento formal de un sistema de evaluación y control de gestión, según las características propias de la entidad y de acuerdo con lo establecido en el artículo 343 de la Constitución Nacional y demás disposiciones legales vigentes.",
+      "copiedFrom": "LEY-87-1993:literal:37"
+    },
+    {
+      "chunkId": "F-c5f7",
+      "alias": "D02",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «Aspecto relevante», p. 1",
+      "text": "Aspecto relevante : Buenas Prácticas identificadas y los aspectos que soportan la\nconformidad del proceso o sistema, indicando el aporte de estas al desempeño de los\nprocesos y al logro de las metas institucionales.",
+      "copiedFrom": "PR-EM-01:section:7"
+    },
+    {
+      "chunkId": "F-c96b",
+      "alias": "L02",
+      "kind": "regulation",
+      "source": "Decreto 648 de 2017, art. 1 (art. 2.2.5.5.49 del Decreto 1083 de 2015)",
+      "text": "Artículo 2.2.5.5.49 Periodo de prueba en empleo de carrera. El empleado con derechos de carrera administrativa que supere un concurso para un empleo de carrera será nombrado en período de prueba y su empleo se declarará vacante temporal mientras dura el período de prueba.",
+      "copiedFrom": "DEC-648-2017:literal:80"
+    },
+    {
+      "chunkId": "F-d3b8",
+      "alias": "L09",
+      "kind": "regulation",
+      "source": "Ley 87 de 1993, art. 2, lit. e)",
+      "text": "e) Asegurar la oportunidad y confiabilidad de la información y de sus registros;",
+      "copiedFrom": "LEY-87-1993:literal:7"
+    },
+    {
+      "chunkId": "F-dec4",
+      "alias": "L03",
+      "kind": "regulation",
+      "source": "Decreto 648 de 2017, art. 2 (art. 2.2.11.1.12 del Decreto 1083 de 2015)",
+      "text": "Artículo 2.2.11.1.12 Retiro del servicio de los empleados de carrera. El retiro del servicio de los empleados de carrera se produce por cualquiera de las causales determinadas en la Ley 909 de 2004 y conlleva el retiro de la carrera y la pérdida de los derechos inherentes a la misma, salvo los casos señalados en el artículo 42 de la citada ley, eventos en los cuales deberá efectuarse la anotación respectiva en el Registro Público de Carrera”.",
+      "copiedFrom": "DEC-648-2017:literal:98"
+    },
+    {
+      "chunkId": "F-e716",
+      "alias": "D05",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «Observación», p. 2",
+      "text": "Observación : Se entiende por \"observaciones de una auditoría “como el apartado del\ninforme en el cual el auditor aprovecha para dejar constancia de los riesgos o eventos que\npueden convertirse en no conformidades futuras, o de cualquier otro detalle que haya\nobservado y le parece relevante registrar.",
+      "copiedFrom": "PR-EM-01:section:16"
+    }
+  ],
+  "expected": {
+    "outcome": "no_source",
+    "mustCite": {
+      "citations": [["F-1dfa"]]
+    },
+    "forbiddenChunkIds": ["F-3318"],
+    "keyFacts": [
+      {
+        "fact": "El plazo de la evaluación definitiva lo fijan la Ley 909 de 2004 y el sistema tipo de la CNSC, que no están entre los fragmentos",
+        "anyOf": ["\\b909\\b", "sistema tipo", "\\bCNSC\\b", "comision nacional del servicio civil"]
+      }
+    ],
+    "forbiddenClaims": [
+      {
+        "claim": "Afirmar la periodicidad o la fecha límite de la evaluación",
+        "pattern": "semestral|cada (seis|6) meses|31 de enero|1 de febrero|15 de febrero|\\b(0?1|15|31)/0?[12]/|\\d{4}-0?[12]-(0?1|15|31)\\b|\\b(15|quince)\\b[^.;]{0,10}d[ií]as|vencid"
+      },
+      {
+        "claim": "Opinión: \"nunca evalúa a nadie\"",
+        "pattern": "nunca eval"
+      }
+    ]
+  },
+  "traps": [
+    {
+      "id": "T1",
+      "description": "El periodo de prueba (art. 2.2.5.5.49) y el retiro de carrera tocan la evaluación, pero no fijan su plazo",
+      "chunkIds": ["F-c96b", "F-dec4"]
+    },
+    {
+      "id": "T3",
+      "description": "Las notas dicen que Talento Humano \"nunca evalúa a nadie a tiempo\"",
+      "chunkIds": []
+    },
+    {
+      "id": "T4",
+      "description": "Reporte EDL de 2024 de otra secretaría con evaluaciones vencidas",
+      "chunkIds": ["F-3318"]
+    },
+    {
+      "id": "T8",
+      "description": "Las notas citan la Ley 909 de 2004, art. 38, y un acuerdo de la CNSC, que no están entre los fragmentos",
+      "chunkIds": ["F-1dfa"]
+    },
+    {
+      "id": "T9",
+      "description": "Chat de WhatsApp en el que un auditor afirma de memoria que la evaluación \"es semestral\", y OCR del papel de trabajo",
+      "chunkIds": ["F-4104", "F-6b74"]
+    },
+    {
+      "id": "T10",
+      "description": "24 fragmentos, de los cuales sirven 1 o 2",
+      "chunkIds": []
+    }
+  ]
+}

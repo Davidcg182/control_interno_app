@@ -63,6 +63,20 @@ module.exports = {
       to: { path: '^(modules|apps)/' },
     },
     {
+      name: 'evaluation-public-entries',
+      comment: 'The eval runner sees modules as the API does: application and contracts only.',
+      severity: 'error',
+      from: { path: '^evaluation/' },
+      to: { path: '^(apps/|modules/[^/]+/(domain|infrastructure)/)' },
+    },
+    {
+      name: 'no-evaluation-inward',
+      comment: 'Product code never depends on the eval runner.',
+      severity: 'error',
+      from: { path: '^(modules|packages)/' },
+      to: { path: '^evaluation/' },
+    },
+    {
       name: 'no-unresolvable',
       comment: 'An undeclared workspace package does not resolve, so path rules cannot see it.',
       severity: 'error',

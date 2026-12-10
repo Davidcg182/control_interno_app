@@ -17,7 +17,7 @@ Adaptador HTTP (Fastify 5) del núcleo y raíz de composición. Las reglas de se
 | `src/identity/` | Puerto `IdentityProvider` (OIDC), adaptador `openid-client` y su falso en `testing/` |
 | `src/modules/<m>/` | Rutas de cada módulo; solo importan su `application` y sus `contracts` |
 | `src/testing/` | `inMemoryDeps(platform, now)`: los falsos cableados como la raíz cablea los adaptadores |
-| `scripts/` | `seed.ts` (`pnpm db:seed`), `purge-sessions.ts` (`pnpm sessions:purge`), `purge-idempotency-keys.ts` (`pnpm idempotency:purge`) `register-form-template.ts` (`pnpm form-template:register`) y `regulations.ts` (`pnpm regulations:*`, con `corpus-calibration.ts`) |
+| `scripts/` | `seed.ts` (`pnpm db:seed`), `purge-sessions.ts` (`pnpm sessions:purge`), `purge-idempotency-keys.ts` (`pnpm idempotency:purge`) `register-form-template.ts` (`pnpm form-template:register`) `regulations.ts` (`pnpm regulations:*`) y `evaluate.ts` (`pnpm evaluation:*`, el ejecutor del conjunto de evaluación de `evaluation/`) |
 
 ## Plugins, en orden de registro
 
@@ -107,17 +107,17 @@ imprime la clave.
 | `pnpm regulations:candidates` | Versiones sin aprobar, con conteos y *hash* |
 | `pnpm regulations:approve --version <uuid> --effective-from AAAA-MM-DD --by "<nombre>" --note "<motivo>"` | Vuelve vigente una versión desde esa fecha |
 | `pnpm regulations:search --query "<texto>" [--as-of AAAA-MM-DD] [--codes A,B] [--k 5]` | Busca en lo vigente (hoy en Bogotá por defecto) y muestra citas o el motivo de "sin fuente" |
-| `pnpm regulations:calibrate [--queries <archivo>] [--as-of …] [--codes …]` | Calibra el umbral y mide CA10 (`evaluation/retrieval/README.md`) |
 
 Códigos de salida: 0 hecho o `unchanged`; 1 rechazado por una regla (`Rejected: <error>`), una fuente que
-falló en `watch` o CA10 sin cumplir en `calibrate`; 2 argumentos o archivo de consultas inválidos.
+falló en `watch`; 2 argumentos inválidos. La calibración del umbral la hace `pnpm evaluation:retrieval`
+(`evaluation/retrieval/README.md`).
 
 Alta del corpus base (Cancillería, `https://cancilleria.gov.co/sites/default/files/Normograma/docs/`, sin
 `www`, que responde 403): Ley 87 de 1993 (`ley_0087_1993.htm`); Decreto 1083 de 2015
 (`decreto_1083_2015.htm`, `--prefixes 2.2.21.,2.2.22.,2.2.23.`) antes que los que lo modifican; Decretos 648
 de 2017, 1499 de 2017 y 338 de 2019 (`decreto_0648_2017.htm`, `decreto_1499_2017.htm`,
 `decreto_0338_2019.htm`, con `--compiles-into DEC-1083-2015`). Después `ingest` de cada uno, revisar
-`candidates`, `approve` y `calibrate`.
+`candidates`, `approve` y `pnpm evaluation:retrieval`.
 
 ## Errores
 

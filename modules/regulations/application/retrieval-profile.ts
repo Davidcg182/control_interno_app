@@ -9,7 +9,7 @@ export interface CorpusRetrievalProfile {
   readonly calibratedOn: string;
 }
 
-// Threshold from `pnpm regulations:calibrate` on the five base norms (keep-answered); how to
+// Threshold from `pnpm evaluation:retrieval` on the five base norms (keep-answered); how to
 // recalibrate: evaluation/retrieval/README.md.
 export const corpusRetrievalProfile: CorpusRetrievalProfile = {
   id: 'corpus-gemini2-768-f0-10',

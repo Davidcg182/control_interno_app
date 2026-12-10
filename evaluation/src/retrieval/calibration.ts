@@ -1,46 +1,7 @@
 import type { Locator } from '@app/regulations/application';
-import { z } from 'zod';
+import type { EvaluationQuery, ExpectedCitation } from './query-set.ts';
 
-// Pure calibration logic of `pnpm regulations:calibrate`; the command runs the searches.
 // Method and quality bar from S0-03: docs/diseno/011-S0-03-rag-citas.md.
-
-const expectedCitationSchema = z.strictObject({
-  document: z.string().min(1),
-  article: z.string().min(1),
-  literal: z.string().optional(),
-  numeral: z.string().optional(),
-});
-
-const evaluationQuerySchema = z
-  .strictObject({
-    id: z.string().min(1),
-    type: z.enum(['exact', 'semantic', 'no-answer']),
-    group: z.enum(['calibration', 'validation']),
-    text: z.string().min(1),
-    expected: z.array(expectedCitationSchema),
-    reason: z.string().min(1),
-  })
-  .refine((q) => (q.type === 'no-answer') === (q.expected.length === 0), {
-    error: 'a no-answer query expects nothing; any other expects at least one citation',
-  });
-
-export type EvaluationQuery = z.infer<typeof evaluationQuerySchema>;
-type ExpectedCitation = z.infer<typeof expectedCitationSchema>;
-
-const querySetSchema = z
-  .array(evaluationQuerySchema)
-  .refine((queries) => new Set(queries.map((q) => q.id)).size === queries.length, {
-    error: 'query ids must be unique',
-  });
-
-export function parseQuerySet(
-  input: unknown,
-): { ok: true; value: EvaluationQuery[] } | { ok: false; issues: string[] } {
-  const parsed = querySetSchema.safeParse(input);
-  return parsed.success
-    ? { ok: true, value: parsed.data }
-    : { ok: false, issues: parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`) };
-}
 
 export interface QueryRun {
   query: EvaluationQuery;

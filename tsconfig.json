@@ -16,7 +16,7 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["modules", "packages", "apps", "tooling", "*.ts"],
+  "include": ["modules", "packages", "apps", "evaluation", "tooling", "*.ts"],
   "exclude": [
     "node_modules",
     "**/node_modules",

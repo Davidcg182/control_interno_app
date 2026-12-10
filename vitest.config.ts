@@ -8,7 +8,7 @@ export default defineConfig({
       {
         test: {
           name: 'unit',
-          include: ['{modules,packages,apps,tooling}/**/*.test.ts'],
+          include: ['{modules,packages,apps,evaluation,tooling}/**/*.test.ts'],
           exclude: ['**/node_modules/**', fixtures, '**/*.int.test.ts', 'apps/web/**'],
         },
       },

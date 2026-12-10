@@ -39,6 +39,11 @@ const rejected: [from: string, rule: string][] = [
   ['packages/kernel/imports-npm.ts', 'kernel-no-external'],
   ['packages/database/imports-module.ts', 'packages-no-inward'],
   ['modules/a/application/cycle-left.ts', 'no-circular'],
+  ['evaluation/imports-domain.ts', 'evaluation-public-entries'],
+  ['evaluation/imports-infrastructure.ts', 'evaluation-public-entries'],
+  ['evaluation/imports-app.ts', 'evaluation-public-entries'],
+  ['modules/a/application/imports-evaluation.ts', 'no-evaluation-inward'],
+  ['packages/database/imports-evaluation.ts', 'no-evaluation-inward'],
 ];
 
 const accepted = [
@@ -49,13 +54,15 @@ const accepted = [
   'apps/web/imports-component.tsx',
   'apps/api/src/composition-root.ts',
   'apps/api/src/routes/imports-application.ts',
+  'evaluation/imports-application.ts',
+  'evaluation/imports-contracts.ts',
 ];
 
 describe('module boundaries', () => {
   let violations: IViolation[];
 
   beforeAll(async () => {
-    violations = await violationsIn(fixturesRoot, ['modules', 'apps', 'packages']);
+    violations = await violationsIn(fixturesRoot, ['modules', 'apps', 'packages', 'evaluation']);
   });
 
   it.each(rejected)('rejects %s with rule %s', (from, rule) => {
@@ -68,6 +75,6 @@ describe('module boundaries', () => {
   });
 
   it('finds no violations in the real repository', async () => {
-    expect(await violationsIn(repoRoot, ['modules', 'packages', 'apps'])).toEqual([]);
+    expect(await violationsIn(repoRoot, ['modules', 'packages', 'apps', 'evaluation'])).toEqual([]);
   });
 });

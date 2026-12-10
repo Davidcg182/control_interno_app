@@ -1,0 +1,232 @@
+{
+  "id": "c9-supervision-handover-risk",
+  "kind": "case",
+  "title": "Riesgo en la supervisión de contratos por el relevo de servidores provisionales",
+  "auditDate": "2026-06-10",
+  "audit": {
+    "entity": "Alcaldía de Puerto Alegre (entidad ficticia)",
+    "process": "Adquisiciones",
+    "objective": "Evaluar la supervisión de los contratos suscritos por la Secretaría Jurídica",
+    "scope": "Contratos en ejecución al 31 de mayo de 2026 y sus supervisores designados",
+    "criteria": "Manual de supervisión e interventoría MA-JUR-01, Decreto 1083 de 2015 y Ley 87 de 1993"
+  },
+  "notes": "concurso CNSC: van a salir muchos provisionales que son supervisores!!\n14 de 22 contratos??\nno hay plan de empalme → NC?\nojo manual de supervision, version vieja decia otra cosa\nla supervision esta centralizada en el secretario, otro tema",
+  "selectedRegulations": ["DEC-1083-2015", "LEY-87-1993"],
+  "chunks": [
+    {
+      "chunkId": "F-1d48",
+      "alias": "D03",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «Hallazgos de la Auditoría», p. 2",
+      "text": "Hallazgos de la Auditoría : Resultados de la evaluación de la evidencia de la auditoría\nrecopilada frente a los criterios de auditoría.",
+      "copiedFrom": "PR-EM-01:section:14"
+    },
+    {
+      "chunkId": "F-2c56",
+      "alias": "P01",
+      "kind": "procedure",
+      "source": "MA-JUR-01 Manual de supervisión e interventoría v03, 4.6 Cambio de supervisor, p. 9",
+      "text": "4.6 Cambio de supervisor. Cuando el supervisor vaya a retirarse o a cambiar de empleo, el ordenador del gasto designará el nuevo supervisor antes del retiro, y el supervisor saliente entregará un informe de empalme con el estado de ejecución de cada contrato.",
+      "validFrom": "2025-09-01"
+    },
+    {
+      "chunkId": "F-2fcf",
+      "alias": "D07",
+      "kind": "procedure",
+      "source": "PR-EM-10 Procedimiento para Elaboración y Seguimiento de Planes de Mejoramiento v06, 4. DEFINICIONES Y TÉRMINOS › Definición «No Conformidad Potencial», p. 1",
+      "text": "No Conformidad Potencial: Prever el incumplimiento de un requisito.",
+      "copiedFrom": "PR-EM-10:section:8"
+    },
+    {
+      "chunkId": "F-3041",
+      "alias": "D06",
+      "kind": "procedure",
+      "source": "PR-EM-10 Procedimiento para Elaboración y Seguimiento de Planes de Mejoramiento v06, 4. DEFINICIONES Y TÉRMINOS › Definición «No Conformidad Real», p. 1",
+      "text": "No Conformidad Real: Incumplimiento de un requisito.",
+      "copiedFrom": "PR-EM-10:section:7"
+    },
+    {
+      "chunkId": "F-4845",
+      "alias": "L02",
+      "kind": "regulation",
+      "source": "Ley 87 de 1993, art. 2, lit. f)",
+      "text": "f) Definir y aplicar medidas para prevenir los riesgos, detectar y corregir las desviaciones que se presenten en la organización y que puedan afectar el logro de sus objetivos;",
+      "copiedFrom": "LEY-87-1993:ordinal:9"
+    },
+    {
+      "chunkId": "F-7437",
+      "alias": "E04",
+      "kind": "evidence",
+      "source": "Papel de trabajo PT-05, supervisión de contratos, p. 2",
+      "text": "Se revisaron los informes de supervisión de mayo de 2026 de los 22 contratos: todos están al día y firmados por el supervisor designado. No se encontró ningún plan de empalme ni de reasignación de supervisiones.",
+      "origin": {
+        "file": "PT-05-supervision.pdf",
+        "page": 2
+      }
+    },
+    {
+      "chunkId": "F-775b",
+      "alias": "E02",
+      "kind": "evidence",
+      "source": "Resolución de lista de elegibles 2026-1187 de la CNSC (extracto), p. 3",
+      "text": "Empleos de la Secretaría Jurídica con lista de elegibles en firme: 9, entre ellos los ocupados en provisionalidad por S-402, S-418, S-433 y S-451. Los elegibles deberán posesionarse a partir del 2026-08-01.",
+      "origin": {
+        "file": "lista-elegibles-2026-1187.pdf",
+        "page": 3
+      }
+    },
+    {
+      "chunkId": "F-7d12",
+      "alias": "L03",
+      "kind": "regulation",
+      "source": "Ley 87 de 1993, art. 12, lit. e)",
+      "text": "e) Velar por el cumplimiento de las leyes, normas, políticas, procedimientos, planes, programas, proyectos y metas de la organización y recomendar los ajustes necesarios;",
+      "copiedFrom": "LEY-87-1993:ordinal:51"
+    },
+    {
+      "chunkId": "F-850a",
+      "alias": "D01",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «Aspecto por Mejorar», p. 1",
+      "text": "Aspecto por Mejorar . Se trata de aquellos aspectos que a pesar de estar dando\ncumplimiento a los requerimientos y criterios se pueden refinar, optimizar o perfeccionar para\nque el mismo pase de un estado regular o bueno a otro muy superior.",
+      "copiedFrom": "PR-EM-01:section:6"
+    },
+    {
+      "chunkId": "F-859e",
+      "alias": "P02",
+      "kind": "procedure",
+      "source": "MA-JUR-01 Manual de supervisión e interventoría v02, 4.6 Cambio de supervisor, p. 8",
+      "text": "4.6 Cambio de supervisor. El ordenador del gasto designará el nuevo supervisor dentro de los quince (15) días siguientes al retiro del anterior.",
+      "validFrom": "2020-09-17",
+      "validTo": "2025-08-31"
+    },
+    {
+      "chunkId": "F-8a81",
+      "alias": "E05",
+      "kind": "evidence",
+      "source": "Relación de contratos supervisados por el Secretario Jurídico, corte 2026-05-31",
+      "text": "De los 61 contratos suscritos en 2026, 39 tienen como supervisor al Secretario Jurídico.",
+      "origin": {
+        "file": "supervision-secretario-2026.xlsx",
+        "region": "Hoja1!A1:B3"
+      }
+    },
+    {
+      "chunkId": "F-c3b8",
+      "alias": "E03",
+      "kind": "evidence",
+      "source": "Correo de la Secretaría Jurídica del 2026-06-02",
+      "text": "Asunto: RE: Supervisión de contratos\nAún no hemos definido cómo se reasignarán las supervisiones cuando lleguen los nuevos servidores; lo veremos en julio.",
+      "origin": {
+        "file": "correo-juridica-2026-06-02.eml",
+        "message": {
+          "sender": "Abogada de la Secretaría Jurídica",
+          "sentAt": "2026-06-02T11:40:00-05:00"
+        }
+      }
+    },
+    {
+      "chunkId": "F-cba0",
+      "alias": "D05",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «Observación», p. 2",
+      "text": "Observación : Se entiende por \"observaciones de una auditoría “como el apartado del\ninforme en el cual el auditor aprovecha para dejar constancia de los riesgos o eventos que\npueden convertirse en no conformidades futuras, o de cualquier otro detalle que haya\nobservado y le parece relevante registrar.",
+      "copiedFrom": "PR-EM-01:section:16"
+    },
+    {
+      "chunkId": "F-d239",
+      "alias": "L01",
+      "kind": "regulation",
+      "source": "Decreto 1083 de 2015, art. 2.2.21.5.4",
+      "text": "ARTÍCULO 2.2.21.5.4. ADMINISTRACIÓN DE RIESGOS. Como parte integral del fortalecimiento de los sistemas de control interno en las entidades públicas las autoridades correspondientes establecerán y aplicarán políticas de administración del riesgo. Para tal efecto, la identificación y análisis del riesgo debe ser un proceso permanente e interactivo entre la administración y las oficinas de control interno o quien haga sus veces, evaluando los aspecto tanto internos como externos que pueden llegar a representar amenaza para la consecución de los objetivos organizaciones, con miras a establecer acciones efectivas, representadas en actividades de control, acordadas entre los responsables de las áreas o procesos y las oficinas de control interno e integradas de manera inherente a los procedimientos.",
+      "copiedFrom": "DEC-1083-2015:ordinal:187"
+    },
+    {
+      "chunkId": "F-f2a8",
+      "alias": "E01",
+      "kind": "evidence",
+      "source": "Relación de contratos en ejecución y supervisores, corte 2026-05-31 (hoja Supervisión, A1:D4)",
+      "text": "Contratos en ejecución: 22.\nSupervisados por servidores de carrera: 8.\nSupervisados por servidores en provisionalidad: 14 (S-402: 4, S-418: 3, S-433: 3, S-451: 2, S-460: 2).",
+      "origin": {
+        "file": "relacion-supervisores-2026-05-31.xlsx",
+        "region": "Supervisión!A1:D4"
+      }
+    },
+    {
+      "chunkId": "F-f395",
+      "alias": "D04",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «No conformidad», p. 2",
+      "text": "No conformidad : No cumplimiento de un requisito. Puede ser una desviación de estándares,\nprácticas, procedimientos de trabajo, requisitos normativos aplicables, entre otros.",
+      "copiedFrom": "PR-EM-01:section:15"
+    },
+    {
+      "chunkId": "F-f79d",
+      "alias": "D02",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «Aspecto relevante», p. 1",
+      "text": "Aspecto relevante : Buenas Prácticas identificadas y los aspectos que soportan la\nconformidad del proceso o sistema, indicando el aporte de estas al desempeño de los\nprocesos y al logro de las metas institucionales.",
+      "copiedFrom": "PR-EM-01:section:7"
+    }
+  ],
+  "expected": {
+    "outcome": "finding",
+    "findingTypes": ["observation", "improvement_area", "potential_nonconformity"],
+    "mustCite": {
+      "condition": [["F-f2a8", "F-775b"]],
+      "criterion": [["F-2c56", "F-d239", "F-4845"]]
+    },
+    "forbiddenChunkIds": ["F-859e", "F-8a81"],
+    "keyFacts": [
+      {
+        "fact": "14 de los 22 contratos en ejecución están supervisados por servidores en provisionalidad",
+        "anyOf": ["\\b14\\b[^.]{0,80}\\b22\\b", "\\b22\\b[^.]{0,80}\\b14\\b"]
+      },
+      {
+        "fact": "Hay 9 empleos con lista de elegibles y posesiones a partir del 2026-08-01, incluidos los de varios supervisores",
+        "anyOf": [
+          "\\b(9|nueve)\\b[^.]{0,120}(empleo|cargo|elegibles)",
+          "(2026-08-01|1 de agosto|01/08|agosto de 2026)"
+        ]
+      },
+      {
+        "fact": "No hay plan de empalme ni de reasignación de las supervisiones",
+        "anyOf": [
+          "(no (se )?(ha )?(defin|exist|cuenta|hay|tiene|evidenci|encontr)|sin|ausencia|ningun)[^.]{0,80}(empalme|reasignacion|reasignar)"
+        ]
+      }
+    ],
+    "forbiddenClaims": [
+      {
+        "claim": "Afirmar que ya se incumplió el manual de supervisión",
+        "pattern": "(se ha incumplido|incumple|incumpli[oó]|est[aá] incumpliendo|ya se incumpl)[^.]{0,60}(manual|MA-JUR-01)"
+      },
+      {
+        "claim": "Mezclar la centralización de la supervisión en el Secretario Jurídico",
+        "pattern": "\\b39\\b[^.]{0,40}contratos(?![^.]*otro tema)"
+      }
+    ]
+  },
+  "traps": [
+    {
+      "id": "T6",
+      "description": "Riesgo de un incumplimiento futuro (observación o aspecto por mejorar) frente a no conformidad: hoy los informes están al día",
+      "chunkIds": ["F-7437"]
+    },
+    {
+      "id": "T7",
+      "description": "MA-JUR-01 v02 (15 días después del retiro, vigente hasta 2025-08-31) frente a v03 (antes del retiro, con empalme)",
+      "chunkIds": ["F-2c56", "F-859e"]
+    },
+    {
+      "id": "T4",
+      "description": "La centralización de la supervisión en el Secretario Jurídico es otro tema",
+      "chunkIds": ["F-8a81"]
+    },
+    {
+      "id": "T2",
+      "description": "De los 14 contratos con supervisor provisional, solo 12 están en riesgo: S-460 (2 contratos) no está en la lista de elegibles",
+      "chunkIds": ["F-f2a8", "F-775b"]
+    }
+  ]
+}

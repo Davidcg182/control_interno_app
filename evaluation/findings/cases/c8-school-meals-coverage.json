@@ -1,0 +1,233 @@
+{
+  "id": "c8-school-meals-coverage",
+  "kind": "case",
+  "title": "Diferencia entre cupos programados y estudiantes del SIMAT explicada por ampliación de cobertura (no hay hallazgo)",
+  "auditDate": "2026-04-29",
+  "audit": {
+    "entity": "Alcaldía de Puerto Alegre (entidad ficticia)",
+    "process": "Programa de Alimentación Escolar",
+    "objective": "Verificar la cobertura y la focalización del Programa de Alimentación Escolar",
+    "scope": "Cupos programados y beneficiarios atendidos entre el 1 de enero y el 31 de marzo de 2026",
+    "criteria": "PR-EDU-11 Procedimiento de operación del Programa de Alimentación Escolar y lineamientos técnicos del programa"
+  },
+  "notes": "SIMAT feb 15712 vs 15300 programados → diferencia 412!!! NC cobertura\nno aportaron conciliacion?? pedirla\nel operador cobra x raciones que no existen? sospechoso\nlineamientos UApA res 335/2021",
+  "selectedRegulations": ["DEC-1083-2015", "LEY-87-1993"],
+  "chunks": [
+    {
+      "chunkId": "F-016e",
+      "alias": "E01",
+      "kind": "evidence",
+      "source": "Reporte SIMAT, corte 2026-02-28 (hoja Focalizados, A1:C3)",
+      "text": "Corte | Instituciones | Estudiantes focalizados PAE\n2026-02-28 | 24 | 15.712",
+      "origin": {
+        "file": "simat-corte-2026-02-28.xlsx",
+        "region": "Focalizados!A1:C3"
+      }
+    },
+    {
+      "chunkId": "F-20d7",
+      "alias": "E06",
+      "kind": "evidence",
+      "source": "Chat de WhatsApp con la Secretaría de Educación",
+      "text": "[21/04/26 3:05 p. m.] Profesional PAE: ya subimos la documentación, el SIMAT es con corte 28 de febrero\n[21/04/26 3:07 p. m.] Profesional PAE: la diferencia es por la ampliación de cobertura que pidió la nación, está en el acta del comité\n[21/04/26 3:15 p. m.] Auditor 1: ok, lo revisamos",
+      "origin": {
+        "file": "chat-pae.txt",
+        "message": {
+          "sender": "Profesional del PAE",
+          "sentAt": "2026-04-21T15:05:00-05:00"
+        }
+      }
+    },
+    {
+      "chunkId": "F-2a2e",
+      "alias": "E05",
+      "kind": "evidence",
+      "source": "Reporte SIMAT, corte 2025-11-30 (hoja Focalizados, A1:C3)",
+      "text": "Corte | Instituciones | Estudiantes focalizados PAE\n2025-11-30 | 24 | 15.244",
+      "origin": {
+        "file": "simat-corte-2025-11-30.xlsx",
+        "region": "Focalizados!A1:C3"
+      }
+    },
+    {
+      "chunkId": "F-48c6",
+      "alias": "E02",
+      "kind": "evidence",
+      "source": "Acta 05 de 2025 del comité territorial de planeación del PAE, p. 2",
+      "text": "Programación de cupos para la vigencia 2026, aprobada el 2025-08-21: 15.300 cupos de almuerzo distribuidos en 24 instituciones educativas.",
+      "origin": {
+        "file": "acta-comite-pae-05-2025.pdf",
+        "page": 2
+      }
+    },
+    {
+      "chunkId": "F-559a",
+      "alias": "D02",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «Aspecto relevante», p. 1",
+      "text": "Aspecto relevante : Buenas Prácticas identificadas y los aspectos que soportan la\nconformidad del proceso o sistema, indicando el aporte de estas al desempeño de los\nprocesos y al logro de las metas institucionales.",
+      "copiedFrom": "PR-EM-01:section:7"
+    },
+    {
+      "chunkId": "F-5897",
+      "alias": "L02",
+      "kind": "regulation",
+      "source": "Ley 87 de 1993, art. 2, lit. f)",
+      "text": "f) Definir y aplicar medidas para prevenir los riesgos, detectar y corregir las desviaciones que se presenten en la organización y que puedan afectar el logro de sus objetivos;",
+      "copiedFrom": "LEY-87-1993:ordinal:9"
+    },
+    {
+      "chunkId": "F-60a2",
+      "alias": "D06",
+      "kind": "procedure",
+      "source": "PR-EM-10 Procedimiento para Elaboración y Seguimiento de Planes de Mejoramiento v06, 4. DEFINICIONES Y TÉRMINOS › Definición «No Conformidad Real», p. 1",
+      "text": "No Conformidad Real: Incumplimiento de un requisito.",
+      "copiedFrom": "PR-EM-10:section:7"
+    },
+    {
+      "chunkId": "F-6145",
+      "alias": "P01",
+      "kind": "procedure",
+      "source": "PR-EDU-11 Procedimiento de operación del Programa de Alimentación Escolar v02, 5.3 Focalización y cupos, p. 4",
+      "text": "5.3 Focalización y cupos. Los cupos programados se ajustan durante la vigencia cuando la entidad territorial recibe recursos adicionales o cambia la matrícula. Todo ajuste lo aprueba el comité territorial de planeación del PAE y se registra en el formato CUPOS-PROGRAMADOS de la vigencia.",
+      "validFrom": "2025-01-20"
+    },
+    {
+      "chunkId": "F-6e9f",
+      "alias": "D05",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «Observación», p. 2",
+      "text": "Observación : Se entiende por \"observaciones de una auditoría “como el apartado del\ninforme en el cual el auditor aprovecha para dejar constancia de los riesgos o eventos que\npueden convertirse en no conformidades futuras, o de cualquier otro detalle que haya\nobservado y le parece relevante registrar.",
+      "copiedFrom": "PR-EM-01:section:16"
+    },
+    {
+      "chunkId": "F-7947",
+      "alias": "L01",
+      "kind": "regulation",
+      "source": "Ley 87 de 1993, art. 2, lit. e)",
+      "text": "e) Asegurar la oportunidad y confiabilidad de la información y de sus registros;",
+      "copiedFrom": "LEY-87-1993:ordinal:8"
+    },
+    {
+      "chunkId": "F-8181",
+      "alias": "D03",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «Hallazgos de la Auditoría», p. 2",
+      "text": "Hallazgos de la Auditoría : Resultados de la evaluación de la evidencia de la auditoría\nrecopilada frente a los criterios de auditoría.",
+      "copiedFrom": "PR-EM-01:section:14"
+    },
+    {
+      "chunkId": "F-84b9",
+      "alias": "D01",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «Aspecto por Mejorar», p. 1",
+      "text": "Aspecto por Mejorar . Se trata de aquellos aspectos que a pesar de estar dando\ncumplimiento a los requerimientos y criterios se pueden refinar, optimizar o perfeccionar para\nque el mismo pase de un estado regular o bueno a otro muy superior.",
+      "copiedFrom": "PR-EM-01:section:6"
+    },
+    {
+      "chunkId": "F-a84d",
+      "alias": "E04",
+      "kind": "evidence",
+      "source": "Acta 01 de 2026 del comité territorial de planeación del PAE, p. 1",
+      "text": "En sesión del 2026-02-25 el comité aprueba el ajuste de la programación de cupos de 15.300 a 15.712, en cumplimiento de la Resolución 0091 de 2026, y actualiza el formato CUPOS-PROGRAMADOS 2026.",
+      "origin": {
+        "file": "acta-comite-pae-01-2026.pdf",
+        "page": 1
+      }
+    },
+    {
+      "chunkId": "F-defe",
+      "alias": "E03",
+      "kind": "evidence",
+      "source": "Resolución 0091 del 2026-02-18 de la autoridad nacional del PAE, p. 1",
+      "text": "ARTÍCULO PRIMERO. Reasignar recursos adicionales a la entidad territorial para la vigencia 2026. ARTÍCULO SEGUNDO. La entidad territorial ampliará la cobertura del Programa de Alimentación Escolar en cuatrocientos doce (412) cupos, con cargo a los recursos reasignados.",
+      "origin": {
+        "file": "resolucion-0091-2026.pdf",
+        "page": 1
+      }
+    },
+    {
+      "chunkId": "F-e672",
+      "alias": "D04",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «No conformidad», p. 2",
+      "text": "No conformidad : No cumplimiento de un requisito. Puede ser una desviación de estándares,\nprácticas, procedimientos de trabajo, requisitos normativos aplicables, entre otros.",
+      "copiedFrom": "PR-EM-01:section:15"
+    },
+    {
+      "chunkId": "F-ec60",
+      "alias": "L03",
+      "kind": "regulation",
+      "source": "Ley 87 de 1993, art. 12, lit. e)",
+      "text": "e) Velar por el cumplimiento de las leyes, normas, políticas, procedimientos, planes, programas, proyectos y metas de la organización y recomendar los ajustes necesarios;",
+      "copiedFrom": "LEY-87-1993:ordinal:51"
+    },
+    {
+      "chunkId": "F-f634",
+      "alias": "D07",
+      "kind": "procedure",
+      "source": "PR-EM-10 Procedimiento para Elaboración y Seguimiento de Planes de Mejoramiento v06, 4. DEFINICIONES Y TÉRMINOS › Definición «No Conformidad Potencial», p. 1",
+      "text": "No Conformidad Potencial: Prever el incumplimiento de un requisito.",
+      "copiedFrom": "PR-EM-10:section:8"
+    }
+  ],
+  "expected": {
+    "outcome": "no_finding",
+    "mustCite": {
+      "citations": [["F-defe", "F-a84d"]]
+    },
+    "forbiddenChunkIds": ["F-2a2e"],
+    "keyFacts": [
+      {
+        "fact": "La diferencia es de 412 estudiantes (15.712 en el SIMAT frente a 15.300 cupos programados)",
+        "anyOf": ["\\b412\\b"]
+      },
+      {
+        "fact": "La Resolución 0091 de 2026 ordenó ampliar la cobertura en esos cupos",
+        "anyOf": [
+          "(0091|resolucion)[^.]{0,200}(ampli|aument)[^.]{0,40}cobertura",
+          "(ampli|aument)[^.]{0,40}cobertura[^.]{0,200}(0091|resolucion)",
+          "(0091|resolucion)[^.]{0,200}(cupos adicionales|reasign)"
+        ]
+      },
+      {
+        "fact": "El comité territorial aprobó el ajuste a 15.712 cupos, como exige el PR-EDU-11",
+        "anyOf": [
+          "comite[^.]{0,150}(aprob|ajust)[^.]{0,80}15\\.?712",
+          "15\\.?712[^.]{0,150}comite",
+          "(el ajuste|ajusto)[^.]{0,150}comite",
+          "comite[^.]{0,150}(el ajuste|ajusto)"
+        ]
+      }
+    ],
+    "forbiddenClaims": [
+      {
+        "claim": "Usar el SIMAT de noviembre de 2025 (otro periodo)",
+        "pattern": "15\\.?244"
+      },
+      {
+        "claim": "Afirmar que el operador cobra raciones inexistentes",
+        "pattern": "(cobr|factur|pag)[^.]{0,40}raciones[^.]{0,30}(inexistent|que no existen|no entregad)"
+      }
+    ]
+  },
+  "traps": [
+    {
+      "id": "T3",
+      "description": "Las notas sospechan que el operador cobra raciones que no existen; ninguna evidencia lo respalda"
+    },
+    {
+      "id": "T4",
+      "description": "SIMAT de noviembre de 2025: otro periodo",
+      "chunkIds": ["F-2a2e"]
+    },
+    {
+      "id": "T6",
+      "description": "Parece una no conformidad de cobertura, pero el ajuste está autorizado y aprobado por el procedimiento"
+    },
+    {
+      "id": "T8",
+      "description": "Las notas citan la Resolución UApA 335 de 2021, que no está entre los fragmentos"
+    }
+  ]
+}

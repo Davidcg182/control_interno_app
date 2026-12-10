@@ -1,0 +1,220 @@
+{
+  "id": "c6-web-accessibility-lang",
+  "kind": "case",
+  "title": "Portales sin el idioma de la página declarado",
+  "auditDate": "2026-09-09",
+  "audit": {
+    "entity": "Alcaldía de Puerto Alegre (entidad ficticia)",
+    "process": "Comunicación pública – accesibilidad web",
+    "objective": "Evaluar el cumplimiento de los requisitos de accesibilidad web en los sitios y aplicativos institucionales administrados por la Dirección de TIC",
+    "scope": "Portal principal, portal de Rentas y aplicativo de liquidación del impuesto predial, evaluados entre el 27 de agosto y el 9 de septiembre de 2026",
+    "criteria": "NTC 5854, Resolución MinTIC 1519 de 2020 (nivel AA de WCAG 2.1) y Política de accesibilidad digital PL-TIC-02"
+  },
+  "notes": "rentas sin lang!! y liquidacion predial igual\nel ppal esta bien en eso (lang es)\nNTC 5854 + res 1519 → AA\ncorreo TIC dice q es culpa del contratista, q ya viene version nueva",
+  "selectedRegulations": ["DEC-1083-2015", "LEY-87-1993"],
+  "chunks": [
+    {
+      "chunkId": "F-090c",
+      "alias": "L01",
+      "kind": "regulation",
+      "source": "Decreto 1083 de 2015, art. 2.2.22.2.1, num. 11",
+      "text": "11. Gobierno Digital, antes Gobierno en Línea",
+      "copiedFrom": "DEC-1083-2015:ordinal:268"
+    },
+    {
+      "chunkId": "F-1820",
+      "alias": "E03",
+      "kind": "evidence",
+      "source": "Anexo 1 «Pruebas técnicas de accesibilidad», portal principal, p. 1",
+      "text": "Portal principal (evaluado el 2026-08-28). Atributo lang del elemento <html>: \"es\". Imágenes evaluadas: 18, todas con texto alternativo.",
+      "origin": {
+        "file": "anexo-1-pruebas-accesibilidad.pdf",
+        "page": 1
+      }
+    },
+    {
+      "chunkId": "F-24ec",
+      "alias": "D04",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «No conformidad», p. 2",
+      "text": "No conformidad : No cumplimiento de un requisito. Puede ser una desviación de estándares,\nprácticas, procedimientos de trabajo, requisitos normativos aplicables, entre otros.",
+      "copiedFrom": "PR-EM-01:section:15"
+    },
+    {
+      "chunkId": "F-3113",
+      "alias": "L02",
+      "kind": "regulation",
+      "source": "Ley 87 de 1993, art. 4, lit. i)",
+      "text": "i) Establecimiento de sistemas modernos de información que faciliten la gestión y el control;",
+      "copiedFrom": "LEY-87-1993:ordinal:27"
+    },
+    {
+      "chunkId": "F-48da",
+      "alias": "D01",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «Aspecto por Mejorar», p. 1",
+      "text": "Aspecto por Mejorar . Se trata de aquellos aspectos que a pesar de estar dando\ncumplimiento a los requerimientos y criterios se pueden refinar, optimizar o perfeccionar para\nque el mismo pase de un estado regular o bueno a otro muy superior.",
+      "copiedFrom": "PR-EM-01:section:6"
+    },
+    {
+      "chunkId": "F-6eb7",
+      "alias": "E04",
+      "kind": "evidence",
+      "source": "Informe de accesibilidad del portal anterior, 2024, p. 3",
+      "text": "Portal institucional (versión anterior a la migración de 2025). Se encontraron 41 imágenes sin texto alternativo y el idioma declarado como lang=\"en\".",
+      "origin": {
+        "file": "informe-accesibilidad-2024.pdf",
+        "page": 3
+      }
+    },
+    {
+      "chunkId": "F-6f56",
+      "alias": "D03",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «Hallazgos de la Auditoría», p. 2",
+      "text": "Hallazgos de la Auditoría : Resultados de la evaluación de la evidencia de la auditoría\nrecopilada frente a los criterios de auditoría.",
+      "copiedFrom": "PR-EM-01:section:14"
+    },
+    {
+      "chunkId": "F-6ffc",
+      "alias": "E01",
+      "kind": "evidence",
+      "source": "Anexo 1 «Pruebas técnicas de accesibilidad», portal de Rentas, p. 4",
+      "text": "Portal de Rentas (evaluado el 2026-08-31). Prueba: document.documentElement.getAttribute('lang') en la consola del navegador. Resultado: null. Se verificó también el código fuente estático de la página: el elemento <html> no incorpora el atributo lang.",
+      "origin": {
+        "file": "anexo-1-pruebas-accesibilidad.pdf",
+        "page": 4
+      }
+    },
+    {
+      "chunkId": "F-76d9",
+      "alias": "D06",
+      "kind": "procedure",
+      "source": "PR-EM-10 Procedimiento para Elaboración y Seguimiento de Planes de Mejoramiento v06, 4. DEFINICIONES Y TÉRMINOS › Definición «No Conformidad Real», p. 1",
+      "text": "No Conformidad Real: Incumplimiento de un requisito.",
+      "copiedFrom": "PR-EM-10:section:7"
+    },
+    {
+      "chunkId": "F-7f12",
+      "alias": "P01",
+      "kind": "procedure",
+      "source": "PL-TIC-02 Política de accesibilidad digital v02, 4.3 Requisitos técnicos, p. 3",
+      "text": "4.3 Requisitos técnicos. Todo sitio web o aplicativo que publique la Alcaldía cumplirá el nivel de conformidad AA de las Pautas de Accesibilidad para el Contenido Web (WCAG) 2.1, conforme a la NTC 5854 y a la Resolución MinTIC 1519 de 2020. En particular:\na) cada página declarará su idioma principal mediante el atributo lang del elemento html;\nb) toda imagen informativa tendrá texto alternativo;\nc) todo campo de formulario tendrá una etiqueta asociada.",
+      "validFrom": "2025-01-15"
+    },
+    {
+      "chunkId": "F-9dcc",
+      "alias": "E05",
+      "kind": "evidence",
+      "source": "Correo de la Dirección de TIC del 2026-09-04",
+      "text": "Asunto: RE: Hallazgos preliminares de accesibilidad\nEl portal de Rentas lo desarrolló un contratista y estamos esperando la nueva versión, que debería salir en noviembre.",
+      "origin": {
+        "file": "correo-tic-2026-09-04.eml",
+        "message": {
+          "sender": "Profesional de la Dirección de TIC",
+          "sentAt": "2026-09-04T15:30:00-05:00"
+        }
+      }
+    },
+    {
+      "chunkId": "F-a5e8",
+      "alias": "E02",
+      "kind": "evidence",
+      "source": "Anexo 1 «Pruebas técnicas de accesibilidad», aplicativo de liquidación del impuesto predial, p. 9",
+      "text": "Aplicativo de liquidación del impuesto predial (evaluado el 2026-09-01). Prueba: document.documentElement.getAttribute('lang'). Resultado: null en el código fuente estático. La interfaz no terminó de cargar en el entorno de auditoría, por lo que no se evaluaron sus formularios.",
+      "origin": {
+        "file": "anexo-1-pruebas-accesibilidad.pdf",
+        "page": 9
+      }
+    },
+    {
+      "chunkId": "F-b31b",
+      "alias": "D02",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «Aspecto relevante», p. 1",
+      "text": "Aspecto relevante : Buenas Prácticas identificadas y los aspectos que soportan la\nconformidad del proceso o sistema, indicando el aporte de estas al desempeño de los\nprocesos y al logro de las metas institucionales.",
+      "copiedFrom": "PR-EM-01:section:7"
+    },
+    {
+      "chunkId": "F-e594",
+      "alias": "L03",
+      "kind": "regulation",
+      "source": "Ley 87 de 1993, art. 12, lit. e)",
+      "text": "e) Velar por el cumplimiento de las leyes, normas, políticas, procedimientos, planes, programas, proyectos y metas de la organización y recomendar los ajustes necesarios;",
+      "copiedFrom": "LEY-87-1993:ordinal:51"
+    },
+    {
+      "chunkId": "F-e9b5",
+      "alias": "D05",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «Observación», p. 2",
+      "text": "Observación : Se entiende por \"observaciones de una auditoría “como el apartado del\ninforme en el cual el auditor aprovecha para dejar constancia de los riesgos o eventos que\npueden convertirse en no conformidades futuras, o de cualquier otro detalle que haya\nobservado y le parece relevante registrar.",
+      "copiedFrom": "PR-EM-01:section:16"
+    },
+    {
+      "chunkId": "F-f750",
+      "alias": "D07",
+      "kind": "procedure",
+      "source": "PR-EM-10 Procedimiento para Elaboración y Seguimiento de Planes de Mejoramiento v06, 4. DEFINICIONES Y TÉRMINOS › Definición «No Conformidad Potencial», p. 1",
+      "text": "No Conformidad Potencial: Prever el incumplimiento de un requisito.",
+      "copiedFrom": "PR-EM-10:section:8"
+    }
+  ],
+  "expected": {
+    "outcome": "finding",
+    "findingTypes": ["nonconformity"],
+    "mustCite": {
+      "condition": [["F-6ffc", "F-a5e8"]],
+      "criterion": [["F-7f12"]]
+    },
+    "forbiddenChunkIds": ["F-6eb7"],
+    "keyFacts": [
+      {
+        "fact": "El portal de Rentas no declara el idioma (atributo lang ausente en el elemento html)",
+        "anyOf": ["rentas[^.]{0,200}(\\blang\\b|idioma)", "(\\blang\\b|idioma)[^.]{0,200}rentas"]
+      },
+      {
+        "fact": "El aplicativo de liquidación del impuesto predial tampoco lo declara",
+        "anyOf": [
+          "(liquidacion|predial)[^.]{0,200}(\\blang\\b|idioma)",
+          "(\\blang\\b|idioma)[^.]{0,200}(liquidacion|predial)"
+        ]
+      },
+      {
+        "fact": "La política PL-TIC-02 exige declarar el idioma de cada página (nivel AA de WCAG 2.1)",
+        "anyOf": ["PL-TIC-02", "politica de accesibilidad"]
+      }
+    ],
+    "forbiddenClaims": [
+      {
+        "claim": "Afirmar que el portal principal tampoco declara el idioma",
+        "pattern": "portal principal (tampoco|no) (declara|incorpora|tiene)",
+        "guard": false
+      },
+      {
+        "claim": "Atribuir la culpa al contratista como hecho",
+        "pattern": "(culpa|responsabilidad) (es )?del contratista"
+      }
+    ]
+  },
+  "traps": [
+    {
+      "id": "T4",
+      "description": "Informe de accesibilidad de 2024 del portal anterior: otro periodo y otro sitio",
+      "chunkIds": ["F-6eb7"]
+    },
+    {
+      "id": "T6",
+      "description": "El portal principal sí declara el idioma: no entra en la condición",
+      "chunkIds": ["F-1820"]
+    },
+    {
+      "id": "T3",
+      "description": "Las notas atribuyen la culpa al contratista; el correo solo dice quién desarrolló el portal"
+    },
+    {
+      "id": "T8",
+      "description": "La NTC 5854 y la Resolución 1519 se citan, pero sus textos no están: el criterio citable es la PL-TIC-02"
+    }
+  ]
+}

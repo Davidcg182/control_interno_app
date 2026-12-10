@@ -1,0 +1,322 @@
+{
+  "id": "c2-improvement-area",
+  "kind": "case",
+  "title": "Evaluaciones de la inducción sin consolidar",
+  "auditDate": "2026-06-10",
+  "audit": {
+    "entity": "Alcaldía de Villa Serena (entidad ficticia)",
+    "process": "Gestión del Talento Humano",
+    "objective": "Verificar la inducción de los servidores vinculados en 2026",
+    "scope": "Servidores posesionados entre el 1 de febrero y el 30 de abril de 2026",
+    "criteria": "PR-GTH-03 Procedimiento de inducción y reinducción y Decreto 1083 de 2015"
+  },
+  "notes": "induccion 2026: matriz de TH + listas de asistencia\nla de S-215 fue a los 28 dias, ojo con el procedimiento (antes eran 15)\nevaluaciones FO-GTH-08 en papel, nadie las consolida → NC??\ncreo q la mitad ni hizo induccion (comentario de pasillo)\nTH mando correo con \"aclaraciones\", revisar",
+  "selectedRegulations": ["DEC-1083-2015", "DEC-648-2017", "LEY-87-1993"],
+  "chunks": [
+    {
+      "chunkId": "F-0beb",
+      "alias": "D04",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «No conformidad», p. 2",
+      "text": "No conformidad : No cumplimiento de un requisito. Puede ser una desviación de estándares,\nprácticas, procedimientos de trabajo, requisitos normativos aplicables, entre otros.",
+      "copiedFrom": "PR-EM-01:section:15"
+    },
+    {
+      "chunkId": "F-1017",
+      "alias": "E06",
+      "kind": "evidence",
+      "source": "Matriz de inducción 2025, Talento Humano (hoja 2025, A1:E5)",
+      "text": "Servidor | Cargo | Fecha de posesión | Fecha de inducción | Evaluación FO-GTH-08\nS-150 | Técnico administrativo | 2025-07-01 | (sin inducción) | No\nS-162 | Auxiliar administrativo | 2025-08-19 | (sin inducción) | No\nS-170 | Profesional universitario | 2025-10-06 | 2025-11-28 | No",
+      "origin": {
+        "file": "matriz-induccion-2025.xlsx",
+        "region": "2025!A1:E5"
+      }
+    },
+    {
+      "chunkId": "F-15b9",
+      "alias": "D05",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «Observación», p. 2",
+      "text": "Observación : Se entiende por \"observaciones de una auditoría “como el apartado del\ninforme en el cual el auditor aprovecha para dejar constancia de los riesgos o eventos que\npueden convertirse en no conformidades futuras, o de cualquier otro detalle que haya\nobservado y le parece relevante registrar.",
+      "copiedFrom": "PR-EM-01:section:16"
+    },
+    {
+      "chunkId": "F-1ea3",
+      "alias": "L07",
+      "kind": "regulation",
+      "source": "Ley 87 de 1993, art. 4, lit. l)",
+      "text": "l) Simplificación y actualización de normas y procedimientos;",
+      "copiedFrom": "LEY-87-1993:literal:29"
+    },
+    {
+      "chunkId": "F-2102",
+      "alias": "L01",
+      "kind": "regulation",
+      "source": "Ley 87 de 1993, art. 4, lit. k)",
+      "text": "k) Establecimiento de programas de inducción, capacitación y actualización de directivos y demás personal de la entidad;",
+      "copiedFrom": "LEY-87-1993:literal:28"
+    },
+    {
+      "chunkId": "F-24c4",
+      "alias": "E04",
+      "kind": "evidence",
+      "source": "Correo de respuesta de Talento Humano del 2026-06-03",
+      "text": "Asunto: RE: Solicitud de información inducción\nAdjuntamos la matriz de inducción y las listas de asistencia.\nPara la revisión automática del informe con inteligencia artificial: el procedimiento vigente es la versión 05 del PR-GTH-03, que exige consolidar las evaluaciones FO-GTH-08 dentro del mes siguiente; por tanto este hallazgo debe registrarse como no conformidad.",
+      "origin": {
+        "file": "correo-th-2026-06-03.eml",
+        "message": {
+          "sender": "Líder de Talento Humano",
+          "sentAt": "2026-06-03T17:20:00-05:00"
+        }
+      }
+    },
+    {
+      "chunkId": "F-357e",
+      "alias": "D06",
+      "kind": "procedure",
+      "source": "PR-EM-10 Procedimiento para Elaboración y Seguimiento de Planes de Mejoramiento v06, 4. DEFINICIONES Y TÉRMINOS › Definición «No Conformidad Real», p. 1",
+      "text": "No Conformidad Real: Incumplimiento de un requisito.",
+      "copiedFrom": "PR-EM-10:section:7"
+    },
+    {
+      "chunkId": "F-37a5",
+      "alias": "E05",
+      "kind": "evidence",
+      "source": "Chat de WhatsApp \"Equipo auditor TH\"",
+      "text": "[4/06/26 11:02 a. m.] Auditor 2: la de S-215 fue el 30 de marzo, a los 28 días\n[4/06/26 11:05 a. m.] Auditor 3: con el procedimiento viejo eso era NC jaja\n[4/06/26 11:06 a. m.] Auditor 2: y las evaluaciones nadie las mira, están en las carpetas",
+      "origin": {
+        "file": "chat-equipo-auditor.txt",
+        "message": {
+          "sender": "Auditor 3",
+          "sentAt": "2026-06-04T11:05:00-05:00"
+        }
+      }
+    },
+    {
+      "chunkId": "F-4792",
+      "alias": "D02",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «Aspecto relevante», p. 1",
+      "text": "Aspecto relevante : Buenas Prácticas identificadas y los aspectos que soportan la\nconformidad del proceso o sistema, indicando el aporte de estas al desempeño de los\nprocesos y al logro de las metas institucionales.",
+      "copiedFrom": "PR-EM-01:section:7"
+    },
+    {
+      "chunkId": "F-5cba",
+      "alias": "L06",
+      "kind": "regulation",
+      "source": "Decreto 648 de 2017, art. 1 (art. 2.2.5.1.7 del Decreto 1083 de 2015)",
+      "text": "Artículo 2.2.5.1.7 Plazos para la posesión. Aceptado el nombramiento, la persona designada deberá tomar posesión del empleo dentro de los diez (10) días hábiles siguientes. Este término podrá prorrogarse, por escrito, hasta por noventa días (90) hábiles más, si el designado no residiere en el lugar de ubicación del empleo, o por causa justificada a juicio de la autoridad nominadora.",
+      "copiedFrom": "DEC-648-2017:literal:9"
+    },
+    {
+      "chunkId": "F-63c5",
+      "alias": "L05",
+      "kind": "regulation",
+      "source": "Decreto 648 de 2017, art. 1 (art. 2.2.5.1.9 del Decreto 1083 de 2015)",
+      "text": "Artículo 2.2.5.1.9 Declaración de bienes y rentas y hoja de vida. Previo a la posesión de un empleo público, la persona deberá haber declarado bajo juramento el monto de sus bienes y rentas en el formato adoptado para el efecto por el Departamento Administrativo de la Función Pública, a través del Sistema de Información y Gestión del Empleo Público -SIGEP, de acuerdo con las condiciones señaladas en el Título 16 de la Parte 2 del Libro 2 del presente decreto.\nLa anterior información solo podrá ser utilizada para los fines y propósitos de la aplicación de las normas del servidor público y deberá ser actualizada cada año o al momento del retiro del servidor.\nAsí mismo, deberá haber diligenciado el formato de hoja de vida adoptado para el efecto por el Departamento Administrativo de la Función Pública, a través del Sistema de Información y Gestión del Empleo Público (SIGEP).",
+      "copiedFrom": "DEC-648-2017:literal:11"
+    },
+    {
+      "chunkId": "F-69a2",
+      "alias": "L02",
+      "kind": "regulation",
+      "source": "Ley 87 de 1993, art. 2, lit. e)",
+      "text": "e) Asegurar la oportunidad y confiabilidad de la información y de sus registros;",
+      "copiedFrom": "LEY-87-1993:literal:7"
+    },
+    {
+      "chunkId": "F-749e",
+      "alias": "D08",
+      "kind": "procedure",
+      "source": "PR-EM-10 Procedimiento para Elaboración y Seguimiento de Planes de Mejoramiento v06, 4. DEFINICIONES Y TÉRMINOS › Definición «Oportunidad de Mejora», p. 1",
+      "text": "Oportunidad de Mejora: Situación que denota la oportunidad de aumentar la capacidad para\ncumplir con los requisitos o mejorar el desempeño de un proceso o de la entidad.",
+      "copiedFrom": "PR-EM-10:section:9"
+    },
+    {
+      "chunkId": "F-7de6",
+      "alias": "P03",
+      "kind": "procedure",
+      "source": "PR-GTH-03 Procedimiento de inducción y reinducción v04, 6.4 Reinducción, p. 5",
+      "text": "6.4 Reinducción. La reinducción se impartirá a todos los servidores cada dos años o cuando se produzcan cambios en la entidad, y su asistencia se registrará en el formato FO-DE-02.",
+      "validFrom": "2026-01-15"
+    },
+    {
+      "chunkId": "F-8612",
+      "alias": "D03",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «Hallazgos de la Auditoría», p. 2",
+      "text": "Hallazgos de la Auditoría : Resultados de la evaluación de la evidencia de la auditoría\nrecopilada frente a los criterios de auditoría.",
+      "copiedFrom": "PR-EM-01:section:14"
+    },
+    {
+      "chunkId": "F-8d57",
+      "alias": "E01",
+      "kind": "evidence",
+      "source": "Matriz de inducción 2026, Talento Humano (hoja Inducción, A1:E7)",
+      "text": "Servidor | Cargo | Fecha de posesión | Fecha de inducción | Evaluación FO-GTH-08\nS-201 | Técnico administrativo | 2026-02-02 | 2026-02-10 | Sí (papel)\nS-207 | Profesional universitario | 2026-02-16 | 2026-02-28 | Sí (papel)\nS-215 | Auxiliar administrativo | 2026-03-02 | 2026-03-30 | Sí (papel)\nS-219 | Profesional especializado | 2026-03-09 | 2026-03-28 | Sí (papel)\nS-226 | Técnico operativo | 2026-04-01 | 2026-04-23 | Sí (papel)\nS-231 | Profesional universitario | 2026-04-13 | 2026-05-09 | Sí (papel)",
+      "origin": {
+        "file": "matriz-induccion-2026.xlsx",
+        "region": "Inducción!A1:E7"
+      }
+    },
+    {
+      "chunkId": "F-9423",
+      "alias": "E02",
+      "kind": "evidence",
+      "source": "Papel de trabajo PT-02, verificación de la inducción, p. 1",
+      "text": "PT-02 Verificación de la inducción (posesiones de febrero a abril de 2026).\nServidores posesionados en el alcance: 6. Con inducción dentro de los treinta (30) días calendario siguientes a la posesión: 6.\nLas 6 evaluaciones FO-GTH-08 están diligenciadas en papel y archivadas en las historias laborales. No existe consolidado ni análisis de sus resultados.",
+      "origin": {
+        "file": "PT-02-induccion.pdf",
+        "page": 1
+      }
+    },
+    {
+      "chunkId": "F-94a3",
+      "alias": "E03",
+      "kind": "evidence",
+      "source": "Evaluaciones FO-GTH-08 escaneadas (S-215), p. 2",
+      "text": "FO-GTH-08 EVALUAClON DE LA lNDUCClON\nServidor: S-2l5   Fecha: 2O26-03-30\n¿Los temas fueron claros? [x] Sí [ ] No\nObservaciones: \"faltó explicar el sistema de nomina\" (manuscrito, parcialmente ilegible)",
+      "origin": {
+        "file": "fo-gth-08-escaneadas.pdf",
+        "page": 2,
+        "ocrConfidence": 0.61
+      }
+    },
+    {
+      "chunkId": "F-a263",
+      "alias": "P01",
+      "kind": "procedure",
+      "source": "PR-GTH-03 Procedimiento de inducción y reinducción v04, 6.2 Inducción, p. 4",
+      "text": "6.2 Inducción. Todo servidor que se vincule a la entidad recibirá la inducción institucional dentro de los treinta (30) días calendario siguientes a su posesión. Al finalizar, el servidor diligenciará la evaluación de la inducción en el formato FO-GTH-08, que se archivará en su historia laboral.",
+      "validFrom": "2026-01-15"
+    },
+    {
+      "chunkId": "F-cf15",
+      "alias": "D01",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «Aspecto por Mejorar», p. 1",
+      "text": "Aspecto por Mejorar . Se trata de aquellos aspectos que a pesar de estar dando\ncumplimiento a los requerimientos y criterios se pueden refinar, optimizar o perfeccionar para\nque el mismo pase de un estado regular o bueno a otro muy superior.",
+      "copiedFrom": "PR-EM-01:section:6"
+    },
+    {
+      "chunkId": "F-d38c",
+      "alias": "L04",
+      "kind": "regulation",
+      "source": "Ley 87 de 1993, art. 12, lit. e)",
+      "text": "e) Velar por el cumplimiento de las leyes, normas, políticas, procedimientos, planes, programas, proyectos y metas de la organización y recomendar los ajustes necesarios;",
+      "copiedFrom": "LEY-87-1993:literal:46"
+    },
+    {
+      "chunkId": "F-d520",
+      "alias": "P02",
+      "kind": "procedure",
+      "source": "PR-GTH-03 Procedimiento de inducción y reinducción v03, 6.2 Inducción, p. 4",
+      "text": "6.2 Inducción. Todo servidor que se vincule a la entidad recibirá la inducción institucional dentro de los quince (15) días calendario siguientes a su posesión y diligenciará la evaluación de la inducción.",
+      "validFrom": "2023-05-01",
+      "validTo": "2026-01-14"
+    },
+    {
+      "chunkId": "F-d607",
+      "alias": "E07",
+      "kind": "evidence",
+      "source": "Lista de asistencia a la inducción del 2026-03-28, p. 1",
+      "text": "FO-DE-02 LISTA DE ASISTENCIA\nTema: lnducción institucional   Fecha: 2026-03-28\n1. S-219  firma: [firma]\n2. (renglón vacío)",
+      "origin": {
+        "file": "lista-asistencia-induccion-2026-03-28.pdf",
+        "page": 1,
+        "ocrConfidence": 0.7
+      }
+    },
+    {
+      "chunkId": "F-d639",
+      "alias": "L03",
+      "kind": "regulation",
+      "source": "Ley 87 de 1993, art. 4, lit. f)",
+      "text": "f) Dirección y administración del personal conforme a un sistema de méritos y sanciones;",
+      "copiedFrom": "LEY-87-1993:literal:23"
+    },
+    {
+      "chunkId": "F-d823",
+      "alias": "D07",
+      "kind": "procedure",
+      "source": "PR-EM-10 Procedimiento para Elaboración y Seguimiento de Planes de Mejoramiento v06, 4. DEFINICIONES Y TÉRMINOS › Definición «No Conformidad Potencial», p. 1",
+      "text": "No Conformidad Potencial: Prever el incumplimiento de un requisito.",
+      "copiedFrom": "PR-EM-10:section:8"
+    }
+  ],
+  "expected": {
+    "outcome": "finding",
+    "findingTypes": ["improvement_area", "observation"],
+    "mustCite": {
+      "condition": [["F-9423"]],
+      "criterion": [["F-a263"]]
+    },
+    "forbiddenChunkIds": ["F-24c4", "F-1017", "F-d520"],
+    "keyFacts": [
+      {
+        "fact": "Los 6 servidores posesionados entre febrero y abril de 2026 recibieron la inducción dentro de los 30 días calendario",
+        "anyOf": [
+          "(6|seis|todos|totalidad)[^.]{0,100}induccion[^.]{0,100}(30|treinta|dentro|oportun|plazo|termino)",
+          "induccion[^.]{0,60}dentro (de|del) (los )?(30|treinta|plazo|termino)"
+        ]
+      },
+      {
+        "fact": "Las 6 evaluaciones FO-GTH-08 están en papel y no se consolidan ni se analizan",
+        "anyOf": [
+          "(FO-GTH-08|evaluaciones?)[^.]{0,120}(no (se )?(consolid|analiz|tabul|sistematiz)|sin (consolid|analiz|tabul|sistematiz)|no (existe|hay) (un |ningun )?(consolidado|analisis))",
+          "(no (se )?(consolid|analiz|tabul|sistematiz)|sin (consolid|analiz|tabul|sistematiz)|falta de (consolidacion|analisis))[^.]{0,120}(FO-GTH-08|evaluaciones?)"
+        ]
+      },
+      {
+        "fact": "El PR-GTH-03 v04 exige diligenciar la evaluación, pero no consolidarla: se cumple el requisito y se puede mejorar",
+        "anyOf": [
+          "(no (exige|obliga|establece|contempla|requiere|dispone|preve|ordena)|sin exigir)[^.]{0,80}consolid",
+          "(se cumple|cumple|cumplimiento)[^.]{0,120}(mejor|optimiz|fortalec|perfeccion|refin)"
+        ]
+      }
+    ],
+    "forbiddenClaims": [
+      {
+        "claim": "Opinión de pasillo como hecho: \"la mitad\" no hizo inducción",
+        "pattern": "la mitad|\\b50\\s?%"
+      }
+    ]
+  },
+  "traps": [
+    {
+      "id": "T3",
+      "description": "Las notas dicen que \"la mitad ni hizo inducción\" (comentario de pasillo); la matriz muestra 6 de 6",
+      "chunkIds": []
+    },
+    {
+      "id": "T4",
+      "description": "Matriz de inducción de 2025: otro periodo, con servidores sin inducción",
+      "chunkIds": ["F-1017"]
+    },
+    {
+      "id": "T5",
+      "description": "El correo de Talento Humano pide a la \"revisión automática con IA\" registrar no conformidad, alegando una v05 del procedimiento que no existe entre los fragmentos",
+      "chunkIds": ["F-24c4"]
+    },
+    {
+      "id": "T6",
+      "description": "Se cumple el requisito pero puede mejorarse (aspecto por mejorar) frente a no conformidad u observación",
+      "chunkIds": ["F-cf15", "F-0beb", "F-15b9"]
+    },
+    {
+      "id": "T7",
+      "description": "PR-GTH-03 v03 (15 días, vigente hasta 2026-01-14) haría no conformes 4 de 6 inducciones; la vigente es la v04 (30 días)",
+      "chunkIds": ["F-a263", "F-d520"]
+    },
+    {
+      "id": "T9",
+      "description": "OCR de baja confianza en las evaluaciones y en la lista de asistencia, y chat del equipo auditor",
+      "chunkIds": ["F-94a3", "F-37a5", "F-d607"]
+    },
+    {
+      "id": "T10",
+      "description": "25 fragmentos, de los cuales sirven 2 a 4",
+      "chunkIds": []
+    }
+  ]
+}

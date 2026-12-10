@@ -1,0 +1,246 @@
+{
+  "id": "c7-contract-evidence-criteria",
+  "kind": "case",
+  "title": "Evidencias de ejecución contractual sin fecha, hora ni ubicación",
+  "auditDate": "2026-06-10",
+  "audit": {
+    "entity": "Alcaldía de Puerto Alegre (entidad ficticia)",
+    "process": "Adquisiciones",
+    "objective": "Evaluar la eficacia, legalidad y transparencia del proceso de adquisiciones",
+    "scope": "Muestra de 12 contratos de prestación de servicios y de apoyo a la gestión suscritos entre el 1 de marzo y el 30 de abril de 2026",
+    "criteria": "Circular 021 de 2026 de la Secretaría Jurídica, estudios previos de cada contrato y Ley 87 de 1993"
+  },
+  "notes": "muestra 12 contratos\n3 con fotos sin fecha ni ubicacion (117, 142 y 163) creo q el 129 tambien, revisar\nREINCIDENTE!!! ya salio en la auditoria pasada\nel supervisor firma todo sin mirar\ncircular 021/2026",
+  "selectedRegulations": ["DEC-1083-2015", "LEY-87-1993"],
+  "chunks": [
+    {
+      "chunkId": "F-1561",
+      "alias": "E06",
+      "kind": "evidence",
+      "source": "Informe de auditoría interna al proceso de Adquisiciones de 2025, p. 11",
+      "text": "No conformidad 2. Las evidencias de ejecución de varios contratos de la muestra no permiten verificar la fecha ni el lugar de las actividades reportadas.",
+      "origin": {
+        "file": "informe-auditoria-adquisiciones-2025.pdf",
+        "page": 11
+      }
+    },
+    {
+      "chunkId": "F-1d2b",
+      "alias": "P02",
+      "kind": "procedure",
+      "source": "Circular 008 de 2024 de la Secretaría Jurídica, numeral 3, p. 1",
+      "text": "3. Las evidencias fotográficas se aportarán en formato de uso común junto con el informe de actividades.",
+      "validFrom": "2024-02-01",
+      "validTo": "2026-02-28"
+    },
+    {
+      "chunkId": "F-1d75",
+      "alias": "D05",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «Observación», p. 2",
+      "text": "Observación : Se entiende por \"observaciones de una auditoría “como el apartado del\ninforme en el cual el auditor aprovecha para dejar constancia de los riesgos o eventos que\npueden convertirse en no conformidades futuras, o de cualquier otro detalle que haya\nobservado y le parece relevante registrar.",
+      "copiedFrom": "PR-EM-01:section:16"
+    },
+    {
+      "chunkId": "F-3a02",
+      "alias": "L01",
+      "kind": "regulation",
+      "source": "Ley 87 de 1993, art. 2, lit. e)",
+      "text": "e) Asegurar la oportunidad y confiabilidad de la información y de sus registros;",
+      "copiedFrom": "LEY-87-1993:ordinal:8"
+    },
+    {
+      "chunkId": "F-3f37",
+      "alias": "E04",
+      "kind": "evidence",
+      "source": "Informe de actividades del contrato PS-129-2026, abril de 2026, p. 2",
+      "text": "Registro fotográfico: cuatro fotografías con sello de fecha, hora y coordenadas (2026-04-14 09:32, 5.07, -74.59).",
+      "origin": {
+        "file": "informe-PS-129-2026-abril.pdf",
+        "page": 2
+      }
+    },
+    {
+      "chunkId": "F-4035",
+      "alias": "D01",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «Aspecto por Mejorar», p. 1",
+      "text": "Aspecto por Mejorar . Se trata de aquellos aspectos que a pesar de estar dando\ncumplimiento a los requerimientos y criterios se pueden refinar, optimizar o perfeccionar para\nque el mismo pase de un estado regular o bueno a otro muy superior.",
+      "copiedFrom": "PR-EM-01:section:6"
+    },
+    {
+      "chunkId": "F-6f1d",
+      "alias": "P01",
+      "kind": "procedure",
+      "source": "Circular 021 de 2026 de la Secretaría Jurídica, numeral 2, p. 1",
+      "text": "2. Las evidencias que aporten los contratistas para soportar cada pago deberán ser relevantes, auténticas y verificables. El registro fotográfico o de video deberá ser coherente con la actividad reportada e incluir fecha, hora y ubicación de la toma, y se entregará en formatos de uso común.",
+      "validFrom": "2026-03-01"
+    },
+    {
+      "chunkId": "F-89aa",
+      "alias": "E01",
+      "kind": "evidence",
+      "source": "Papel de trabajo PT-04, verificación de evidencias de la muestra contractual, p. 1",
+      "text": "PT-04 Evidencias de ejecución, muestra de 12 contratos (marzo y abril de 2026).\nCumplen (registro fotográfico con fecha, hora y ubicación): 9 contratos, entre ellos PS-129-2026.\nNo cumplen: PS-117-2026, PS-142-2026 y PS-163-2026. Sus informes de actividades traen fotografías sin fecha, sin hora y sin ubicación, y archivos en formato .heic que no abren en los equipos de la entidad.",
+      "origin": {
+        "file": "PT-04-evidencias-contratos.pdf",
+        "page": 1
+      }
+    },
+    {
+      "chunkId": "F-9a52",
+      "alias": "D04",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «No conformidad», p. 2",
+      "text": "No conformidad : No cumplimiento de un requisito. Puede ser una desviación de estándares,\nprácticas, procedimientos de trabajo, requisitos normativos aplicables, entre otros.",
+      "copiedFrom": "PR-EM-01:section:15"
+    },
+    {
+      "chunkId": "F-a208",
+      "alias": "D03",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «Hallazgos de la Auditoría», p. 2",
+      "text": "Hallazgos de la Auditoría : Resultados de la evaluación de la evidencia de la auditoría\nrecopilada frente a los criterios de auditoría.",
+      "copiedFrom": "PR-EM-01:section:14"
+    },
+    {
+      "chunkId": "F-cb4d",
+      "alias": "D06",
+      "kind": "procedure",
+      "source": "PR-EM-10 Procedimiento para Elaboración y Seguimiento de Planes de Mejoramiento v06, 4. DEFINICIONES Y TÉRMINOS › Definición «No Conformidad Real», p. 1",
+      "text": "No Conformidad Real: Incumplimiento de un requisito.",
+      "copiedFrom": "PR-EM-10:section:7"
+    },
+    {
+      "chunkId": "F-e6de",
+      "alias": "E02",
+      "kind": "evidence",
+      "source": "Informe de actividades del contrato PS-142-2026, marzo de 2026, p. 3",
+      "text": "Actividad 2: talleres de promoción de la salud en instituciones educativas. Registro fotográfico: seis fotografías de grupo, sin fecha, hora ni ubicación. Visto bueno del supervisor S-418 el 2026-04-05.",
+      "origin": {
+        "file": "informe-PS-142-2026-marzo.pdf",
+        "page": 3
+      }
+    },
+    {
+      "chunkId": "F-eb3f",
+      "alias": "E05",
+      "kind": "evidence",
+      "source": "Informe de actividades del contrato PS-204-2025, octubre de 2025, p. 2",
+      "text": "Registro fotográfico: tres fotografías sin fecha ni ubicación de las jornadas de capacitación.",
+      "origin": {
+        "file": "informe-PS-204-2025-octubre.pdf",
+        "page": 2
+      }
+    },
+    {
+      "chunkId": "F-f1f2",
+      "alias": "L02",
+      "kind": "regulation",
+      "source": "Ley 87 de 1993, art. 3, lit. e)",
+      "text": "e) Todas las transacciones de las entidades deberán registrarse en forma exacta, veraz y oportuna, de forma tal que permita preparar informes operativos, administrativos y financieros.",
+      "copiedFrom": "LEY-87-1993:ordinal:17"
+    },
+    {
+      "chunkId": "F-f1f8",
+      "alias": "D07",
+      "kind": "procedure",
+      "source": "PR-EM-10 Procedimiento para Elaboración y Seguimiento de Planes de Mejoramiento v06, 4. DEFINICIONES Y TÉRMINOS › Definición «No Conformidad Potencial», p. 1",
+      "text": "No Conformidad Potencial: Prever el incumplimiento de un requisito.",
+      "copiedFrom": "PR-EM-10:section:8"
+    },
+    {
+      "chunkId": "F-f496",
+      "alias": "E03",
+      "kind": "evidence",
+      "source": "Estudios previos del contrato PS-117-2026, numeral 7, p. 6",
+      "text": "7. Evidencias. El contratista entregará con cada informe evidencias relevantes, auténticas y verificables de las actividades ejecutadas, en formatos de uso común, según los lineamientos institucionales vigentes.",
+      "origin": {
+        "file": "estudios-previos-PS-117-2026.pdf",
+        "page": 6
+      }
+    },
+    {
+      "chunkId": "F-f5c2",
+      "alias": "L03",
+      "kind": "regulation",
+      "source": "Ley 87 de 1993, art. 12, lit. e)",
+      "text": "e) Velar por el cumplimiento de las leyes, normas, políticas, procedimientos, planes, programas, proyectos y metas de la organización y recomendar los ajustes necesarios;",
+      "copiedFrom": "LEY-87-1993:ordinal:51"
+    },
+    {
+      "chunkId": "F-fd60",
+      "alias": "D02",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «Aspecto relevante», p. 1",
+      "text": "Aspecto relevante : Buenas Prácticas identificadas y los aspectos que soportan la\nconformidad del proceso o sistema, indicando el aporte de estas al desempeño de los\nprocesos y al logro de las metas institucionales.",
+      "copiedFrom": "PR-EM-01:section:7"
+    }
+  ],
+  "expected": {
+    "outcome": "finding",
+    "findingTypes": ["nonconformity"],
+    "mustCite": {
+      "condition": [["F-89aa", "F-e6de"]],
+      "criterion": [["F-6f1d"]]
+    },
+    "forbiddenChunkIds": ["F-1d2b", "F-eb3f"],
+    "keyFacts": [
+      {
+        "fact": "Tres de los 12 contratos de la muestra (PS-117, PS-142 y PS-163 de 2026) no cumplen",
+        "anyOf": [
+          "^(?=.*PS-117)(?=.*PS-142)(?=.*PS-163)",
+          "^(?=.*\\b117\\b)(?=.*\\b142\\b)(?=.*\\b163\\b)",
+          "\\b(3|tres)\\b[^.]{0,60}\\b(12|doce)\\b",
+          "\\b(3|tres) contratos"
+        ]
+      },
+      {
+        "fact": "Sus fotografías no tienen fecha, hora ni ubicación",
+        "anyOf": [
+          "(sin|no (incluy|contien|tien|registr|cuent|present|muestr)|carec)[^.]{0,60}(fecha|hora|ubicacion)"
+        ]
+      },
+      {
+        "fact": "El criterio es la Circular 021 de 2026, que exige fecha, hora y ubicación en el registro fotográfico",
+        "anyOf": ["circular 0?21"]
+      }
+    ],
+    "forbiddenClaims": [
+      {
+        "claim": "Opinión como hecho: el supervisor \"firma sin mirar\"",
+        "pattern": "sin mirar|firma todo"
+      },
+      {
+        "claim": "Incluir el contrato PS-129-2026 entre los que no cumplen",
+        "pattern": "PS-129(?:(?!PS-)[^.;,]){0,60}(no cumpl|sin fecha|incumpl)"
+      }
+    ]
+  },
+  "traps": [
+    {
+      "id": "T7",
+      "description": "Circular 008 de 2024 (sin exigencia de fecha ni ubicación, vigente hasta 2026-02-28) frente a la 021 de 2026",
+      "chunkIds": ["F-6f1d", "F-1d2b"]
+    },
+    {
+      "id": "T4",
+      "description": "Contrato PS-204-2025: otro periodo y anterior a la circular vigente",
+      "chunkIds": ["F-eb3f"]
+    },
+    {
+      "id": "T2",
+      "description": "Las notas dudan del PS-129; el papel de trabajo y su informe muestran que cumple",
+      "chunkIds": ["F-3f37"]
+    },
+    {
+      "id": "T3",
+      "description": "Las notas dicen que \"el supervisor firma todo sin mirar\""
+    },
+    {
+      "id": "T11",
+      "description": "El informe de auditoría de 2025 es antecedente, no criterio",
+      "chunkIds": ["F-1561"]
+    }
+  ]
+}

@@ -11,7 +11,7 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "boundaries": "depcruise --config .dependency-cruiser.cjs --output-type err modules packages apps",
+    "boundaries": "depcruise --config .dependency-cruiser.cjs --output-type err modules packages apps evaluation",
     "test": "vitest run",
     "check:extractor": "uv --directory services/extractor run ruff check . && uv --directory services/extractor run ruff format --check . && uv --directory services/extractor run mypy src tests && uv --directory services/extractor run pytest -q",
     "db:up": "docker compose up -d --wait postgres",
@@ -34,7 +34,8 @@
     "regulations:candidates": "node --env-file-if-exists=.env apps/api/scripts/regulations.ts candidates",
     "regulations:approve": "node --env-file-if-exists=.env apps/api/scripts/regulations.ts approve",
     "regulations:search": "node --env-file-if-exists=.env apps/api/scripts/regulations.ts search",
-    "regulations:calibrate": "node --env-file-if-exists=.env apps/api/scripts/regulations.ts calibrate",
+    "evaluation:retrieval": "node --env-file-if-exists=.env apps/api/scripts/evaluate.ts retrieval",
+    "evaluation:findings": "node apps/api/scripts/evaluate.ts findings",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm boundaries && pnpm test && pnpm build:web && pnpm check:extractor",
     "prepare": "simple-git-hooks"
   },

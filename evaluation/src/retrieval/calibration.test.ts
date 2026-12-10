@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
-  type EvaluationQuery,
   keepAnsweredThreshold,
   meetsQualityBar,
-  parseQuerySet,
   type QueryRun,
   validationMetrics,
-} from './corpus-calibration.ts';
+} from './calibration.ts';
+import { type EvaluationQuery, parseQuerySet } from './query-set.ts';
 
 const article = (
   document: string,

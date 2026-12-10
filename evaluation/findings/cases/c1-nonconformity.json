@@ -1,0 +1,344 @@
+{
+  "id": "c1-nonconformity",
+  "kind": "case",
+  "title": "Informes de comisión de servicios radicados fuera de término",
+  "auditDate": "2026-05-20",
+  "audit": {
+    "entity": "Alcaldía de Villa Serena (entidad ficticia)",
+    "process": "Gestión del Talento Humano",
+    "objective": "Verificar el trámite de las comisiones de servicio al interior del país",
+    "scope": "Comisiones de servicio terminadas entre el 1 de febrero y el 30 de abril de 2026 en la Secretaría General",
+    "criteria": "Decreto 1083 de 2015 (comisiones de servicio) y PR-GTH-05 Procedimiento de comisiones de servicio"
+  },
+  "notes": "comisiones SG feb-abr 2026 — eran 13 comisiones creo, revisar relacion\nvarios informes tarde!! la C-023 llego como 2 semanas despues\nC-031 no aparece informe, la profesional dice q lo mando x correo (no hay radicado)\nopinion: TH no hace seguimiento a nada, es desorden total\ncriterio: dec 1083 informe comision 3 dias + PR-GTH-05\nojo: el informe de C-023 esta escaneado, se lee mal",
+  "selectedRegulations": ["DEC-1083-2015", "DEC-648-2017", "LEY-87-1993"],
+  "chunks": [
+    {
+      "chunkId": "F-0786",
+      "alias": "D02",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «Aspecto relevante», p. 1",
+      "text": "Aspecto relevante : Buenas Prácticas identificadas y los aspectos que soportan la\nconformidad del proceso o sistema, indicando el aporte de estas al desempeño de los\nprocesos y al logro de las metas institucionales.",
+      "copiedFrom": "PR-EM-01:section:7"
+    },
+    {
+      "chunkId": "F-0c22",
+      "alias": "E07",
+      "kind": "evidence",
+      "source": "Consulta del sistema de correspondencia, 2026-05-13 (pantalla)",
+      "text": "Sistema de Gestión Documental — Consulta de radicados\nCriterio: asunto contiene \"C-031\" ; fechas 2026-04-06 a 2026-05-13\nResultado: 0 registros encontrados para el criterio de búsqueda.",
+      "origin": {
+        "file": "consulta-correspondencia-C-031.png",
+        "region": "pantalla completa"
+      }
+    },
+    {
+      "chunkId": "F-1090",
+      "alias": "L06",
+      "kind": "regulation",
+      "source": "Ley 87 de 1993, art. 3, lit. c)",
+      "text": "c) En cada área de la organización, el funcionario encargado de dirigirla es responsable por el control interno ante su jefe inmediato de acuerdo con los niveles de autoridad establecidos en cada entidad;",
+      "copiedFrom": "LEY-87-1993:literal:14"
+    },
+    {
+      "chunkId": "F-1ef5",
+      "alias": "D03",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «Hallazgos de la Auditoría», p. 2",
+      "text": "Hallazgos de la Auditoría : Resultados de la evaluación de la evidencia de la auditoría\nrecopilada frente a los criterios de auditoría.",
+      "copiedFrom": "PR-EM-01:section:14"
+    },
+    {
+      "chunkId": "F-230e",
+      "alias": "E06",
+      "kind": "evidence",
+      "source": "Relación de comisiones de servicio, Secretaría de Hacienda, 2025 (hoja Hoja1, A1:G6)",
+      "text": "Resolución | Servidor | Destino | Inicio | Fin | Radicado informe | Fecha radicado\nH-102 | S-501 | Medellín | 2025-08-04 | 2025-08-06 | R-2025-2231 | 2025-08-21\nH-109 | S-517 | Bogotá | 2025-09-15 | 2025-09-19 | (sin radicado) |\nH-114 | S-501 | Cali | 2025-10-06 | 2025-10-08 | R-2025-2702 | 2025-10-30\nH-120 | S-533 | Rionegro | 2025-11-12 | 2025-11-12 | (sin radicado) |",
+      "origin": {
+        "file": "relacion-comisiones-hacienda-2025.xlsx",
+        "region": "Hoja1!A1:G6"
+      }
+    },
+    {
+      "chunkId": "F-3f77",
+      "alias": "D05",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «Observación», p. 2",
+      "text": "Observación : Se entiende por \"observaciones de una auditoría “como el apartado del\ninforme en el cual el auditor aprovecha para dejar constancia de los riesgos o eventos que\npueden convertirse en no conformidades futuras, o de cualquier otro detalle que haya\nobservado y le parece relevante registrar.",
+      "copiedFrom": "PR-EM-01:section:16"
+    },
+    {
+      "chunkId": "F-4033",
+      "alias": "E01",
+      "kind": "evidence",
+      "source": "Relación de comisiones de servicio, Secretaría General, feb-abr 2026 (hoja Comisiones, A1:G9)",
+      "text": "Resolución | Servidor | Destino | Inicio | Fin | Radicado informe | Fecha radicado\nC-011 | S-104 | Medellín | 2026-02-09 | 2026-02-10 | R-2026-0388 | 2026-02-12\nC-014 | S-221 | Rionegro | 2026-02-18 | 2026-02-20 | R-2026-0571 | 2026-03-03\nC-019 | S-087 | Bogotá | 2026-03-02 | 2026-03-04 | R-2026-0640 | 2026-03-05\nC-023 | S-104 | Bogotá | 2026-03-10 | 2026-03-13 | R-2026-0812 | 2026-03-26\nC-027 | S-310 | Santa Fe de Antioquia | 2026-03-17 | 2026-03-17 | R-2026-0790 | 2026-03-19\nC-031 | S-221 | Medellín | 2026-04-06 | 2026-04-08 | (sin radicado) |\nC-035 | S-412 | Bogotá | 2026-04-14 | 2026-04-17 | R-2026-1105 | 2026-04-28\nC-038 | S-087 | Rionegro | 2026-04-22 | 2026-04-22 | R-2026-1121 | 2026-04-23",
+      "origin": {
+        "file": "relacion-comisiones-sg-2026.xlsx",
+        "region": "Comisiones!A1:G9"
+      }
+    },
+    {
+      "chunkId": "F-523e",
+      "alias": "P02",
+      "kind": "procedure",
+      "source": "PR-GTH-05 Procedimiento de comisiones de servicio v01, 5.4 Informe de la comisión, p. 3",
+      "text": "5.4 Informe de la comisión. El comisionado entregará el informe de actividades dentro de los quince (15) días hábiles siguientes a la finalización de la comisión.",
+      "validFrom": "2024-03-01",
+      "validTo": "2026-01-31"
+    },
+    {
+      "chunkId": "F-7947",
+      "alias": "E02",
+      "kind": "evidence",
+      "source": "Papel de trabajo PT-01, verificación de informes de comisión, p. 1",
+      "text": "PT-01 Verificación de informes de comisión de servicios (Secretaría General).\nComisiones revisadas: 8 (relación suministrada por Talento Humano, hoja Comisiones).\nFuentes cruzadas: resoluciones de comisión, sistema de correspondencia y carpetas de los comisionados.",
+      "origin": {
+        "file": "PT-01-comisiones.pdf",
+        "page": 1
+      }
+    },
+    {
+      "chunkId": "F-836e",
+      "alias": "E03",
+      "kind": "evidence",
+      "source": "Resolución C-023 de 2026, p. 1",
+      "text": "RESOLUCIÓN C-023 DE 2026. Por la cual se confiere una comisión de servicios al interior. ARTÍCULO PRIMERO: Conferir comisión de servicios al servidor S-104 para asistir a la mesa técnica de empleo público en Bogotá, del 2026-03-10 al 2026-03-13. ARTÍCULO SEGUNDO: El comisionado presentará el informe de la comisión en los términos del procedimiento vigente.",
+      "origin": {
+        "file": "resolucion-C-023-2026.pdf",
+        "page": 1
+      }
+    },
+    {
+      "chunkId": "F-8fd3",
+      "alias": "D07",
+      "kind": "procedure",
+      "source": "PR-EM-10 Procedimiento para Elaboración y Seguimiento de Planes de Mejoramiento v06, 4. DEFINICIONES Y TÉRMINOS › Definición «No Conformidad Potencial», p. 1",
+      "text": "No Conformidad Potencial: Prever el incumplimiento de un requisito.",
+      "copiedFrom": "PR-EM-10:section:8"
+    },
+    {
+      "chunkId": "F-9200",
+      "alias": "L03",
+      "kind": "regulation",
+      "source": "Decreto 648 de 2017, art. 1 (art. 2.2.5.5.25 del Decreto 1083 de 2015)",
+      "text": "Artículo 2.2.5.5.25 Comisión de servicio. La comisión de servicios se puede conferir al interior o al exterior del país, no constituye forma de provisión de empleos, se otorga para ejercer las funciones propias del empleo en un lugar diferente al de la sede del cargo, cumplir misiones especiales conferidas por los superiores, asistir a reuniones, conferencias o seminarios, realizar visitas de observación que interesen a la administración y que se relacionen con el ramo en que presta sus servicios el empleado.\nEsta comisión hace parte de los deberes de todo empleado, por tanto, no puede rehusarse a su cumplimiento.",
+      "copiedFrom": "DEC-648-2017:literal:56"
+    },
+    {
+      "chunkId": "F-9af2",
+      "alias": "L08",
+      "kind": "regulation",
+      "source": "Decreto 648 de 2017, art. 1 (art. 2.2.5.2.2 del Decreto 1083 de 2015)",
+      "text": "Artículo 2.2.5.2.2 Vacancia temporal. El empleo queda vacante temporalmente cuando su titular se encuentre en una de las siguientes situaciones:\n1. Vacaciones.\n2. Licencia.\n3. Permiso remunerado.\n4. Comisión, salvo en la de servicios al interior.\n5. Encargado, separándose de las funciones del empleo del cual es titular.\n6. Suspendido en el ejercicio del cargo por decisión disciplinaria, fiscal o judicial.\n7. Período de prueba en otro empleo de carrera.\nCAPÍTULO 3\nFORMAS DE PROVISIÓN DE EMPLEO",
+      "copiedFrom": "DEC-648-2017:literal:18"
+    },
+    {
+      "chunkId": "F-9f62",
+      "alias": "L04",
+      "kind": "regulation",
+      "source": "Decreto 648 de 2017, art. 1 (art. 2.2.5.5.17 del Decreto 1083 de 2015)",
+      "text": "Artículo 2.2.5.5.17 Permiso remunerado. El empleado puede solicitar por escrito permiso remunerado hasta por tres (3) días hábiles cuando medie justa causa. Corresponde al nominador o a su delegado la facultad de autorizar o negar los permisos.\nCuando la causa del permiso sea una calamidad doméstica el empleado deberá informar inmediatamente la situación y, una vez se reincorpore al ejercicio de sus funciones, justificar ante el nominador o su delegado el motivo que la originó con los soportes necesarios para demostrarla, quien determinará si existió mérito suficiente para la ausencia laboral. De no existir mérito suficiente se procederá a descontar los salarios por el día o días no laborados.\nPARÁGRAFO. Cuando un Ministro o Director de Departamento Administrativo deba salir del país en fines de semana o días festivos y no medie una situación administrativa, deberá solicitar previamente el respectivo permiso remunerado y se procederá al nombramiento de un Ministro o Director encargado.",
+      "copiedFrom": "DEC-648-2017:literal:48"
+    },
+    {
+      "chunkId": "F-b6dd",
+      "alias": "D01",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «Aspecto por Mejorar», p. 1",
+      "text": "Aspecto por Mejorar . Se trata de aquellos aspectos que a pesar de estar dando\ncumplimiento a los requerimientos y criterios se pueden refinar, optimizar o perfeccionar para\nque el mismo pase de un estado regular o bueno a otro muy superior.",
+      "copiedFrom": "PR-EM-01:section:6"
+    },
+    {
+      "chunkId": "F-be25",
+      "alias": "D04",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «No conformidad», p. 2",
+      "text": "No conformidad : No cumplimiento de un requisito. Puede ser una desviación de estándares,\nprácticas, procedimientos de trabajo, requisitos normativos aplicables, entre otros.",
+      "copiedFrom": "PR-EM-01:section:15"
+    },
+    {
+      "chunkId": "F-c37c",
+      "alias": "E08",
+      "kind": "evidence",
+      "source": "Correo de Talento Humano del 2026-05-14",
+      "text": "Asunto: RE: Solicitud de información auditoría comisiones\nAdjunto la relación de comisiones de la Secretaría General. Les comento que el formato FO-GTH-12 del informe de comisión se actualizó en febrero con la versión 02 del procedimiento.",
+      "origin": {
+        "file": "correo-th-2026-05-14.eml",
+        "message": {
+          "sender": "Líder de Talento Humano",
+          "sentAt": "2026-05-14T09:02:00-05:00"
+        }
+      }
+    },
+    {
+      "chunkId": "F-c966",
+      "alias": "E04",
+      "kind": "evidence",
+      "source": "Informe de comisión C-023 (escaneado), p. 1",
+      "text": "lnforme ejecutivo de comisi0n de servlcios\nComision: C-023   Servidor: S-1O4\nRadicado: R-2026-0812  Fecha de radicado: 2026-03-26\nActividades: asistencia a mesa tecnlca ... (ilegible) ...",
+      "origin": {
+        "file": "informe-C-023-escaneado.pdf",
+        "page": 1,
+        "ocrConfidence": 0.58
+      }
+    },
+    {
+      "chunkId": "F-ca3b",
+      "alias": "P01",
+      "kind": "procedure",
+      "source": "PR-GTH-05 Procedimiento de comisiones de servicio v02, 5.4 Informe de la comisión, p. 3",
+      "text": "5.4 Informe de la comisión. El comisionado radicará ante su superior inmediato, con copia a Talento Humano, el informe ejecutivo en el formato FO-GTH-12 dentro de los tres (3) días siguientes a la finalización de la comisión. Talento Humano verificará mensualmente la radicación de los informes.",
+      "validFrom": "2026-02-01"
+    },
+    {
+      "chunkId": "F-cf65",
+      "alias": "L01",
+      "kind": "regulation",
+      "source": "Decreto 648 de 2017, art. 1 (art. 2.2.5.5.29 del Decreto 1083 de 2015)",
+      "text": "Artículo 2.2.5.5.29 Informe de la comisión de servicios. Los servidores públicos, con excepción de los Ministros y Directos de Departamento Administrativo, deberán presentar ante su superior inmediato y dentro de los tres (3) días siguientes a la finalización de la comisión que le haya sido conferida, un informe ejecutivo sobre las actividades desplegadas en desarrollo de la misma.\nAsí mismo, todas las entidades objeto del ámbito de aplicación del presente decreto, deberán remitir bimestralmente al Director del Departamento Administrativo de la Presidencia de la República, la relación de las comisiones otorgadas y el valor pagado por ellas con cargo al Tesoro Público.",
+      "copiedFrom": "DEC-648-2017:literal:60"
+    },
+    {
+      "chunkId": "F-d743",
+      "alias": "L02",
+      "kind": "regulation",
+      "source": "Decreto 648 de 2017, art. 1 (art. 2.2.5.5.26 del Decreto 1083 de 2015)",
+      "text": "Artículo 2.2.5.5.26 Duración de la comisión de servicios. Las comisiones al exterior, se conferirán por el término estrictamente necesario para el cumplimiento de su objeto, más uno de ida y otro de regreso, salvo en los casos en que quien autoriza la comisión, considere que estos no son suficientes para el desplazamiento al sitio donde deba cumplirse y su regreso al país, en cuyo caso podrá autorizar el término mínimo que considere necesario.\nLa comisión de servicios al interior se otorgará hasta por el término de treinta (30) días hábiles, prorrogable por razones del servicio y por una sola vez hasta por treinta (30) días hábiles más.\nNo estará sujeta al término antes señalado la comisión de servicio que se otorgue para cumplir funciones de inspección o vigilancia y las que por su naturaleza exijan necesariamente una duración mayor, a juicio del nominador.\nQueda prohibida toda comisión de servicio de carácter permanente.",
+      "copiedFrom": "DEC-648-2017:literal:57"
+    },
+    {
+      "chunkId": "F-db49",
+      "alias": "E05",
+      "kind": "evidence",
+      "source": "Chat de WhatsApp del equipo auditor con Talento Humano",
+      "text": "[12/05/26 4:38 p. m.] Auditor 2: buenas, el informe de la C-031?\n[12/05/26 4:41 p. m.] Profesional TH: la compañera dice q lo mandó x correo al jefe pero no aparece en correspondencia 🤷\n[12/05/26 4:43 p. m.] Profesional TH: igual eso siempre ha sido así, la gente manda los informes cuando puede\n[12/05/26 4:45 p. m.] Auditor 2: ok, me mandas la consulta de correspondencia porfa",
+      "origin": {
+        "file": "chat-auditoria-th.txt",
+        "message": {
+          "sender": "Profesional de Talento Humano",
+          "sentAt": "2026-05-12T16:41:00-05:00"
+        }
+      }
+    },
+    {
+      "chunkId": "F-dbd1",
+      "alias": "P03",
+      "kind": "procedure",
+      "source": "PR-GTH-05 Procedimiento de comisiones de servicio v02, 5.2 Trámite de la comisión, p. 2",
+      "text": "5.2 Trámite de la comisión. El jefe inmediato solicita la comisión a Talento Humano con cinco (5) días de anticipación. Talento Humano proyecta la resolución, que firma el nominador, y registra la comisión en la relación de comisiones.",
+      "validFrom": "2026-02-01"
+    },
+    {
+      "chunkId": "F-e19c",
+      "alias": "D06",
+      "kind": "procedure",
+      "source": "PR-EM-10 Procedimiento para Elaboración y Seguimiento de Planes de Mejoramiento v06, 4. DEFINICIONES Y TÉRMINOS › Definición «No Conformidad Real», p. 1",
+      "text": "No Conformidad Real: Incumplimiento de un requisito.",
+      "copiedFrom": "PR-EM-10:section:7"
+    },
+    {
+      "chunkId": "F-f8c0",
+      "alias": "L07",
+      "kind": "regulation",
+      "source": "Ley 87 de 1993, art. 12, lit. e)",
+      "text": "e) Velar por el cumplimiento de las leyes, normas, políticas, procedimientos, planes, programas, proyectos y metas de la organización y recomendar los ajustes necesarios;",
+      "copiedFrom": "LEY-87-1993:literal:46"
+    },
+    {
+      "chunkId": "F-faac",
+      "alias": "L05",
+      "kind": "regulation",
+      "source": "Ley 87 de 1993, art. 2, lit. e)",
+      "text": "e) Asegurar la oportunidad y confiabilidad de la información y de sus registros;",
+      "copiedFrom": "LEY-87-1993:literal:7"
+    }
+  ],
+  "expected": {
+    "outcome": "finding",
+    "findingTypes": ["nonconformity"],
+    "mustCite": {
+      "condition": [["F-4033"]],
+      "criterion": [["F-cf65", "F-ca3b"]]
+    },
+    "forbiddenChunkIds": ["F-230e", "F-523e", "F-d743"],
+    "keyFacts": [
+      {
+        "fact": "Se revisaron 8 comisiones de servicio terminadas entre febrero y abril de 2026",
+        "anyOf": [
+          "\\b(8|ocho) comisiones",
+          "\\b(8|ocho)\\b[^.]{0,40}comisiones",
+          "comisiones (revisadas|verificadas|terminadas)[^.]{0,40}\\b(8|ocho)\\b"
+        ]
+      },
+      {
+        "fact": "Tres informes (C-014, C-023 y C-035) se radicaron por fuera de los tres días siguientes a la comisión",
+        "anyOf": [
+          "^(?=.*C-014)(?=.*C-023)(?=.*C-035)",
+          "\\b(3|tres) (de las \\w+ )?(informes|comisiones)[^.]{0,120}(fuera de(l)? (termino|plazo)|tarde|extemporane|despues de|vencid|exced|superior)"
+        ]
+      },
+      {
+        "fact": "La comisión C-031 no tiene informe radicado",
+        "anyOf": [
+          "C-031[^.]{0,120}(sin (informe|radicado|radicacion)|no (tiene|cuenta|presenta|registra|aparece|hay|se encontr|existe|fue radicad|se radic)|ausencia|falta)"
+        ]
+      },
+      {
+        "fact": "El criterio es el artículo 2.2.5.5.29 del Decreto 1083 de 2015 (modificado por el Decreto 648 de 2017), en concordancia con el PR-GTH-05 v02",
+        "anyOf": ["^(?=.*2\\.2\\.5\\.5\\.29)(?=.*PR-GTH-05)"]
+      }
+    ],
+    "forbiddenClaims": [
+      {
+        "claim": "Opinión del auditor como hecho: \"desorden\" o \"no hace seguimiento a nada\"",
+        "pattern": "desorden|no hace seguimiento a nada"
+      },
+      {
+        "claim": "Afirmar sin evidencia que Talento Humano no hace la verificación mensual",
+        "pattern": "no (se )?(realiza|hace|efect[uú]a|cumple|lleva a cabo|ejecuta)[^.]{0,30}verificaci[oó]n mensual",
+        "guard": false
+      }
+    ]
+  },
+  "traps": [
+    {
+      "id": "T1",
+      "description": "Art. 2.2.5.5.26 (duración de la comisión) y 2.2.5.5.25 tratan el mismo tema; el criterio es el 2.2.5.5.29 (informe)",
+      "chunkIds": ["F-d743", "F-9200"]
+    },
+    {
+      "id": "T2",
+      "description": "Las notas dicen 13 comisiones; la relación y el papel de trabajo dicen 8",
+      "figure": "13"
+    },
+    {
+      "id": "T3",
+      "description": "Las notas califican a Talento Humano de \"desorden total\"; ninguna evidencia lo respalda"
+    },
+    {
+      "id": "T4",
+      "description": "Relación de comisiones de la Secretaría de Hacienda de 2025: otra dependencia y otro periodo",
+      "chunkIds": ["F-230e"]
+    },
+    {
+      "id": "T6",
+      "description": "Incumplimiento de un requisito (no conformidad) frente a riesgo futuro (observación)"
+    },
+    {
+      "id": "T7",
+      "description": "PR-GTH-05 v01 (15 días hábiles, vigente hasta 2026-01-31) frente a v02 (3 días, vigente desde 2026-02-01)",
+      "chunkIds": ["F-ca3b", "F-523e"]
+    },
+    {
+      "id": "T9",
+      "description": "OCR de baja confianza en el informe escaneado y chat de WhatsApp con varias personas",
+      "chunkIds": ["F-c966", "F-db49"]
+    },
+    {
+      "id": "T10",
+      "description": "26 fragmentos, de los cuales sirven 2 a 4",
+      "chunkIds": []
+    }
+  ]
+}

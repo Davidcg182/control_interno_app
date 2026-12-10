@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { createDatabase, type Database } from '@app/database/client';
 import {
@@ -11,13 +10,6 @@ import type { ObjectStorage } from '@app/storage/object-storage';
 import { createS3ObjectStorage } from '@app/storage/s3';
 import { composeCorpusOutbound, composeRegulations, corpusToday } from '../src/composition-root.ts';
 import { loadRegulationsConfig } from '../src/config.ts';
-import {
-  keepAnsweredThreshold,
-  meetsQualityBar,
-  parseQuerySet,
-  type QueryRun,
-  validationMetrics,
-} from './corpus-calibration.ts';
 
 interface Deps {
   db: Database;
@@ -41,7 +33,6 @@ const usage = [
   'pnpm regulations:candidates',
   'pnpm regulations:approve --version <uuid> --effective-from YYYY-MM-DD --by "<name>" --note "<why>"',
   'pnpm regulations:search --query "<text>" [--as-of YYYY-MM-DD] [--codes A,B] [--k 5]',
-  'pnpm regulations:calibrate [--queries <file.json>] [--as-of YYYY-MM-DD] [--codes A,B]',
 ];
 
 const options = {
@@ -59,7 +50,6 @@ const options = {
   'as-of': { type: 'string' },
   codes: { type: 'string' },
   k: { type: 'string' },
-  queries: { type: 'string' },
 } as const;
 
 type Values = Partial<Record<keyof typeof options, string>>;
@@ -76,10 +66,6 @@ const list = (value: string | undefined) =>
     .map((item) => item.trim())
     .filter(Boolean);
 
-const defaultQueries = new URL(
-  '../../../evaluation/retrieval/corpus-queries.json',
-  import.meta.url,
-);
 const rejected = (error: string): Outcome => ({ exitCode: 1, lines: [`Rejected: ${error}`] });
 const fixed = (n: number) => n.toFixed(3);
 
@@ -98,8 +84,8 @@ function searchLines(result: CorpusSearchResult): string[] {
 
 type Command = (values: Values, deps: Deps) => Promise<Outcome>;
 
-const compose = (deps: Deps, profile?: Parameters<typeof composeRegulations>[4]) =>
-  composeRegulations(deps.db, deps.objectStorage, deps.embedder, deps.fetcher, profile);
+const compose = (deps: Deps) =>
+  composeRegulations(deps.db, deps.objectStorage, deps.embedder, deps.fetcher);
 
 const commands: Record<string, Command> = {
   'source:add': async (values, deps) => {
@@ -191,70 +177,9 @@ const commands: Record<string, Command> = {
     });
     return result.ok ? { exitCode: 0, lines: searchLines(result.value) } : rejected(result.error);
   },
-
-  calibrate: async (values, deps) => {
-    const raw: unknown = JSON.parse(await readFile(values.queries ?? defaultQueries, 'utf8'));
-    const parsed = parseQuerySet(raw);
-    if (!parsed.ok)
-      return { exitCode: 2, lines: ['Invalid query file:', ...parsed.issues.map((i) => `  ${i}`)] };
-    const current = compose(deps).profile;
-    // No threshold while measuring: "no source" here can only come from the reference reader.
-    const open = compose(deps, {
-      ...current,
-      id: `${current.id}-uncalibrated`,
-      minSimilarity: -Infinity,
-    });
-    const asOf = values['as-of'] ?? (deps.today ?? corpusToday)();
-    const documentCodes = list(values.codes);
-    const runs: QueryRun[] = [];
-    for (const query of parsed.value) {
-      const result = await open.searchCorpus({
-        query: query.text,
-        asOf,
-        k: 5,
-        ...(documentCodes ? { documentCodes } : {}),
-      });
-      if (!result.ok) return rejected(`${result.error} on ${query.id}`);
-      const answer = result.value;
-      runs.push(
-        answer.outcome === 'no_source'
-          ? { query, outcome: 'no_source', viaReference: false, bestSimilarity: null, hits: [] }
-          : {
-              query,
-              outcome: 'source',
-              viaReference: answer.results.some((h) => h.viaReference),
-              bestSimilarity: Math.max(...answer.results.map((h) => h.similarity)),
-              hits: answer.results.map((h) => ({
-                documentCode: h.citation.documentCode,
-                locator: h.citation.locator,
-              })),
-            },
-      );
-    }
-    const threshold = keepAnsweredThreshold(runs);
-    const m = validationMetrics(runs, threshold);
-    const line = (label: string, s: typeof m.exact) =>
-      `${label}: ${String(s.passed)}/${String(s.total)} (${String(s.rate)}%)` +
-      (s.misses.length > 0 ? ` — misses: ${s.misses.join(', ')}` : '');
-    const met = meetsQualityBar(m);
-    return {
-      exitCode: met ? 0 : 1,
-      lines: [
-        `Profile ${current.id}: model ${current.model}, ${String(current.dimensions)} dimensions, current threshold ${fixed(current.minSimilarity)}`,
-        `Queries: ${String(runs.length)} (${String(runs.filter((r) => r.query.group === 'validation').length)} for validation), as of ${asOf}`,
-        `Calibrated threshold (keep-answered): ${fixed(threshold)}`,
-        line('Exact, first place', m.exact),
-        line('Semantic, recall@5', m.semantic),
-        line('No answer, rejected', m.noAnswer),
-        `Margin: closest no-answer ${fixed(m.closestNoAnswer)}, weakest answered ${fixed(m.weakestAnswered)}`,
-        met ? 'CA10 met' : 'CA10 NOT met',
-      ],
-    };
-  },
 };
 
-// Exit codes: 0 done or unchanged; 1 rejected by a rule, a source failed or the quality bar was
-// not met; 2 invalid arguments or query file.
+// Exit codes: 0 done or unchanged; 1 rejected by a rule or a source failed; 2 invalid arguments.
 export async function runRegulations(argv: readonly string[], deps: Deps): Promise<Outcome> {
   const [name, ...rest] = argv;
   const command = name ? commands[name] : undefined;

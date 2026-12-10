@@ -29,4 +29,4 @@ composición, que lo construye con `GEMINI_API_KEY`.
 
 `src/gemini-embedder.test.ts` corre contra un servidor HTTP local (`baseUrl`): prefijos, lotes,
 recorte y norma, reintento ante 429, *timeout* contra un servidor que acepta y no responde, y error sin
-la clave. Con Gemini real solo se mide fuera del gate (`pnpm regulations:calibrate`).
+la clave. Con Gemini real solo se mide fuera del gate (`pnpm evaluation:retrieval`).

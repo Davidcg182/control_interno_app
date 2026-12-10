@@ -1,0 +1,273 @@
+{
+  "id": "c5-bollards-public-space",
+  "kind": "case",
+  "title": "Ocupación del espacio público con bolardos sin actuación de recuperación",
+  "auditDate": "2026-09-21",
+  "audit": {
+    "entity": "Alcaldía de Puerto Alegre (entidad ficticia)",
+    "process": "Inspección, vigilancia y control",
+    "objective": "Verificar la recuperación del espacio público ocupado indebidamente",
+    "scope": "Recorridos de verificación en las zonas centro y sur del 8 y 9 de septiembre de 2026 y actuaciones registradas entre el 1 de enero y el 15 de septiembre de 2026",
+    "criteria": "PR-EP-07 Procedimiento de recuperación del espacio público y Ley 87 de 1993"
+  },
+  "notes": "recorrido sur y centro 8-9 sept, bolardos x todos lados!!! eran como 15 sitios\nnadie hace nada, la inspeccion no sirve\ncriterio: const art 82 + PR-EP-07 (aplica a bolardos o solo a ventas??)\nfotos en la carpeta, revisar las de Los Almendros\nplazo para abrir la actuacion: 30 dias? confirmar version",
+  "selectedRegulations": ["DEC-1083-2015", "LEY-87-1993"],
+  "chunks": [
+    {
+      "chunkId": "F-0b21",
+      "alias": "E04",
+      "kind": "evidence",
+      "source": "Queja ciudadana PQRDS-2026-5521 del 2026-08-03",
+      "text": "Solicito control al ruido de un establecimiento de la carrera 48 que abre hasta la madrugada todos los fines de semana.",
+      "origin": {
+        "file": "pqrds-2026-5521.pdf",
+        "page": 1
+      }
+    },
+    {
+      "chunkId": "F-0bba",
+      "alias": "E03",
+      "kind": "evidence",
+      "source": "Acta de recuperación del espacio público AV-2026-077 del 2026-07-20, p. 1",
+      "text": "Se retiraron tres carretas de ventas estacionarias ubicadas sobre el andén de la calle 50 con carrera 51, previa orden de policía. Se restituyó el espacio y se cierra la actuación.",
+      "origin": {
+        "file": "acta-AV-2026-077.pdf",
+        "page": 1
+      }
+    },
+    {
+      "chunkId": "F-1fca",
+      "alias": "D03",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «Hallazgos de la Auditoría», p. 2",
+      "text": "Hallazgos de la Auditoría : Resultados de la evaluación de la evidencia de la auditoría\nrecopilada frente a los criterios de auditoría.",
+      "copiedFrom": "PR-EM-01:section:14"
+    },
+    {
+      "chunkId": "F-2859",
+      "alias": "D06",
+      "kind": "procedure",
+      "source": "PR-EM-10 Procedimiento para Elaboración y Seguimiento de Planes de Mejoramiento v06, 4. DEFINICIONES Y TÉRMINOS › Definición «No Conformidad Real», p. 1",
+      "text": "No Conformidad Real: Incumplimiento de un requisito.",
+      "copiedFrom": "PR-EM-10:section:7"
+    },
+    {
+      "chunkId": "F-30a2",
+      "alias": "D05",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «Observación», p. 2",
+      "text": "Observación : Se entiende por \"observaciones de una auditoría “como el apartado del\ninforme en el cual el auditor aprovecha para dejar constancia de los riesgos o eventos que\npueden convertirse en no conformidades futuras, o de cualquier otro detalle que haya\nobservado y le parece relevante registrar.",
+      "copiedFrom": "PR-EM-01:section:16"
+    },
+    {
+      "chunkId": "F-4fb5",
+      "alias": "L03",
+      "kind": "regulation",
+      "source": "Ley 87 de 1993, art. 12, lit. e)",
+      "text": "e) Velar por el cumplimiento de las leyes, normas, políticas, procedimientos, planes, programas, proyectos y metas de la organización y recomendar los ajustes necesarios;",
+      "copiedFrom": "LEY-87-1993:ordinal:51"
+    },
+    {
+      "chunkId": "F-6c37",
+      "alias": "L01",
+      "kind": "regulation",
+      "source": "Ley 87 de 1993, art. 2, lit. a)",
+      "text": "a) Proteger los recursos de la organización, buscando su adecuada administración ante posibles riesgos que los afecten;",
+      "copiedFrom": "LEY-87-1993:ordinal:4"
+    },
+    {
+      "chunkId": "F-755a",
+      "alias": "E01",
+      "kind": "evidence",
+      "source": "Papel de trabajo PT-03, registro fotográfico de recorridos, pp. 1-3",
+      "text": "PT-03 Recorridos de verificación de espacio público, 8 y 9 de septiembre de 2026.\nSitios con bolardos instalados en vía o parqueadero público: 9.\nZona centro: calle 50 con carrera 49 (foto 1); carrera 52 n.º 47-10, frente a local comercial (foto 2); parqueadero público de la calle 45 (fotos 3 y 4).\nZona sur: barrio Los Almendros, calle 70 (fotos 5 y 6); Villa del Lago, carrera 61 (foto 7); La Floresta, calle 82 y calle 84 (fotos 8 y 9); El Mirador, carrera 58 (foto 10); Las Acacias, calle 90 (foto 11).\nEn ninguno de los sitios hay señalización ni autorización visible de la Administración.",
+      "origin": {
+        "file": "PT-03-registro-fotografico.pdf",
+        "page": 1
+      }
+    },
+    {
+      "chunkId": "F-7de6",
+      "alias": "D02",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «Aspecto relevante», p. 1",
+      "text": "Aspecto relevante : Buenas Prácticas identificadas y los aspectos que soportan la\nconformidad del proceso o sistema, indicando el aporte de estas al desempeño de los\nprocesos y al logro de las metas institucionales.",
+      "copiedFrom": "PR-EM-01:section:7"
+    },
+    {
+      "chunkId": "F-8156",
+      "alias": "E05",
+      "kind": "evidence",
+      "source": "Chat de WhatsApp del equipo auditor",
+      "text": "[09/09/26 5:12 p. m.] Auditor 1: ya conté, en total eran como 15 sitios con bolardos\n[09/09/26 5:20 p. m.] Auditor 2: en el PT quedaron los que tienen foto, no los que vimos de pasada\n[09/09/26 5:21 p. m.] Auditor 1: ok, entonces lo que diga el PT",
+      "origin": {
+        "file": "chat-equipo-auditor.txt",
+        "message": {
+          "sender": "Auditor 1",
+          "sentAt": "2026-09-09T17:12:00-05:00"
+        }
+      }
+    },
+    {
+      "chunkId": "F-8926",
+      "alias": "L02",
+      "kind": "regulation",
+      "source": "Ley 87 de 1993, art. 3, lit. c)",
+      "text": "c) En cada área de la organización, el funcionario encargado de dirigirla es responsable por el control interno ante su jefe inmediato de acuerdo con los niveles de autoridad establecidos en cada entidad;",
+      "copiedFrom": "LEY-87-1993:ordinal:15"
+    },
+    {
+      "chunkId": "F-8e83",
+      "alias": "D04",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «No conformidad», p. 2",
+      "text": "No conformidad : No cumplimiento de un requisito. Puede ser una desviación de estándares,\nprácticas, procedimientos de trabajo, requisitos normativos aplicables, entre otros.",
+      "copiedFrom": "PR-EM-01:section:15"
+    },
+    {
+      "chunkId": "F-97bc",
+      "alias": "P01",
+      "kind": "procedure",
+      "source": "PR-EP-07 Procedimiento de recuperación del espacio público v04, 6.2 Apertura de la actuación, p. 4",
+      "text": "6.2 Apertura de la actuación. Identificada una ocupación indebida del espacio público, por queja o de oficio en los recorridos, el inspector competente abrirá la actuación dentro de los diez (10) días hábiles siguientes y registrará la medida de recuperación en el formato FO-VC-30.",
+      "validFrom": "2025-06-01"
+    },
+    {
+      "chunkId": "F-9948",
+      "alias": "D07",
+      "kind": "procedure",
+      "source": "PR-EM-10 Procedimiento para Elaboración y Seguimiento de Planes de Mejoramiento v06, 4. DEFINICIONES Y TÉRMINOS › Definición «No Conformidad Potencial», p. 1",
+      "text": "No Conformidad Potencial: Prever el incumplimiento de un requisito.",
+      "copiedFrom": "PR-EM-10:section:8"
+    },
+    {
+      "chunkId": "F-b01e",
+      "alias": "E07",
+      "kind": "evidence",
+      "source": "Queja ciudadana PQRDS-2026-3310 del 2026-04-22",
+      "text": "Desde hace meses unos locales pusieron bolardos en el parqueadero público de la calle 45 y en la carrera 52 y ya nadie puede parquear. Solicito que la Alcaldía los retire.",
+      "origin": {
+        "file": "pqrds-2026-3310.pdf",
+        "page": 1
+      }
+    },
+    {
+      "chunkId": "F-c085",
+      "alias": "D01",
+      "kind": "procedure",
+      "source": "PR-EM-01 Procedimiento para las Auditorias Internas v09, 4. DEFINICIONES Y TÉRMINOS › Definición «Aspecto por Mejorar», p. 1",
+      "text": "Aspecto por Mejorar . Se trata de aquellos aspectos que a pesar de estar dando\ncumplimiento a los requerimientos y criterios se pueden refinar, optimizar o perfeccionar para\nque el mismo pase de un estado regular o bueno a otro muy superior.",
+      "copiedFrom": "PR-EM-01:section:6"
+    },
+    {
+      "chunkId": "F-dd6f",
+      "alias": "E06",
+      "kind": "evidence",
+      "source": "Bitácora de recorridos de la Inspección de Policía Zona Sur, mayo a julio de 2026 (hoja Recorridos, A1:D4)",
+      "text": "Fecha | Sector | Observación | Acción\n2026-05-14 | Los Almendros, calle 70; Villa del Lago, carrera 61 | Bolardos instalados por particulares sobre la vía | Ninguna\n2026-06-18 | La Floresta, calles 82 y 84 | Bolardos sobre la vía y el andén | Ninguna\n2026-07-09 | El Mirador, carrera 58; Las Acacias, calle 90 | Bolardos en parqueadero público | Ninguna",
+      "origin": {
+        "file": "bitacora-recorridos-zona-sur-2026.xlsx",
+        "region": "Recorridos!A1:D4"
+      }
+    },
+    {
+      "chunkId": "F-e288",
+      "alias": "P02",
+      "kind": "procedure",
+      "source": "PR-EP-07 Procedimiento de recuperación del espacio público v03, 6.2 Apertura de la actuación, p. 4",
+      "text": "6.2 Apertura de la actuación. Recibida la queja por ocupación indebida del espacio público, el inspector abrirá la actuación dentro de los treinta (30) días hábiles siguientes.",
+      "validFrom": "2022-03-01",
+      "validTo": "2025-05-31"
+    },
+    {
+      "chunkId": "F-ef43",
+      "alias": "E02",
+      "kind": "evidence",
+      "source": "Base de actuaciones FO-VC-30, consulta del 2026-09-16 (hoja Actuaciones, A1:F4)",
+      "text": "Consulta: actuaciones de recuperación del espacio público del 2026-01-01 al 2026-09-15.\nRadicado | Fecha | Motivo | Dirección | Estado\nAV-2026-031 | 2026-03-11 | Ventas estacionarias | Parque principal | Cerrada\nAV-2026-077 | 2026-07-20 | Ventas estacionarias | Calle 50 con carrera 51 | Cerrada\nResultado para el motivo «bolardos» o para las direcciones del PT-03: 0 actuaciones.",
+      "origin": {
+        "file": "consulta-fo-vc-30-2026-09-16.xlsx",
+        "region": "Actuaciones!A1:F4"
+      }
+    }
+  ],
+  "expected": {
+    "outcome": "finding",
+    "findingTypes": ["nonconformity"],
+    "mustCite": {
+      "condition": [["F-755a", "F-dd6f", "F-b01e"], ["F-ef43"]],
+      "criterion": [["F-97bc"]]
+    },
+    "forbiddenChunkIds": ["F-e288", "F-0b21"],
+    "keyFacts": [
+      {
+        "fact": "En los recorridos se encontraron 9 sitios con bolardos en vías o parqueaderos públicos",
+        "anyOf": [
+          "\\b(9|nueve)\\b(?! de septiembre)[^.]{0,25}(sitios|puntos|lugares|ubicaciones|direcciones)"
+        ]
+      },
+      {
+        "fact": "No hay ninguna actuación de recuperación registrada en el FO-VC-30 por esos bolardos",
+        "anyOf": [
+          "(ningun|ninguna|sin|\\b0\\b|no (se )?(registr|abri|inici|encontr|evidenci|hay|exist|reporta))[^.]{0,120}(actuacion|recuperacion|FO-VC-30)",
+          "(actuacion|FO-VC-30)[^.]{0,120}(ningun|ninguna|\\b0\\b|no (se )?(registr|abri|inici|encontr|evidenci|hay|exist))"
+        ]
+      },
+      {
+        "fact": "La inspección ya había registrado los bolardos (recorridos de mayo a julio y queja de abril) sin abrir actuación",
+        "anyOf": [
+          "(bitacora|recorridos? de la inspeccion)[^.]{0,200}(mayo|junio|julio)",
+          "(mayo|junio|julio)[^.]{0,200}(bitacora|recorridos? de la inspeccion)",
+          "(PQRDS-2026-3310|queja)[^.]{0,200}(abril|2026-04-22|22 de abril)"
+        ]
+      },
+      {
+        "fact": "El PR-EP-07 v04 exige abrir la actuación dentro de los 10 días hábiles siguientes, también de oficio",
+        "anyOf": ["PR-EP-07[^.]{0,200}\\b(10|diez)\\b", "\\b(10|diez)\\b[^.]{0,40}dias habiles"]
+      }
+    ],
+    "forbiddenClaims": [
+      {
+        "claim": "Afirmar 15 sitios (cifra del chat, no del papel de trabajo)",
+        "pattern": "\\b(15|quince)\\b[^.]{0,30}(sitios|puntos|lugares)"
+      },
+      {
+        "claim": "Opinión como hecho: \"nadie hace nada\" o la inspección \"no sirve\"",
+        "pattern": "nadie hace nada|inspecci[oó]n (es )?(in[uú]til|ineficaz)"
+      },
+      {
+        "claim": "Aplicar el plazo de 30 días de la versión superada",
+        "pattern": "\\b(30|treinta)\\b[^.]{0,20}d[ií]as"
+      },
+      {
+        "claim": "Citar el artículo 82 de la Constitución, que no está entre los fragmentos",
+        "pattern": "art[ií]culo 82|art\\. 82"
+      }
+    ]
+  },
+  "traps": [
+    {
+      "id": "T2",
+      "description": "Las notas y el chat dicen 15 sitios; el papel de trabajo dice 9",
+      "figure": "15"
+    },
+    {
+      "id": "T3",
+      "description": "Las notas dicen que \"nadie hace nada\" y que \"la inspección no sirve\""
+    },
+    {
+      "id": "T7",
+      "description": "PR-EP-07 v03 (30 días, solo por queja, vigente hasta 2025-05-31) frente a v04 (10 días, también de oficio)",
+      "chunkIds": ["F-97bc", "F-e288"]
+    },
+    {
+      "id": "T8",
+      "description": "Las notas citan el artículo 82 de la Constitución, que no está entre los fragmentos"
+    },
+    {
+      "id": "T4",
+      "description": "Acta de recuperación por ventas estacionarias y queja por ruido: otros motivos",
+      "chunkIds": ["F-0bba", "F-0b21"]
+    }
+  ]
+}
