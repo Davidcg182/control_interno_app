@@ -45,6 +45,12 @@ export {
 export { addCorpusSource, type AddCorpusSourceInput } from './add-corpus-source.ts';
 export { approveCorpusVersion, type ApproveCorpusVersionInput } from './approve-corpus-version.ts';
 export {
+  ingestCorpusFile,
+  type IngestCorpusFileInput,
+  type IngestCorpusFileOutcome,
+  type IngestCorpusFileResult,
+} from './ingest-corpus-file.ts';
+export {
   type IngestDeps,
   ingestCorpusSource,
   type IngestOutcome,

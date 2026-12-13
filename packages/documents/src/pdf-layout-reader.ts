@@ -34,12 +34,13 @@ const startsLikePdf = (bytes: Uint8Array) => signature.every((b, i) => bytes[i] 
 
 const failed = (error: PdfReadFailure): PdfLayoutResult => ({ ok: false, error });
 
-// The file may come from outside (today the operator, later the entity): it is parsed in a worker
-// with a memory cap that is terminated when the time is up, so a hostile PDF cannot hold the API.
-// Only the reason leaves: pdf.js messages may quote the file.
+// The file may come from outside: it is parsed in a worker with a memory cap that is terminated
+// when the time is up, and only the reason leaves (pdf.js messages may quote the file). With
+// tables, a tagged table gives one line per row and artifacts (headers, page numbers) are left out.
 export async function readPdfLayout(
   bytes: Uint8Array,
   limits: PdfReadLimits = pdfReadLimits,
+  options: { tables?: boolean } = {},
 ): Promise<PdfLayoutResult> {
   if (bytes.byteLength > limits.maxBytes) return failed('too_large');
   if (!startsLikePdf(bytes)) return failed('not_a_pdf');
@@ -48,7 +49,7 @@ export async function readPdfLayout(
     return failed('encrypted');
   }
   const sha256 = createHash('sha256').update(bytes).digest('hex');
-  const answer = await runWorker(bytes.slice(), limits);
+  const answer = await runWorker(bytes.slice(), limits, options.tables ?? false);
   if (!answer.ok) return answer;
   return {
     ok: true,
@@ -61,10 +62,14 @@ export async function readPdfLayout(
   };
 }
 
-function runWorker(data: Uint8Array, limits: PdfReadLimits): Promise<WorkerAnswer> {
+function runWorker(
+  data: Uint8Array,
+  limits: PdfReadLimits,
+  tables: boolean,
+): Promise<WorkerAnswer> {
   return new Promise((resolve) => {
     const worker = new Worker(new URL('./pdf-layout-worker.ts', import.meta.url), {
-      workerData: { data, maxPages: limits.maxPages },
+      workerData: { data, maxPages: limits.maxPages, tables },
       transferList: [data.buffer as ArrayBuffer],
       resourceLimits: { maxOldGenerationSizeMb: limits.maxMemoryMb },
     });

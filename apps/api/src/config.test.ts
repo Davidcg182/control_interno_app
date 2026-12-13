@@ -140,13 +140,14 @@ describe('loadObjectStorageConfig', () => {
 describe('loadRegulationsConfig', () => {
   const regulations = { ...storage, GEMINI_API_KEY: 'gemini-secret-value' };
 
-  it('reads the Gemini key with a 20 s timeout and the three public hosts by default', () => {
+  it('reads the Gemini key with a 20 s timeout and the public hosts by default, the DAFP Guide page included', () => {
     const config = loadRegulationsConfig(regulations);
 
     expect(config.gemini).toEqual({ apiKey: 'gemini-secret-value', timeoutMs: 20_000 });
     expect(config.sourceHosts).toEqual([
       'cancilleria.gov.co',
       'funcionpublica.gov.co',
+      'www.funcionpublica.gov.co',
       'secretariasenado.gov.co',
     ]);
     expect(config.objectStorage).toEqual(loadObjectStorageConfig(storage).objectStorage);

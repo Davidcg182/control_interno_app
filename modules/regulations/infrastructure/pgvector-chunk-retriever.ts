@@ -16,16 +16,20 @@ interface ChunkRow extends Record<string, unknown> {
   documentCode: string;
   documentTitle: string;
   sourceUrl: string;
+  officialVersion: string | null;
+  sourceFile: string | null;
   effectiveFrom: string;
   heading: string;
   body: string;
-  locatorKind: 'article' | 'section';
+  locatorKind: 'article' | 'section' | 'document_section';
   article: string | null;
   literal: string | null;
   numeral: string | null;
   compiledArticle: string | null;
   compiledIn: string | null;
   section: 'preamble' | 'closing' | null;
+  path: string | null;
+  pages: number[] | null;
   similarity: number;
 }
 
@@ -48,13 +52,16 @@ const vectorLiteral = (vector: readonly number[]) => `[${vector.join(',')}]`;
 
 const isArticleTarget = (t: ArticleTarget | SectionTarget): t is ArticleTarget => 'article' in t;
 
-function targetFilter(targets: readonly ArticleTarget[] | undefined): SQL {
+// Articles of a norm and sections of a guide, in one condition: a reference may point to both.
+function targetFilter(targets: readonly (ArticleTarget | SectionTarget)[] | undefined): SQL {
   if (!targets) return sql``;
   if (targets.length === 0) return sql`and false`;
-  const each = targets.map(
-    (t) => sql`(s.code = ${t.document} and c.article = ${t.article} and c.compiled_article is null
+  const each = targets.map((t) =>
+    isArticleTarget(t)
+      ? sql`(s.code = ${t.document} and c.article = ${t.article} and c.compiled_article is null
       ${t.literal ? sql`and c.literal = ${t.literal}` : sql``}
-      ${t.numeral ? sql`and c.numeral = ${t.numeral}` : sql``})`,
+      ${t.numeral ? sql`and c.numeral = ${t.numeral}` : sql``})`
+      : sql`(s.code = ${t.document} and c.path = ${t.section})`,
   );
   return sql`and (${sql.join(each, sql` or `)})`;
 }
@@ -73,14 +80,16 @@ export const similarChunksQuery = (vector: readonly number[], filters: ChunkFilt
   return sql`with ${effectiveVersions(filters.asOf, filters.documentCodes)}
     select c.id as "chunkId", c.version_id as "versionId", s.code as "documentCode",
            s.title as "documentTitle", s.url as "sourceUrl", e.effective_from::text as "effectiveFrom",
+           v.official_version as "officialVersion", v.source_file as "sourceFile",
            c.heading, c.body, c.locator_kind as "locatorKind", c.article, c.literal, c.numeral,
            c.compiled_article as "compiledArticle", c.compiled_in as "compiledIn", c.section,
-           -(x.embedding <#> ${q}) as similarity
+           c.path, c.pages, -(x.embedding <#> ${q}) as similarity
       from corpus_chunk_embeddings x
       join corpus_chunks c on c.id = x.chunk_id
       join effective e on e.version_id = c.version_id
+      join corpus_versions v on v.id = e.version_id
       join corpus_sources s on s.id = e.source_id
-     where c.indexable ${targetFilter(filters.targets?.filter(isArticleTarget))}
+     where c.indexable ${targetFilter(filters.targets)}
      order by x.embedding <#> ${q}
      limit ${filters.k}`;
 };
@@ -109,6 +118,9 @@ export const similarDocumentChunksQuery = (
 
 function locatorOf(row: ChunkRow): CorpusLocator {
   if (row.locatorKind === 'section') return { kind: 'section', section: row.section ?? 'preamble' };
+  if (row.locatorKind === 'document_section') {
+    return { kind: 'document_section', path: row.path ?? '', pages: row.pages ?? [] };
+  }
   return {
     kind: 'article',
     article: row.article ?? '',
@@ -125,6 +137,8 @@ const corpusChunkOf = (row: ChunkRow): RetrievedChunk => ({
   documentCode: row.documentCode,
   documentTitle: row.documentTitle,
   sourceUrl: row.sourceUrl,
+  ...(row.officialVersion ? { officialVersion: row.officialVersion } : {}),
+  ...(row.sourceFile ? { sourceFile: row.sourceFile } : {}),
   effectiveFrom: row.effectiveFrom,
   heading: row.heading,
   body: row.body,

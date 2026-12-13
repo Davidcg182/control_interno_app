@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { plantCandidates, regulationText, testSources } from './testing/index.ts';
+import { addCorpusSource } from './add-corpus-source.ts';
+import { ingestCorpusFile } from './ingest-corpus-file.ts';
+import {
+  guideLines,
+  layoutBytes,
+  plantCandidates,
+  regulationText,
+  testGuide,
+  testGuideFile,
+  testSources,
+} from './testing/index.ts';
 import { watchCorpusSources } from './watch-corpus-sources.ts';
 
 describe('watchCorpusSources', () => {
@@ -20,5 +30,39 @@ describe('watchCorpusSources', () => {
       { code: 'DEC-648-2017', status: 'created', versionId: expect.any(String) as unknown },
     ]);
     expect(regulations.store.versions).toHaveLength(4);
+  });
+
+  it('reports a guide for manual review with its URL and last version, without downloading it', async () => {
+    const { regulations, versions } = await plantCandidates({
+      ley87: regulationText({ '12': ['Funciones.'] }),
+    });
+    await addCorpusSource(regulations.deps, testGuide);
+    const before = await watchCorpusSources(regulations.deps);
+    const ingested = await ingestCorpusFile(regulations.deps, {
+      code: testGuide.code,
+      ...testGuideFile,
+      bytes: layoutBytes(guideLines),
+    });
+    if (!ingested.ok) throw new Error(ingested.error);
+
+    const report = await watchCorpusSources(regulations.deps);
+
+    expect(before.at(-1)).toEqual({
+      code: testGuide.code,
+      status: 'manual_review',
+      url: testGuide.url,
+    });
+    expect(report).toEqual([
+      { code: 'LEY-87-1993', status: 'unchanged', versionId: versions.ley87 },
+      { code: 'DEC-1083-2015', status: 'failed', error: 'fetch_failed', failure: 'http_status' },
+      { code: 'DEC-648-2017', status: 'failed', error: 'fetch_failed', failure: 'http_status' },
+      {
+        code: testGuide.code,
+        status: 'manual_review',
+        url: testGuide.url,
+        versionId: ingested.value.versionId,
+        officialVersion: '5',
+      },
+    ]);
   });
 });

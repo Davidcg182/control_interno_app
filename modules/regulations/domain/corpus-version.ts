@@ -12,6 +12,10 @@ export interface CorpusVersion {
   readonly retrievedAt: string;
   readonly publisherUpdatedOn?: string;
   readonly articleCount: number;
+  // Only a source loaded from a file (a guide): the version printed on it, its name and pages.
+  readonly officialVersion?: string;
+  readonly sourceFile?: string;
+  readonly pageCount?: number;
 }
 
 export interface CorpusVersionApproval {
@@ -29,8 +33,26 @@ export type ApprovalError =
   | 'already_approved'
   | 'effective_from_not_after_current';
 
-export const rawObjectKey = (sourceCode: string, rawSha256: string): string =>
-  `regulations/${sourceCode}/${rawSha256}.html`;
+export const rawObjectKey = (
+  sourceCode: string,
+  rawSha256: string,
+  extension: 'html' | 'pdf' = 'html',
+): string => `regulations/${sourceCode}/${rawSha256}.${extension}`;
+
+export type FileVersionError = 'invalid_official_version' | 'invalid_source_file';
+
+export function checkFileVersion(input: {
+  officialVersion: string;
+  sourceFile: string;
+}): Result<{ officialVersion: string; sourceFile: string }, FileVersionError> {
+  const officialVersion = input.officialVersion.trim();
+  if (officialVersion.length < 1 || officialVersion.length > 10) {
+    return err('invalid_official_version');
+  }
+  const sourceFile = input.sourceFile.trim();
+  if (sourceFile.length < 1 || sourceFile.length > 255) return err('invalid_source_file');
+  return ok({ officialVersion, sourceFile });
+}
 
 export type ApprovalCheck =
   | { status: 'new'; approval: CorpusVersionApproval }

@@ -57,6 +57,26 @@ describe('regulations contracts', () => {
     });
   });
 
+  it('accepts the citation of a guide section, with its URL and its file, and a guide summary', () => {
+    const citation = {
+      documentCode: 'GUIA-AUD-DAFP',
+      documentTitle: 'Guía del DAFP para la gestión estratégica de la auditoría interna',
+      versionId: '0190f3c1-0000-7000-8000-000000000002',
+      effectiveFrom: '2026-07-01',
+      officialVersion: '5',
+      sourceUrl: 'https://www.funcionpublica.gov.co/eva_/publicaciones',
+      sourceFile: 'Guia_Gestion_Estrategica_Auditoria_Interna_V5.pdf',
+      locator: { kind: 'document_section', path: 'Capítulo 5 › 5.2.4. Hallazgos', pages: [98] },
+      quote: 'Cada hallazgo…',
+      text: 'Guía del DAFP para la gestión estratégica de la auditoría interna v5, Capítulo 5 › 5.2.4. Hallazgos, p. 98',
+    };
+
+    expect(corpusCitationSchema.parse(citation)).toEqual(citation);
+    expect(
+      regulationSummarySchema.parse({ code: 'GUIA-AUD-DAFP', title: 'Guía', kind: 'guide' }),
+    ).toMatchObject({ kind: 'guide' });
+  });
+
   it('accepts a search answer with its citation, and a no-source answer with its reason', () => {
     const citation = {
       documentCode: 'LEY-87-1993',

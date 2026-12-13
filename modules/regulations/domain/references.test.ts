@@ -278,3 +278,119 @@ describe('resolveReference with the entity documents and the audit selection', (
     });
   });
 });
+
+const chapter5 = 'Capítulo 5. Dominio V › 5.2. Fase 3: Ejecución';
+const guideSection = (section: string) => ({
+  document: 'GUIA-AUD-DAFP',
+  section,
+  indexable: true,
+  national: true,
+});
+const guideCatalog = buildReferenceCatalog([
+  { document: 'LEY-87-1993', article: '12', indexable: true },
+  guideSection(chapter5),
+  guideSection(`${chapter5} › 5.2.1. Reunión de inicio`),
+  guideSection(`${chapter5} › 5.2.4. Análisis de los hallazgos`),
+  guideSection(`${chapter5} › 5.2.4. Análisis de los hallazgos (2)`),
+  guideSection(`${chapter5} › 5.2.4. Análisis de los hallazgos › Tabla 24. Símbolos`),
+]);
+const guideTargets = (...sections: string[]) =>
+  sections.map((section) => ({ document: 'GUIA-AUD-DAFP', section }));
+
+describe('parseReferences with the Guide', () => {
+  it.each([
+    ['numeral 5.2.4 de la Guía', { document: 'GUIA', section: '5.2.4' }],
+    ['¿Qué dice la sección 3.1 de la Guía del DAFP?', { document: 'GUIA', section: '3.1' }],
+    ['según la Guía de auditoría, ¿qué es el universo?', { document: 'GUIA' }],
+    ['la guía del DAFP', { document: 'GUIA' }],
+    ['GUIA-AUD-DAFP numeral 4.2', { document: 'GUIA-AUD-DAFP', section: '4.2' }],
+  ])('reads %s', (query, reference) => {
+    expect(parseReferences(query)).toEqual([reference]);
+  });
+
+  it.each([
+    '¿Qué guía usar para el informe?',
+    'la guía del procedimiento de auditoría interna',
+    'según la Guía, el plan anual se aprueba en enero',
+  ])('reads nothing from a loose "guía" in %s', (query) => {
+    expect(parseReferences(query)).toEqual([]);
+  });
+});
+
+describe('resolveReference with the Guide', () => {
+  it('finds a numbered section with its parts, tables and subsections', () => {
+    expect(resolveReference({ document: 'GUIA', section: '5.2.4' }, guideCatalog)).toEqual({
+      status: 'found',
+      targets: guideTargets(
+        `${chapter5} › 5.2.4. Análisis de los hallazgos`,
+        `${chapter5} › 5.2.4. Análisis de los hallazgos (2)`,
+        `${chapter5} › 5.2.4. Análisis de los hallazgos › Tabla 24. Símbolos`,
+      ),
+    });
+    expect(
+      resolveReference({ document: 'GUIA-AUD-DAFP', section: '5.2' }, guideCatalog),
+    ).toMatchObject({ status: 'found', targets: { length: 5 } });
+  });
+
+  it('answers missing_section for a numeral the Guide does not have', () => {
+    expect(resolveReference({ document: 'GUIA', section: '9.9' }, guideCatalog)).toEqual({
+      status: 'missing',
+      reason: { code: 'missing_section', document: 'GUIA-AUD-DAFP', section: '9.9' },
+    });
+  });
+
+  it('scopes the search to the Guide when it is named without number', () => {
+    expect(resolveReference({ document: 'GUIA' }, guideCatalog)).toEqual({
+      status: 'found',
+      targets: [],
+      documents: ['GUIA-AUD-DAFP'],
+    });
+  });
+
+  it('is subject to the audit selection, like a national norm', () => {
+    const reference = { document: 'GUIA', section: '5.2.1' };
+
+    expect(resolveReference(reference, guideCatalog, { selection: ['LEY-87-1993'] })).toEqual({
+      status: 'missing',
+      reason: { code: 'outside_selection', document: 'GUIA-AUD-DAFP' },
+    });
+    expect(
+      resolveReference(reference, guideCatalog, { selection: ['GUIA-AUD-DAFP'] }),
+    ).toMatchObject({
+      status: 'found',
+      targets: guideTargets(`${chapter5} › 5.2.1. Reunión de inicio`),
+    });
+  });
+
+  it('names the chosen guide when the corpus has more than one', () => {
+    const catalog = buildReferenceCatalog([
+      guideSection(chapter5),
+      { ...guideSection('Capítulo 1 › 1.1. Otra'), document: 'GUIA-OTRA' },
+    ]);
+
+    expect(resolveReference({ document: 'GUIA' }, catalog, { selection: ['GUIA-OTRA'] })).toEqual({
+      status: 'found',
+      targets: [],
+      documents: ['GUIA-OTRA'],
+    });
+  });
+
+  it('answers missing_document or retired when the corpus has no Guide on the date', () => {
+    const lawOnly = buildReferenceCatalog([
+      { document: 'LEY-87-1993', article: '12', indexable: true },
+    ]);
+
+    expect(resolveReference({ document: 'GUIA', section: '5.2' }, lawOnly)).toEqual({
+      status: 'missing',
+      reason: { code: 'missing_document', document: 'GUIA-AUD-DAFP' },
+    });
+    expect(
+      resolveReference({ document: 'GUIA' }, lawOnly, {
+        retired: new Map([['GUIA-AUD-DAFP', '2026-07-01']]),
+      }),
+    ).toEqual({
+      status: 'missing',
+      reason: { code: 'retired', document: 'GUIA-AUD-DAFP', retiredFrom: '2026-07-01' },
+    });
+  });
+});

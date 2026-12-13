@@ -53,7 +53,7 @@ export type AuditParticipantsDto = z.infer<typeof auditParticipantsSchema>;
 
 export const auditListSchema = z.object({ audits: z.array(auditSchema) });
 
-// A national norm code as the regulations module writes it (LEY-87-1993, DEC-1083-2015).
+// A national source code as the regulations module writes it (LEY-87-1993, GUIA-AUD-DAFP).
 const regulationCode = z.string().regex(/^[A-Z]{2,5}(-[A-Z0-9]{1,6}){1,3}$/);
 
 export const setAuditRegulationsRequestSchema = z.object({

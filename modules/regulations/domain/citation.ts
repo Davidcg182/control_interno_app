@@ -1,6 +1,6 @@
 import type { DocumentSectionLocator } from './document-layout.ts';
 
-// Where a national norm's chunk sits; an entity document's chunk sits in a document_section.
+// Where a national norm's chunk sits; a guide's or an entity document's in a document_section.
 export type CorpusLocator =
   | {
       readonly kind: 'article';
@@ -10,9 +10,10 @@ export type CorpusLocator =
       readonly compiledArticle?: string;
       readonly compiledIn?: string;
     }
-  | { readonly kind: 'section'; readonly section: 'preamble' | 'closing' };
+  | { readonly kind: 'section'; readonly section: 'preamble' | 'closing' }
+  | DocumentSectionLocator;
 
-export type Locator = CorpusLocator | DocumentSectionLocator;
+export type Locator = CorpusLocator;
 
 export interface CorpusCitation {
   readonly documentCode: string;
@@ -35,9 +36,17 @@ const kindNames: Record<string, string> = {
   ACU: 'Acuerdo',
 };
 
+// The Guide as a query names it ("GUIA", before its code is known) and by its code.
+const guideNames: Record<string, string> = {
+  GUIA: 'Guía del DAFP',
+  'GUIA-AUD-DAFP': 'Guía del DAFP',
+};
+
 // LEY-87-1993 → "Ley 87 de 1993"; a code without year (as read from a query) → "Ley 87". An
 // entity code (PR-EM-01) is its own name.
 export function documentName(code: string): string {
+  const guide = guideNames[code];
+  if (guide) return guide;
   const [kind = '', number = '', year] = code.split('-');
   const name = kindNames[kind];
   if (!name || !/^\d+$/.test(number)) return code;
@@ -58,13 +67,18 @@ function pagesText(pages: readonly number[]): string {
 
 const sectionNames = { preamble: 'preámbulo', closing: 'cierre' } as const;
 
+// A national guide (it has a URL) is cited by its title, an entity document by its code.
 export function formatCitation(
-  citation: Pick<CorpusCitation, 'documentCode' | 'documentTitle' | 'locator' | 'officialVersion'>,
+  citation: Pick<
+    CorpusCitation,
+    'documentCode' | 'documentTitle' | 'locator' | 'officialVersion' | 'sourceUrl'
+  >,
 ): string {
   const { locator } = citation;
   if (locator.kind === 'document_section') {
+    const name = citation.sourceUrl ? citation.documentTitle : citation.documentCode;
     const version = citation.officialVersion ? ` v${citation.officialVersion}` : '';
-    return `${citation.documentCode}${version}, ${locator.path}, ${pagesText(locator.pages)}`;
+    return `${name}${version}, ${locator.path}, ${pagesText(locator.pages)}`;
   }
   if (locator.kind === 'section')
     return `${citation.documentTitle}, ${sectionNames[locator.section]}`;

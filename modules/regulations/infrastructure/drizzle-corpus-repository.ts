@@ -1,7 +1,7 @@
 import type { Database } from '@app/database/client';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import type {
-  ArticleCatalogEntry,
+  CatalogEntry,
   CorpusRepository,
   CorpusSource,
   CorpusVersion,
@@ -40,19 +40,30 @@ const toVersion = (row: VersionRow & { sourceCode: string }): CorpusVersion => (
   retrievedAt: row.retrievedAt.toISOString(),
   ...(row.publisherUpdatedOn ? { publisherUpdatedOn: row.publisherUpdatedOn } : {}),
   articleCount: row.articleCount,
+  ...(row.officialVersion ? { officialVersion: row.officialVersion } : {}),
+  ...(row.sourceFile ? { sourceFile: row.sourceFile } : {}),
+  ...(row.pageCount ? { pageCount: row.pageCount } : {}),
 });
 
-const locatorColumns = (locator: StoredChunk['locator']) =>
-  locator.kind === 'section'
-    ? { locatorKind: 'section' as const, section: locator.section }
-    : {
-        locatorKind: 'article' as const,
-        article: locator.article,
-        literal: locator.literal ?? null,
-        numeral: locator.numeral ?? null,
-        compiledArticle: locator.compiledArticle ?? null,
-        compiledIn: locator.compiledIn ?? null,
-      };
+const locatorColumns = (locator: StoredChunk['locator']) => {
+  if (locator.kind === 'section')
+    return { locatorKind: 'section' as const, section: locator.section };
+  if (locator.kind === 'document_section') {
+    return {
+      locatorKind: 'document_section' as const,
+      path: locator.path,
+      pages: [...locator.pages],
+    };
+  }
+  return {
+    locatorKind: 'article' as const,
+    article: locator.article,
+    literal: locator.literal ?? null,
+    numeral: locator.numeral ?? null,
+    compiledArticle: locator.compiledArticle ?? null,
+    compiledIn: locator.compiledIn ?? null,
+  };
+};
 
 const presentOnly = <T extends Record<string, unknown>>(row: T) =>
   Object.fromEntries(Object.entries(row).filter(([, v]) => v !== null)) as {
@@ -61,6 +72,7 @@ const presentOnly = <T extends Record<string, unknown>>(row: T) =>
 
 interface CatalogRow extends Record<string, unknown> {
   document: string;
+  path: string | null;
   article: string;
   literal: string | null;
   numeral: string | null;
@@ -81,6 +93,9 @@ interface CandidateRow extends Record<string, unknown> {
   contentSha256: string;
   retrievedAt: Date | string;
   publisherUpdatedOn: string | null;
+  officialVersion: string | null;
+  sourceFile: string | null;
+  pageCount: number | null;
   articleCount: number;
   chunkCount: number;
   indexableCount: number;
@@ -100,6 +115,9 @@ export function createDrizzleCorpusRepository(db: Database): CorpusRepository {
         retrievedAt: corpusVersions.retrievedAt,
         publisherUpdatedOn: corpusVersions.publisherUpdatedOn,
         articleCount: corpusVersions.articleCount,
+        officialVersion: corpusVersions.officialVersion,
+        sourceFile: corpusVersions.sourceFile,
+        pageCount: corpusVersions.pageCount,
       })
       .from(corpusVersions)
       .innerJoin(corpusSources, eq(corpusSources.id, corpusVersions.sourceId));
@@ -141,6 +159,9 @@ export function createDrizzleCorpusRepository(db: Database): CorpusRepository {
           retrievedAt: new Date(version.retrievedAt),
           publisherUpdatedOn: version.publisherUpdatedOn ?? null,
           articleCount: version.articleCount,
+          officialVersion: version.officialVersion ?? null,
+          sourceFile: version.sourceFile ?? null,
+          pageCount: version.pageCount ?? null,
         });
         if (chunks.length === 0) return;
         await tx.insert(corpusChunks).values(
@@ -164,6 +185,13 @@ export function createDrizzleCorpusRepository(db: Database): CorpusRepository {
       const [row] = await versionQuery().where(eq(corpusVersions.id, versionId));
       return row ? toVersion(row) : null;
     },
+    findLatestVersion: async (sourceId) => {
+      const [row] = await versionQuery()
+        .where(eq(corpusVersions.sourceId, sourceId))
+        .orderBy(desc(corpusVersions.createdAt), desc(corpusVersions.id))
+        .limit(1);
+      return row ? toVersion(row) : null;
+    },
     listApprovals: async (sourceId) =>
       db
         .select({
@@ -184,6 +212,8 @@ export function createDrizzleCorpusRepository(db: Database): CorpusRepository {
         sql`select v.id as "versionId", s.code as "sourceCode", s.title as "sourceTitle",
                    v.content_sha256 as "contentSha256", v.retrieved_at as "retrievedAt",
                    v.publisher_updated_on::text as "publisherUpdatedOn", v.article_count as "articleCount",
+                   v.official_version as "officialVersion", v.source_file as "sourceFile",
+                   v.page_count as "pageCount",
                    (select count(*)::int from corpus_chunks c where c.version_id = v.id) as "chunkCount",
                    (select count(*)::int from corpus_chunks c
                      where c.version_id = v.id and c.indexable) as "indexableCount"
@@ -193,10 +223,9 @@ export function createDrizzleCorpusRepository(db: Database): CorpusRepository {
              order by v.created_at, s.code`,
         'objects',
       );
-      return rows.map(({ retrievedAt, publisherUpdatedOn, ...row }) => ({
-        ...row,
+      return rows.map(({ retrievedAt, ...row }) => ({
+        ...presentOnly(row),
         retrievedAt: new Date(retrievedAt).toISOString(),
-        ...(publisherUpdatedOn ? { publisherUpdatedOn } : {}),
       }));
     },
     listRetirements: async (sourceId) =>
@@ -243,19 +272,20 @@ export function createDrizzleCorpusRepository(db: Database): CorpusRepository {
     catalogEntries: async ({ asOf }) => {
       const rows = await db.execute<CatalogRow>(
         sql`with ${effectiveVersions(asOf)}
-            select s.code as document, c.article, c.literal, c.numeral,
+            select s.code as document, c.path, c.article, c.literal, c.numeral,
                    c.compiled_article as "compiledArticle", c.compiled_in as "compiledIn", c.indexable
               from effective e
               join corpus_sources s on s.id = e.source_id
               join corpus_chunks c on c.version_id = e.version_id
-             where c.locator_kind = 'article'
+             where c.locator_kind in ('article', 'document_section')
              order by s.code, c.ordinal`,
         'objects',
       );
-      return rows.map((row): ArticleCatalogEntry => ({
-        ...presentOnly(row),
-        indexable: row.indexable,
-      }));
+      return rows.map(({ path, ...row }): CatalogEntry =>
+        path === null
+          ? { ...presentOnly(row), indexable: row.indexable }
+          : { document: row.document, section: path, indexable: row.indexable, national: true },
+      );
     },
   };
 }

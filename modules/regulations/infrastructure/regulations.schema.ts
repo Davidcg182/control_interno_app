@@ -22,7 +22,11 @@ import { entityDocumentKinds } from '../domain/entity-document.ts';
 // of other entities' rows. Why: docs/diseno/014-F0-10-corpus-normativo.md.
 
 export const corpusSourceKind = pgEnum('corpus_source_kind', corpusSourceKinds);
-export const corpusLocatorKind = pgEnum('corpus_locator_kind', ['article', 'section']);
+export const corpusLocatorKind = pgEnum('corpus_locator_kind', [
+  'article',
+  'section',
+  'document_section',
+]);
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
 
@@ -61,6 +65,10 @@ export const corpusVersions = pgTable(
     retrievedAt: timestamp('retrieved_at', { withTimezone: true }).notNull(),
     publisherUpdatedOn: date('publisher_updated_on'),
     articleCount: integer('article_count').notNull(),
+    // Only a source loaded from a file (a guide).
+    officialVersion: text('official_version'),
+    sourceFile: text('source_file'),
+    pageCount: integer('page_count'),
     createdAt: createdAt(),
   },
   (t) => [
@@ -124,11 +132,15 @@ export const corpusChunks = pgTable(
     compiledArticle: text('compiled_article'),
     compiledIn: text('compiled_in'),
     section: text('section'),
+    // A guide's section (locator document_section), like an entity document's.
+    path: text('path'),
+    pages: integer('pages').array(),
     indexable: boolean('indexable').notNull(),
     createdAt: createdAt(),
   },
   (t) => [
     unique('corpus_chunks_version_ordinal_unique').on(t.versionId, t.ordinal),
+    index('corpus_chunks_path_idx').on(t.versionId, t.path),
     index('corpus_chunks_locator_idx').on(
       t.versionId,
       t.article,

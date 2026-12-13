@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 // Repeats the domain's values on purpose: contracts never import the domain (see contracts.test.ts).
-export const corpusSourceKindSchema = z.enum(['law', 'decree']);
+export const corpusSourceKindSchema = z.enum(['law', 'decree', 'guide']);
 export const entityDocumentKindSchema = z.enum(['procedure', 'statute']);
 
 // A national norm (LEY-87-1993, LEY-87 as read from a query) or an entity document (PR-EM-01).

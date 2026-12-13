@@ -9,6 +9,9 @@ export interface LayoutLine {
   readonly text: string;
   readonly bold: string | null;
   readonly column: LayoutColumn;
+  // Read only from a guide: the size tells titles apart, and a table row comes as one line.
+  readonly fontSize?: number;
+  readonly table?: { readonly header: boolean };
 }
 
 export interface DocumentSectionLocator {
@@ -46,24 +49,46 @@ function bodyOf(lines: readonly LayoutLine[]): string {
   return body;
 }
 
-// A section name repeated in the document (PR-EM-01 repeats activity numbers) gets " (2)".
-export function chunksOf(
+export interface ChunkDraft {
+  readonly path: string;
+  readonly body: string;
+  readonly pages: readonly number[];
+  readonly indexable: boolean;
+}
+
+// A section name repeated in the document (PR-EM-01 repeats activity numbers, a long section of
+// a guide is split) gets " (2)".
+export function numberedChunks(
   document: { readonly title: string },
-  drafts: readonly SectionDraft[],
+  drafts: readonly ChunkDraft[],
 ): DocumentChunk[] {
   const seen = new Map<string, number>();
-  return drafts
-    .filter((d) => d.lines.length > 0)
-    .map((draft, ordinal) => {
-      const count = (seen.get(draft.path) ?? 0) + 1;
-      seen.set(draft.path, count);
-      const path = count > 1 ? `${draft.path} (${String(count)})` : draft.path;
-      return {
-        ordinal,
-        heading: `${document.title} — ${path}`,
-        body: bodyOf(draft.lines),
-        locator: { kind: 'document_section', path, pages: pagesOf(draft.lines) },
-        indexable: draft.indexable,
-      };
-    });
+  return drafts.map((draft, ordinal) => {
+    const count = (seen.get(draft.path) ?? 0) + 1;
+    seen.set(draft.path, count);
+    const path = count > 1 ? `${draft.path} (${String(count)})` : draft.path;
+    return {
+      ordinal,
+      heading: `${document.title} — ${path}`,
+      body: draft.body,
+      locator: { kind: 'document_section', path, pages: [...draft.pages] },
+      indexable: draft.indexable,
+    };
+  });
 }
+
+export const chunksOf = (
+  document: { readonly title: string },
+  drafts: readonly SectionDraft[],
+): DocumentChunk[] =>
+  numberedChunks(
+    document,
+    drafts
+      .filter((d) => d.lines.length > 0)
+      .map((d) => ({
+        path: d.path,
+        body: bodyOf(d.lines),
+        pages: pagesOf(d.lines),
+        indexable: d.indexable,
+      })),
+  );

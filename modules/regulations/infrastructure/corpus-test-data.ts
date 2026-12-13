@@ -18,6 +18,38 @@ export function newSource(overrides: Partial<CorpusSource> = {}): CorpusSource {
   };
 }
 
+export function newGuideSource(): CorpusSource {
+  return newSource({
+    code: `GUIA-T-${nextNumber()}`,
+    title: 'Guía de prueba para la auditoría interna',
+    kind: 'guide',
+    url: 'https://www.funcionpublica.gov.co/eva_/publicaciones',
+  });
+}
+
+// A version loaded from a PDF file: official version, file and pages, no publisher date.
+export function newGuideVersion(
+  source: CorpusSource,
+  contentSha256 = 'g'.repeat(64),
+): CorpusVersion {
+  return {
+    id: newId(),
+    sourceId: source.id,
+    sourceCode: source.code,
+    contentSha256,
+    rawSha256: 'p'.repeat(64),
+    rawObjectKey: `regulations/${source.code}/${'p'.repeat(64)}.pdf`,
+    retrievedAt: '2026-12-13T15:00:00.000Z',
+    articleCount: 0,
+    officialVersion: '5',
+    sourceFile: 'Guia_V5.pdf',
+    pageCount: 114,
+  };
+}
+
+export const guideSection = (path: string, pages: number[]) =>
+  ({ kind: 'document_section', path, pages }) as const;
+
 export function newVersion(source: CorpusSource, contentSha256 = 'c'.repeat(64)): CorpusVersion {
   return {
     id: newId(),

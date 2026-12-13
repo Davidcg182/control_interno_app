@@ -186,4 +186,11 @@ describe('registerEntityDocument', () => {
     expect(await register()).toEqual({ ok: false, error: 'embedding_unavailable' });
     storedNothing(regulations);
   });
+
+  it('rejects a code shaped like a national guide', async () => {
+    const { regulations, register } = setup();
+
+    expect(await register({ code: 'GUIA-AUD-DAFP' })).toEqual({ ok: false, error: 'invalid_code' });
+    expect(regulations.store.entityDocuments).toEqual([]);
+  });
 });

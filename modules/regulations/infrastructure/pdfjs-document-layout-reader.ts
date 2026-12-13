@@ -37,7 +37,7 @@ const frameKey = (line: PdfLine) => line.text.replace(/\d+/g, '#');
 
 // Header and footer: the same text (page numbers aside) at the same height on half the pages or
 // more, and on two at least.
-function frameLines(pages: readonly PdfPage[]): Set<PdfLine> {
+export function frameLines(pages: readonly PdfPage[]): Set<PdfLine> {
   const needed = Math.max(2, Math.ceil(pages.length / 2));
   const all = pages.flatMap((page) => page.lines.map((line) => ({ page: page.number, line })));
   const repeated = all.filter(
@@ -73,7 +73,7 @@ const columnOf = (run: PdfRun, borders: Borders): LayoutColumn => {
 };
 
 // Same assembly as the worker: a space where the gap between runs shows one.
-function lineOf(page: number, line: PdfLine, runs: readonly PdfRun[], column: LayoutColumn) {
+export function lineOf(page: number, line: PdfLine, runs: readonly PdfRun[], column: LayoutColumn) {
   let text = '';
   let bold = '';
   let inBold = true;

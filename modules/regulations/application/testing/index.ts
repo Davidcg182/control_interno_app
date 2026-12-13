@@ -12,3 +12,4 @@ export {
   statuteLines,
   testDocuments,
 } from './entity-document-fixture.ts';
+export { guideFindingsSection, guideLines, testGuide, testGuideFile } from './guide-fixture.ts';

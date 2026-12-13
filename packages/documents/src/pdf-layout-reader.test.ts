@@ -1,12 +1,16 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { letterSize, makePdf, text } from '../test/make-pdf.ts';
+import { letterSize, makePdf, type PdfPageSpec, text } from '../test/make-pdf.ts';
 import { pdfReadLimits, readPdfLayout } from './pdf-layout-reader.ts';
 
 const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 
-const layoutOf = async (bytes: Uint8Array, limits = pdfReadLimits) => {
-  const result = await readPdfLayout(bytes, limits);
+const layoutOf = async (
+  bytes: Uint8Array,
+  limits = pdfReadLimits,
+  options: { tables?: boolean } = {},
+) => {
+  const result = await readPdfLayout(bytes, limits, options);
   if (!result.ok) throw new Error(result.error);
   return result.value;
 };
@@ -96,6 +100,123 @@ describe('readPdfLayout', () => {
       [1, ['primera página']],
       [2, ['segunda página', 'Página 2 de 2']],
     ]);
+  });
+
+  describe('with tables, reads the rows of a tagged table by its tags', () => {
+    const taggedPage: PdfPageSpec = {
+      artifacts: [text(57, 20, 'Capítulo 3', { size: 6 })],
+      lines: [text(57, 100, 'Párrafo antes de la tabla.'), text(57, 300, 'Párrafo después.')],
+      tables: [
+        {
+          rows: [
+            {
+              header: true,
+              cells: [
+                { x: 57, lines: [{ top: 150, text: 'Atributo' }] },
+                { x: 250, lines: [{ top: 150, text: 'Explicación' }] },
+              ],
+            },
+            {
+              cells: [
+                { x: 57, lines: [{ top: 175, text: 'Preciso' }] },
+                {
+                  x: 250,
+                  lines: [
+                    { top: 175, text: 'No tiene Plan de Mejo-' },
+                    { top: 190, text: 'ramiento asociado' },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+
+    it('gives one line per row, cells joined by " | ", in place, without artifacts', async () => {
+      const pdf = await makePdf([taggedPage]);
+
+      const lines = (await layoutOf(pdf, pdfReadLimits, { tables: true })).pages[0]?.lines ?? [];
+
+      expect(lines.map((l) => [l.text, l.table])).toEqual([
+        ['Párrafo antes de la tabla.', undefined],
+        ['Atributo | Explicación', { header: true }],
+        ['Preciso | No tiene Plan de Mejo- ramiento asociado', { header: false }],
+        ['Párrafo después.', undefined],
+      ]);
+      expect(lines[1]?.top).toBeCloseTo(150, 0);
+    });
+
+    it('reads a rotated cell in the order it was written, with a space at each line end', async () => {
+      const pdf = await makePdf([
+        {
+          tables: [
+            {
+              rows: [
+                {
+                  cells: [
+                    {
+                      x: 100,
+                      rotated: true,
+                      lines: [
+                        { top: 300, text: 'Proceso de' },
+                        { top: 300, text: 'gestión' },
+                      ],
+                    },
+                    { x: 160, rotated: true, lines: [{ top: 300, text: '3 años' }] },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ]);
+
+      const lines = (await layoutOf(pdf, pdfReadLimits, { tables: true })).pages[0]?.lines ?? [];
+
+      expect(lines.map((l) => l.text)).toEqual(['Proceso de gestión | 3 años']);
+    });
+
+    it('reports the size of each run, so a footnote call can be told apart', async () => {
+      const pdf = await makePdf([
+        {
+          lines: [{ x: 57, top: 100, runs: [{ text: 'COSO 2013' }, { text: '3', size: 6 }] }],
+        },
+      ]);
+
+      const [line] = (await layoutOf(pdf)).pages[0]?.lines ?? [];
+
+      expect(line?.runs.map((r) => [r.text, Math.round(r.size)])).toEqual([
+        ['COSO 2013', 11],
+        ['3', 6],
+      ]);
+    });
+
+    it('reads a tagged table line by line, artifacts included, without the option', async () => {
+      const pdf = await makePdf([taggedPage]);
+
+      const lines = (await layoutOf(pdf)).pages[0]?.lines ?? [];
+
+      expect(lines.map((l) => l.text)).toEqual([
+        'Capítulo 3',
+        'Párrafo antes de la tabla.',
+        'Atributo Explicación',
+        'Preciso No tiene Plan de Mejo-',
+        'ramiento asociado',
+        'Párrafo después.',
+      ]);
+      expect(lines.every((l) => l.table === undefined)).toBe(true);
+    });
+
+    it('reads an untagged PDF with the option as it does without it', async () => {
+      const pdf = await makePdf([
+        { lines: [text(57, 100, 'Primera línea'), text(57, 130, 'Segunda línea')] },
+      ]);
+
+      const withTables = await layoutOf(pdf, pdfReadLimits, { tables: true });
+
+      expect(withTables).toEqual(await layoutOf(pdf));
+    });
   });
 
   describe('rejects a hostile file with its reason only (CA2)', () => {

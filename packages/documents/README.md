@@ -10,8 +10,8 @@ y el PDF con Gotenberg llegan en la Fase 1. El porqué: `docs/diseno/008-S0-02-p
 | Entrada | Qué es |
 |---|---|
 | `@app/documents/docx-template-inspector` | `inspectDocxTemplate(bytes)` → árbol neutro de marcadores (`InspectedTag`: `value`, `section`, `inverted_section`, `raw_xml`), SHA-256 y tamaño; o `not_a_docx`, `macro_enabled`, `too_large`, `invalid_template_syntax` (con `issues: [{ id, tag }]`). `inspectionLimits` |
-| `@app/documents/pdf-layout-reader` | `readPdfLayout(bytes, limits?)` → páginas con líneas (`PdfLine`: `top`, `x0`, texto, `boldPrefix`) y sus tramos (`PdfRun`: `x0`, `x1`, texto, `bold`), SHA-256 y tamaño; o `not_a_pdf`, `too_large`, `encrypted`, `too_many_pages`, `no_text`, `timeout`, `unreadable`. `pdfReadLimits` |
-| `@app/documents/testing`, `…/testing/pdf` | `.docx` mínimos en memoria; PDF sintéticos con `pdf-lib` (posición, tamaño y negrita por tramo) |
+| `@app/documents/pdf-layout-reader` | `readPdfLayout(bytes, limits?, { tables? })` → páginas con líneas (`PdfLine`: `top`, `x0`, texto, `boldPrefix`, `fontSize`) y sus tramos (`PdfRun`: `x0`, `x1`, texto, `bold`, `size`), SHA-256 y tamaño; o `not_a_pdf`, `too_large`, `encrypted`, `too_many_pages`, `no_text`, `timeout`, `unreadable`. Con `tables`, en un PDF etiquetado cada fila de tabla es una línea (celdas unidas por `' | '`, `table: { header }`, en el orden de las etiquetas, también si la tabla está rotada) y los artefactos (cabeceras, números de página) quedan fuera; sin etiquetas, lee igual que sin la opción. `pdfReadLimits` |
+| `@app/documents/testing`, `…/testing/pdf` | `.docx` mínimos en memoria; PDF sintéticos con `pdf-lib` (posición, tamaño y negrita por tramo; tablas etiquetadas, celdas rotadas y artefactos) |
 
 Solo lo importa el `infrastructure/` de un módulo: `platform` adapta el inspector a `FormDesignInspector`
 y `regulations` adapta el lector a `DocumentLayoutReader` (columnas de la tabla, encabezado y pie).

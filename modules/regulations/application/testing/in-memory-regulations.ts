@@ -7,6 +7,7 @@ import type { EntityDocument, EntityDocumentVersion } from '../../domain/entity-
 import type {
   ArticleCatalogEntry,
   ArticleTarget,
+  CatalogEntry,
   ReferenceTarget,
 } from '../../domain/references.ts';
 import { paragraphOf, type RegulationText } from '../../domain/regulation-text.ts';
@@ -73,15 +74,27 @@ const dot = (a: readonly number[], b: readonly number[]) =>
 const isArticleTarget = (target: ReferenceTarget): target is ArticleTarget => 'article' in target;
 
 const matchesTarget = (chunk: StoredChunk, code: string, target: ReferenceTarget) =>
-  isArticleTarget(target) &&
+  target.document === code &&
+  (isArticleTarget(target)
+    ? matchesArticle(chunk, target)
+    : chunk.locator.kind === 'document_section' && chunk.locator.path === target.section);
+
+const matchesArticle = (chunk: StoredChunk, target: ArticleTarget) =>
   chunk.locator.kind === 'article' &&
   !chunk.locator.compiledArticle &&
-  target.document === code &&
   chunk.locator.article === target.article &&
   (!target.literal || chunk.locator.literal === target.literal) &&
   (!target.numeral || chunk.locator.numeral === target.numeral);
 
-const catalogEntryOf = (
+const catalogEntryOf = (document: string, chunk: StoredChunk): CatalogEntry[] => {
+  const { locator, indexable } = chunk;
+  if (locator.kind === 'document_section') {
+    return [{ document, section: locator.path, indexable, national: true }];
+  }
+  return locator.kind === 'article' ? [articleEntryOf(document, locator, indexable)] : [];
+};
+
+const articleEntryOf = (
   document: string,
   locator: Extract<StoredChunk['locator'], { kind: 'article' }>,
   indexable: boolean,
@@ -104,7 +117,7 @@ const catalogEntryOf = (
 export function createInMemoryRegulations(
   options: { allowedHosts?: readonly string[]; now?: Date } = {},
 ) {
-  const allowedHosts = options.allowedHosts ?? ['cancilleria.gov.co'];
+  const allowedHosts = options.allowedHosts ?? ['cancilleria.gov.co', 'www.funcionpublica.gov.co'];
   const store = {
     sources: [] as CorpusSource[],
     versions: [] as CorpusVersion[],
@@ -174,6 +187,8 @@ export function createInMemoryRegulations(
     },
     findVersion: (versionId) =>
       Promise.resolve(store.versions.find((v) => v.id === versionId) ?? null),
+    findLatestVersion: (sourceId) =>
+      Promise.resolve(store.versions.filter((v) => v.sourceId === sourceId).at(-1) ?? null),
     listApprovals: (sourceId) =>
       Promise.resolve(store.approvals.filter((a) => a.sourceId === sourceId)),
     saveApproval: (approval) => {
@@ -194,6 +209,9 @@ export function createInMemoryRegulations(
               contentSha256: v.contentSha256,
               retrievedAt: v.retrievedAt,
               ...(v.publisherUpdatedOn ? { publisherUpdatedOn: v.publisherUpdatedOn } : {}),
+              ...(v.officialVersion ? { officialVersion: v.officialVersion } : {}),
+              ...(v.sourceFile ? { sourceFile: v.sourceFile } : {}),
+              ...(v.pageCount ? { pageCount: v.pageCount } : {}),
               articleCount: v.articleCount,
               chunkCount: chunks.length,
               indexableCount: chunks.filter((c) => c.indexable).length,
@@ -222,11 +240,7 @@ export function createInMemoryRegulations(
         effectiveVersions(asOf).flatMap(({ source, approval }) =>
           store.chunks
             .filter((c) => c.versionId === approval.versionId)
-            .flatMap((c) =>
-              c.locator.kind === 'article'
-                ? [catalogEntryOf(source.code, c.locator, c.indexable)]
-                : [],
-            ),
+            .flatMap((c) => catalogEntryOf(source.code, c)),
         ),
       ),
   };
@@ -294,8 +308,9 @@ export function createInMemoryRegulations(
   };
 
   const nationalChunks = (vector: readonly number[], filters: ChunkFilters): RetrievedChunk[] =>
-    effectiveVersions(filters.asOf, filters.documentCodes).flatMap(({ source, approval }) =>
-      store.chunks
+    effectiveVersions(filters.asOf, filters.documentCodes).flatMap(({ source, approval }) => {
+      const version = store.versions.find((v) => v.id === approval.versionId);
+      return store.chunks
         .filter((c) => c.versionId === approval.versionId && c.indexable && c.embedding)
         .filter(
           (c) => !filters.targets || filters.targets.some((t) => matchesTarget(c, source.code, t)),
@@ -306,13 +321,15 @@ export function createInMemoryRegulations(
           documentCode: source.code,
           documentTitle: source.title,
           sourceUrl: source.url,
+          ...(version?.officialVersion ? { officialVersion: version.officialVersion } : {}),
+          ...(version?.sourceFile ? { sourceFile: version.sourceFile } : {}),
           effectiveFrom: approval.effectiveFrom,
           heading: c.heading,
           body: c.body,
           locator: c.locator,
           similarity: dot(vector, c.embedding ?? []),
-        })),
-    );
+        }));
+    });
 
   const entityChunks = (vector: readonly number[], filters: ChunkFilters): RetrievedChunk[] => {
     const { entity, targets, asOf } = filters;

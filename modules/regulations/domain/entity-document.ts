@@ -4,10 +4,10 @@ import { isCalendarDate } from './calendar-date.ts';
 export const entityDocumentKinds = ['procedure', 'statute'] as const;
 export type EntityDocumentKind = (typeof entityDocumentKinds)[number];
 
-// PR-EM-01, EST-AUD-INT. A code shaped like a national norm (LEY-87-1993) is refused: a reference
-// to it must mean the norm.
+// PR-EM-01, EST-AUD-INT. A code shaped like a national norm (LEY-87-1993) or guide (GUIA-…) is
+// refused: a reference to it must mean the national source.
 export const entityDocumentCode = /^[A-Z]{2,5}(-[A-Z0-9]{1,6}){1,3}$/;
-const nationalNorm = /^(LEY|DEC|RES|ACU)-\d/;
+const nationalNorm = /^((LEY|DEC|RES|ACU)-\d|GUIA-)/;
 
 // A procedure or statute of one entity (alcaldía), registered by the operator for it.
 export interface EntityDocument {

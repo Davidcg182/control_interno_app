@@ -76,6 +76,7 @@ import {
   ingestCorpusSource,
   listAvailableRegulations,
   listCorpusCandidates,
+  ingestCorpusFile,
   registerEntityDocument,
   retireCorpusSource,
   retireEntityDocument,
@@ -91,6 +92,7 @@ import {
   createHttpsSourceFetcher,
   createObjectStorageRawSourceStore,
   createPdfjsDocumentLayoutReader,
+  createPdfjsTaggedLayoutReader,
   createPgvectorChunkRetriever,
 } from '@app/regulations/infrastructure';
 import { createGeminiEmbedder, type GeminiEmbedderOptions } from '@app/ai/gemini-embedder';
@@ -334,6 +336,8 @@ export function composeRegulations(
       addCorpusSource({ corpus, fetcher }, input),
     ingestCorpusSource: (input: InputOf<typeof ingestCorpusSource>) =>
       ingestCorpusSource(ingestDeps, input),
+    ingestCorpusFile: (input: InputOf<typeof ingestCorpusFile>) =>
+      ingestCorpusFile({ ...ingestDeps, reader: createPdfjsTaggedLayoutReader() }, input),
     watchCorpusSources: () => watchCorpusSources(ingestDeps),
     listCorpusCandidates: () => listCorpusCandidates({ corpus }),
     approveCorpusVersion: (input: InputOf<typeof approveCorpusVersion>) =>

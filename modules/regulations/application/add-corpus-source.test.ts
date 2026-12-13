@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addCorpusSource } from './add-corpus-source.ts';
-import { createInMemoryRegulations } from './testing/index.ts';
+import { createInMemoryRegulations, testGuide } from './testing/index.ts';
 
 const ley87 = {
   code: 'LEY-87-1993',
@@ -88,6 +88,29 @@ describe('addCorpusSource', () => {
     const { regulations, add } = setup();
 
     expect(await add({ ...ley87, ...overrides })).toEqual({ ok: false, error });
+    expect(regulations.store.sources).toEqual([]);
+  });
+
+  it('registers a national guide, which has neither scope nor compiled decree', async () => {
+    const { regulations, add } = setup();
+
+    const result = await add(testGuide);
+
+    if (!result.ok) throw new Error(result.error);
+    expect(regulations.store.sources).toEqual([
+      { id: result.value.sourceId, ...testGuide, articlePrefixes: [] },
+    ]);
+  });
+
+  it.each([
+    ['invalid_kind', { kind: 'law' }],
+    ['invalid_kind', { code: 'LEY-87-1993' }],
+    ['invalid_article_prefix', { articlePrefixes: ['5.2.'] }],
+    ['invalid_compiles_into', { compilesInto: 'DEC-1083-2015' }],
+  ] as const)('rejects a guide with %s without storing', async (error, overrides) => {
+    const { regulations, add } = setup();
+
+    expect(await add({ ...testGuide, ...overrides })).toEqual({ ok: false, error });
     expect(regulations.store.sources).toEqual([]);
   });
 });

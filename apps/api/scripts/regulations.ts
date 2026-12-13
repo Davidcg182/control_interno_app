@@ -7,6 +7,7 @@ import {
   describeNoSource,
   type EmbeddingModel,
   type SourceFetcher,
+  type WatchReport,
 } from '@app/regulations/application';
 import type { ObjectStorage } from '@app/storage/object-storage';
 import { createS3ObjectStorage } from '@app/storage/s3';
@@ -29,8 +30,8 @@ interface Outcome {
 class UsageError extends Error {}
 
 const usage = [
-  'pnpm regulations:source:add --code LEY-87-1993 --title "Ley 87 de 1993" --kind law|decree --url <https url> [--prefixes 2.2.21.,2.2.22.] [--compiles-into DEC-1083-2015]',
-  'pnpm regulations:ingest --code <code>',
+  'pnpm regulations:source:add --code LEY-87-1993 --title "Ley 87 de 1993" --kind law|decree|guide --url <https url> [--prefixes 2.2.21.,2.2.22.] [--compiles-into DEC-1083-2015]',
+  'pnpm regulations:ingest --code <code> [--file <guide.pdf> --version 5]',
   'pnpm regulations:watch',
   'pnpm regulations:candidates',
   'pnpm regulations:approve --version <uuid> --effective-from YYYY-MM-DD --by "<name>" --note "<why>"',
@@ -92,6 +93,45 @@ function searchLines(result: CorpusSearchResult): string[] {
 
 type Command = (values: Values, deps: Deps) => Promise<Outcome>;
 
+// A guide has no direct link to its file: the operator compares its page with what is loaded.
+function watchLine(r: WatchReport): string {
+  if (r.status === 'failed')
+    return `${r.code}: failed (${r.error}${r.failure ? `: ${r.failure}` : ''})`;
+  if (r.status === 'manual_review') {
+    const loaded = r.versionId
+      ? `loaded ${r.versionId}${r.officialVersion ? `, v${r.officialVersion}` : ''}`
+      : 'nothing loaded';
+    return `${r.code}: manual_review, check ${r.url} (${loaded})`;
+  }
+  return `${r.code}: ${r.status === 'created' ? 'new candidate version' : 'unchanged'} (${r.versionId})`;
+}
+
+const ingestFile: Command = async (values, deps) => {
+  const code = required(values, 'code');
+  const file = required(values, 'file');
+  const officialVersion = required(values, 'version');
+  const sourceFile = basename(file);
+  const result = await compose(deps).ingestCorpusFile({
+    code,
+    officialVersion,
+    sourceFile,
+    bytes: new Uint8Array(await readFile(file)),
+  });
+  if (!result.ok) {
+    return rejected('failure' in result ? `${result.error}: ${result.failure}` : result.error);
+  }
+  const v = result.value;
+  return {
+    exitCode: 0,
+    lines: [
+      v.status === 'unchanged'
+        ? `${code}: unchanged (${v.versionId})`
+        : `${code}: new candidate version ${v.versionId} (v${officialVersion}, ${sourceFile}), ` +
+          `${String(v.pageCount)} pages, ${String(v.chunkCount)} chunks (${String(v.indexableCount)} indexable)`,
+    ],
+  };
+};
+
 const compose = (deps: Deps) =>
   composeRegulations(deps.db, deps.objectStorage, deps.embedder, deps.fetcher);
 
@@ -116,6 +156,7 @@ const commands: Record<string, Command> = {
   },
 
   ingest: async (values, deps) => {
+    if (values.file !== undefined) return ingestFile(values, deps);
     const code = required(values, 'code');
     const result = await compose(deps).ingestCorpusSource({ code });
     if (!result.ok) {
@@ -135,11 +176,7 @@ const commands: Record<string, Command> = {
 
   watch: async (_values, deps) => {
     const report = await compose(deps).watchCorpusSources();
-    const lines = report.map((r) =>
-      r.status === 'failed'
-        ? `${r.code}: failed (${r.error}${r.failure ? `: ${r.failure}` : ''})`
-        : `${r.code}: ${r.status === 'created' ? 'new candidate version' : 'unchanged'} (${r.versionId})`,
-    );
+    const lines = report.map(watchLine);
     return { exitCode: report.some((r) => r.status === 'failed') ? 1 : 0, lines };
   },
 
@@ -151,8 +188,11 @@ const commands: Record<string, Command> = {
       lines: candidates.map(
         (c) =>
           `${c.versionId} ${c.sourceCode} retrieved ${c.retrievedAt}` +
-          `${c.publisherUpdatedOn ? `, publisher updated ${c.publisherUpdatedOn}` : ''}: ` +
-          `${String(c.articleCount)} articles, ${String(c.chunkCount)} chunks (${String(c.indexableCount)} indexable), ` +
+          (c.publisherUpdatedOn ? `, publisher updated ${c.publisherUpdatedOn}` : '') +
+          (c.officialVersion
+            ? `, v${c.officialVersion} from ${c.sourceFile ?? ''}, ${String(c.pageCount)} pages: `
+            : `: ${String(c.articleCount)} articles, `) +
+          `${String(c.chunkCount)} chunks (${String(c.indexableCount)} indexable), ` +
           `sha256 ${c.contentSha256}`,
       ),
     };

@@ -129,10 +129,11 @@ imprime la clave.
 
 | Comando | Qué hace |
 |---|---|
-| `pnpm regulations:source:add --code DEC-1083-2015 --title "Decreto 1083 de 2015" --kind decree --url <https> [--prefixes 2.2.21.,2.2.22.] [--compiles-into DEC-1083-2015]` | Registra una norma (idempotente) |
-| `pnpm regulations:ingest --code <código>` | Descarga, analiza y guarda una versión candidata con sus vectores, o responde `unchanged` |
-| `pnpm regulations:watch` | `ingest` de todas las normas; una que falla no detiene las demás |
-| `pnpm regulations:candidates` | Versiones sin aprobar, con conteos y *hash* |
+| `pnpm regulations:source:add --code DEC-1083-2015 --title "Decreto 1083 de 2015" --kind law\|decree\|guide --url <https> [--prefixes 2.2.21.,2.2.22.] [--compiles-into DEC-1083-2015]` | Registra una norma o una guía (idempotente; una guía, sin `--prefixes` ni `--compiles-into`) |
+| `pnpm regulations:ingest --code <código>` | Descarga, analiza y guarda una versión candidata con sus vectores, o responde `unchanged`; sobre una guía, `Rejected: source_needs_file` |
+| `pnpm regulations:ingest --code GUIA-AUD-DAFP --file <guía.pdf> --version 5` | Lee el PDF de una guía y guarda una versión candidata con su versión oficial, el archivo y sus secciones, o responde `unchanged`; sobre una ley o decreto, `Rejected: source_needs_url` |
+| `pnpm regulations:watch` | `ingest` de todas las normas; una que falla no detiene las demás. Una guía no se descarga: `manual_review, check <url> (loaded <versión>, v5)` para que el operador compare la página con lo cargado |
+| `pnpm regulations:candidates` | Versiones sin aprobar, con conteos y *hash* (de una guía, versión oficial, archivo y páginas) |
 | `pnpm regulations:approve --version <uuid> --effective-from AAAA-MM-DD --by "<nombre>" --note "<motivo>"` | Vuelve vigente una versión desde esa fecha |
 | `pnpm regulations:source:retire --code <código> --retired-from AAAA-MM-DD --by "<nombre>" --note "<motivo>"` | Retira una norma desde esa fecha (repetirlo con la misma fecha: `already retired`) |
 | `pnpm regulations:document:register --entity <uuid> --code PR-EM-01 --title "<título>" --kind procedure\|statute --version 09 --effective-from AAAA-MM-DD --by "<nombre>" --note "<motivo>" --file <documento.pdf>` | Lee el PDF, guarda la copia y registra la versión con sus secciones y vectores, o responde `unchanged`; un PDF inválido es `Rejected: read_failed: <motivo>` |
@@ -153,6 +154,13 @@ Alta del corpus base (Cancillería, `https://cancilleria.gov.co/sites/default/fi
 de 2017, 1499 de 2017 y 338 de 2019 (`decreto_0648_2017.htm`, `decreto_1499_2017.htm`,
 `decreto_0338_2019.htm`, con `--compiles-into DEC-1083-2015`). Después `ingest` de cada uno, revisar
 `candidates`, `approve` y `pnpm evaluation:retrieval`.
+
+Guía del DAFP (F0-14, `docs/diseno/018-F0-14-guia-dafp-corpus.md`): `source:add --code GUIA-AUD-DAFP --title
+"Guía del DAFP para la gestión estratégica de la auditoría interna" --kind guide --url
+https://www.funcionpublica.gov.co/eva_/publicaciones`; `ingest --file
+Guia_Gestion_Estrategica_Auditoria_Interna_V5.pdf --version 5`; revisar la candidata (títulos, tablas, sin
+vector en portada y anexos) antes de `approve --effective-from 2026-07-01`; recalibrar con
+`pnpm evaluation:retrieval --entity`.
 
 ## Errores
 

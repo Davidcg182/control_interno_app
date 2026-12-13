@@ -5,11 +5,7 @@ import type { CorpusSource } from '../domain/corpus-source.ts';
 import type { CorpusVersion, CorpusVersionApproval } from '../domain/corpus-version.ts';
 import type { DocumentChunk, LayoutLine } from '../domain/document-layout.ts';
 import type { EntityDocument, EntityDocumentVersion } from '../domain/entity-document.ts';
-import type {
-  ArticleCatalogEntry,
-  ReferenceTarget,
-  SectionCatalogEntry,
-} from '../domain/references.ts';
+import type { CatalogEntry, ReferenceTarget, SectionCatalogEntry } from '../domain/references.ts';
 import type { RegulationText } from '../domain/regulation-text.ts';
 import type { Retirement } from '../domain/retirement.ts';
 
@@ -80,6 +76,9 @@ export interface CorpusCandidate {
   readonly contentSha256: string;
   readonly retrievedAt: string;
   readonly publisherUpdatedOn?: string;
+  readonly officialVersion?: string;
+  readonly sourceFile?: string;
+  readonly pageCount?: number;
   readonly articleCount: number;
   readonly chunkCount: number;
   readonly indexableCount: number;
@@ -93,13 +92,15 @@ export interface CorpusRepository {
   // One transaction: the version, its chunks and their vectors, or nothing.
   saveVersion(version: CorpusVersion, chunks: readonly StoredChunk[], model: string): Promise<void>;
   findVersion(versionId: string): Promise<CorpusVersion | null>;
+  // The last version stored for the source, approved or not.
+  findLatestVersion(sourceId: string): Promise<CorpusVersion | null>;
   listApprovals(sourceId: string): Promise<CorpusVersionApproval[]>;
   saveApproval(approval: CorpusVersionApproval): Promise<void>;
   listCandidates(): Promise<CorpusCandidate[]>;
   listRetirements(sourceId: string): Promise<Retirement[]>;
   saveRetirement(retirement: Retirement): Promise<void>;
-  // Article locators of the versions effective on asOf, for the reference reader.
-  catalogEntries(filters: { asOf: string }): Promise<ArticleCatalogEntry[]>;
+  // Article and guide-section locators of the versions effective on asOf, for the reference reader.
+  catalogEntries(filters: { asOf: string }): Promise<CatalogEntry[]>;
   // Sources whose last event on or before asOf is a retirement.
   retiredAt(filters: { asOf: string }): Promise<RetiredSource[]>;
   listEffectiveSources(filters: { asOf: string }): Promise<CorpusSource[]>;

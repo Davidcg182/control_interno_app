@@ -697,7 +697,7 @@
     "group": "calibration",
     "text": "Ley 1474 de 2011 artículo 9",
     "expected": [],
-    "reason": "Norma fuera del corpus (la Ley 87 y el 2.2.21.4.9 solo la mencionan). El corpus no tiene el texto de la Ley 1474; el 2.2.21.4.7 y el 2.2.21.4.9 solo la mencionan."
+    "reason": "Norma fuera del corpus (la Ley 87 y el 2.2.21.4.9 solo la mencionan). El corpus no tiene el texto de la Ley 1474; el 2.2.21.4.7 y el 2.2.21.4.9 solo la mencionan. La Guía (5.2.3 y Tabla 15) parafrasea el artículo 9 de la Ley 1474, pero el texto de la norma no está en el corpus."
   },
   {
     "id": "N05",
@@ -730,14 +730,6 @@
     "text": "¿Cómo se elabora el estudio previo de una licitación pública?",
     "expected": [],
     "reason": "Tema fuera del corpus (contratación)."
-  },
-  {
-    "id": "N09",
-    "type": "no-answer",
-    "group": "validation",
-    "text": "¿Cuáles son las tres líneas de defensa del MIPG?",
-    "expected": [],
-    "reason": "Tema vecino fuera del corpus (Decreto 1499 y Manual del MIPG)."
   },
   {
     "id": "N10",
@@ -1202,5 +1194,274 @@
     "text": "¿Cuál es el horario de atención al público de la oficina de control interno?",
     "expected": [],
     "reason": "Ni el corpus ni los documentos de la entidad lo fijan."
+  },
+  {
+    "id": "E24",
+    "type": "exact",
+    "group": "calibration",
+    "text": "numeral 5.2.4 de la Guía del DAFP",
+    "expected": [
+      {
+        "document": "GUIA-AUD-DAFP",
+        "section": "Capítulo 5. Dominio V- Desempeño de los servicios de auditoría interna › 5.2. Fase 3: Ejecución (desempeño) de la auditoría interna basada en riesgos › 5.2.4. Análisis, evaluación y documentación de los hallazgos de auditoría"
+      }
+    ],
+    "reason": "Referencia a un numeral de la Guía (F0-14): la resuelve el lector de referencias por el camino de la sección."
+  },
+  {
+    "id": "E25",
+    "type": "exact",
+    "group": "validation",
+    "text": "¿Qué dice el numeral 3.1 de la Guía?",
+    "expected": [
+      {
+        "document": "GUIA-AUD-DAFP",
+        "section": "Capítulo 3. Dominio III - Gobierno de la Función de Auditoría Interna › 3.1. Mandato y estatuto de auditoría interna"
+      }
+    ],
+    "reason": "Referencia a un numeral de la Guía (F0-14), con \"la Guía\" sola: hay una sola guía cargada."
+  },
+  {
+    "id": "E26",
+    "type": "exact",
+    "group": "calibration",
+    "text": "sección 4.3 de la Guía de auditoría",
+    "expected": [
+      {
+        "document": "GUIA-AUD-DAFP",
+        "section": "Capítulo 4. Dominio IV- Gestión estratégica de la función de auditoría interna › 4.3. Evaluación de calidad y medición del desempeño"
+      }
+    ],
+    "reason": "Referencia a una sección de la Guía (F0-14) con el nombre \"Guía de auditoría\"."
+  },
+  {
+    "id": "E27",
+    "type": "exact",
+    "group": "validation",
+    "text": "numeral 5.2.1 de la Guía del DAFP",
+    "expected": [
+      {
+        "document": "GUIA-AUD-DAFP",
+        "section": "Capítulo 5. Dominio V- Desempeño de los servicios de auditoría interna › 5.2. Fase 3: Ejecución (desempeño) de la auditoría interna basada en riesgos › 5.2.1. Reunión de inicio o apertura"
+      }
+    ],
+    "reason": "Referencia a un numeral de la Guía (F0-14)."
+  },
+  {
+    "id": "S58",
+    "type": "semantic",
+    "group": "calibration",
+    "text": "¿Qué criterios se valoran para analizar la criticidad de las unidades auditables del universo de auditoría?",
+    "expected": [
+      {
+        "document": "GUIA-AUD-DAFP",
+        "section": "Capítulo 4. Dominio IV- Gestión estratégica de la función de auditoría interna › 4.2. Fase 1: Planeación anual de auditoría interna › Paso 3: Definición y valoración de los criterios de priorización"
+      },
+      {
+        "document": "PR-EM-01",
+        "section": "5. CONTENIDO › Actividad 1 «Programar las Auditorías»"
+      }
+    ],
+    "reason": "Guía, Paso 3 y su Tabla 18 (sección hija): nivel de riesgo inherente, última auditoría, resultados de indicadores, planes de mejoramiento, recurrencia de hallazgos, impacto en presupuesto y objetivos, intereses de la Alta Dirección. También PR-EM-01, actividad 1, que lista los criterios para programar las auditorías (revisión independiente)."
+  },
+  {
+    "id": "S59",
+    "type": "semantic",
+    "group": "validation",
+    "text": "¿Qué atributos de calidad debe cumplir el informe de auditoría interna?",
+    "expected": [
+      {
+        "document": "GUIA-AUD-DAFP",
+        "section": "Capítulo 5. Dominio V- Desempeño de los servicios de auditoría interna › 5.3. Fase 4: Comunicación de los resultados de la auditoría interna basada en riesgos › 5.3.2. Informe de auditoría › Tabla 27. Atributos de calidad del informe de auditoría interna basada en riesgos"
+      }
+    ],
+    "reason": "Respuesta en una tabla: Guía, Tabla 27 \"Atributo | Explicación\": preciso, objetivo, claro, conciso… El cuerpo de 5.3.2 también lo dice (Norma 11.2), pero citarlo aceptaría las Tablas 25 y 26: un acierto en ese cuerpo cuenta como fallo."
+  },
+  {
+    "id": "S60",
+    "type": "semantic",
+    "group": "calibration",
+    "text": "¿En qué se diferencia el informe ejecutivo del informe detallado de auditoría?",
+    "expected": [
+      {
+        "document": "GUIA-AUD-DAFP",
+        "section": "Capítulo 5. Dominio V- Desempeño de los servicios de auditoría interna › 5.3. Fase 4: Comunicación de los resultados de la auditoría interna basada en riesgos › 5.3.2. Informe de auditoría › Tabla 26. Principales diferencias entre el informe ejecutivo y el informe detallado"
+      },
+      {
+        "document": "GUIA-AUD-DAFP",
+        "section": "Capítulo 5. Dominio V- Desempeño de los servicios de auditoría interna › 5.3. Fase 4: Comunicación de los resultados de la auditoría interna basada en riesgos › 5.3.2. Informe de auditoría › Tabla 25. Características mínimas del informe ejecutivo y del informe detallado de auditoría"
+      }
+    ],
+    "reason": "Respuesta en una tabla: Guía, Tabla 26 (nivel de desarrollo de hallazgos, objetivo, audiencia de cada informe) y Tabla 25 (características mínimas de cada uno)."
+  },
+  {
+    "id": "S61",
+    "type": "semantic",
+    "group": "validation",
+    "text": "¿Qué principios debe cumplir la información que se solicita y recopila en una auditoría interna basada en riesgos?",
+    "expected": [
+      {
+        "document": "GUIA-AUD-DAFP",
+        "section": "Capítulo 5. Dominio V- Desempeño de los servicios de auditoría interna › 5.2. Fase 3: Ejecución (desempeño) de la auditoría interna basada en riesgos › 5.2.2. Solicitud y recopilación de información"
+      }
+    ],
+    "reason": "Respuesta en una tabla: Guía 5.2.2 y su Figura 22, una tabla etiquetada: suficiente, confiable, relevante y útil."
+  },
+  {
+    "id": "S62",
+    "type": "semantic",
+    "group": "calibration",
+    "text": "¿Qué tipo de unidades auditables conforman el universo de auditoría?",
+    "expected": [
+      {
+        "document": "GUIA-AUD-DAFP",
+        "section": "Capítulo 4. Dominio IV- Gestión estratégica de la función de auditoría interna › 4.2. Fase 1: Planeación anual de auditoría interna › Paso 2: Identificación y conformación de las unidades auditables (universo de auditoría)"
+      }
+    ],
+    "reason": "Guía, Paso 2: \"Las unidades auditables son todos los macroprocesos, procesos, procedimientos, sistemas de información, planes, programas, proyectos…\"."
+  },
+  {
+    "id": "S63",
+    "type": "semantic",
+    "group": "validation",
+    "text": "¿Cómo se ajusta el alcance del plan anual de auditoría a los recursos disponibles de la oficina de control interno?",
+    "expected": [
+      {
+        "document": "GUIA-AUD-DAFP",
+        "section": "Capítulo 4. Dominio IV- Gestión estratégica de la función de auditoría interna › 4.2. Fase 1: Planeación anual de auditoría interna › Paso 4: Análisis de la disponibilidad de recursos"
+      }
+    ],
+    "reason": "Guía, Paso 4 y su Tabla 21: \"corresponde determinar el alcance posible con fundamento en los recursos…\"."
+  },
+  {
+    "id": "S64",
+    "type": "semantic",
+    "group": "calibration",
+    "text": "¿Qué debe evaluar el jefe de control interno frente a las afectaciones a la independencia de la auditoría interna?",
+    "expected": [
+      {
+        "document": "GUIA-AUD-DAFP",
+        "section": "Capítulo 3. Dominio III - Gobierno de la Función de Auditoría Interna › 3.2. Afectaciones reales o potenciales a la independencia de la función de auditoría interna"
+      }
+    ],
+    "reason": "Guía 3.2: \"El jefe de control interno debe evaluar si se han producido afectaciones a la independencia… si estas afectaciones son potenciales, o percibidas\"."
+  },
+  {
+    "id": "S65",
+    "type": "semantic",
+    "group": "validation",
+    "text": "¿Qué atributos se evalúan en el diseño de un control durante la planificación de la auditoría?",
+    "expected": [
+      {
+        "document": "GUIA-AUD-DAFP",
+        "section": "Capítulo 5. Dominio V- Desempeño de los servicios de auditoría interna › 5.1. Fase 2: Planificación de la auditoría con base en riesgos › 5.1.2. Evaluación de riesgos y controles (en su fase de diseño)"
+      }
+    ],
+    "reason": "Guía 5.1.2 y su Tabla 23 \"Lista de atributos objeto de evaluación en el diseño de controles\"."
+  },
+  {
+    "id": "S66",
+    "type": "semantic",
+    "group": "calibration",
+    "text": "¿Qué evaluaciones incluye el programa de aseguramiento y mejora de la calidad de la auditoría interna?",
+    "expected": [
+      {
+        "document": "GUIA-AUD-DAFP",
+        "section": "Capítulo 4. Dominio IV- Gestión estratégica de la función de auditoría interna › 4.3. Evaluación de calidad y medición del desempeño"
+      }
+    ],
+    "reason": "Guía 4.3 (supervisión continua, autoevaluaciones periódicas, evaluaciones externas) y su Tabla 22 \"Evaluaciones del Programa de Aseguramiento y Mejora de la Calidad (PAMC)\"."
+  },
+  {
+    "id": "S67",
+    "type": "semantic",
+    "group": "validation",
+    "text": "¿Qué actividades de asesoría técnica puede realizar la oficina de control interno sin comprometer su independencia?",
+    "expected": [
+      {
+        "document": "GUIA-AUD-DAFP",
+        "section": "Capítulo 1. Dominio I - Propósito de la auditoría interna › Asesoramiento técnico"
+      }
+    ],
+    "reason": "Guía, Capítulo 1, \"Asesoramiento técnico\": \"puede realizar ejercicios de asesoría técnica, siempre que no comprometa su independencia y objetividad, tales como…\"."
+  },
+  {
+    "id": "S68",
+    "type": "semantic",
+    "group": "calibration",
+    "text": "¿Cómo se evalúan y documentan los hallazgos de auditoría interna?",
+    "expected": [
+      {
+        "document": "GUIA-AUD-DAFP",
+        "section": "Capítulo 5. Dominio V- Desempeño de los servicios de auditoría interna › 5.2. Fase 3: Ejecución (desempeño) de la auditoría interna basada en riesgos › 5.2.4. Análisis, evaluación y documentación de los hallazgos de auditoría"
+      }
+    ],
+    "reason": "Guía 5.2.4: el hallazgo es la diferencia entre el criterio y la condición; la norma 14.3 dice cómo evaluarlos."
+  },
+  {
+    "id": "S69",
+    "type": "semantic",
+    "group": "validation",
+    "text": "¿Qué se comunica a los auditados durante el trabajo, antes del informe final de auditoría?",
+    "expected": [
+      {
+        "document": "GUIA-AUD-DAFP",
+        "section": "Capítulo 5. Dominio V- Desempeño de los servicios de auditoría interna › 5.3. Fase 4: Comunicación de los resultados de la auditoría interna basada en riesgos › 5.3.1. Reuniones preliminares o previas"
+      },
+      {
+        "document": "PR-EM-01",
+        "section": "5. CONTENIDO › Actividad 9 «Elaborar y enviar informe preliminar»"
+      },
+      {
+        "document": "PR-EM-01",
+        "section": "5. CONTENIDO › Actividad 8 «Realizar la Reunión de Cierre»"
+      }
+    ],
+    "reason": "Guía 5.3.1: la comunicación de resultados es concomitante al trabajo (Norma 13.1); una vez documentados, los hallazgos se comunican en reuniones previas. También PR-EM-01, actividad 9 (informe preliminar al auditado, cinco días hábiles para controvertir) y actividad 8 (reunión de cierre con los hallazgos) (revisión independiente)."
+  },
+  {
+    "id": "S70",
+    "type": "semantic",
+    "group": "calibration",
+    "text": "¿Cuáles son las tres líneas de defensa del MIPG?",
+    "expected": [
+      {
+        "document": "GUIA-AUD-DAFP",
+        "section": "Marco de referencia relacionado con el Sistema de Control Interno y el Marco Internacional para la práctica profesional de Auditoría Interna › B. Modelo Estándar de Control Interno (MECI) – Dimensión 6 en el marco del Modelo Integrado de Planeación y Gestión (MIPG)"
+      }
+    ],
+    "reason": "Antes N09 (sin respuesta): con la Guía tiene respuesta. Guía, marco B: \"una línea estratégica y tres líneas de aseguramiento, que se adapta a partir del Modelo de las Tres Líneas\" y sus subsecciones (Evaluación y aseguramiento, Coordinación y alineación, Tabla 1)."
+  },
+  {
+    "id": "N20",
+    "type": "no-answer",
+    "group": "validation",
+    "text": "¿Cómo se calcula la depreciación de la propiedad, planta y equipo de una entidad pública?",
+    "expected": [],
+    "reason": "Repone a N09 en validación. Tema contable: ni el corpus, la Guía incluida, ni los documentos de la entidad lo tratan."
+  },
+  {
+    "id": "N21",
+    "type": "no-answer",
+    "group": "calibration",
+    "text": "¿Cuál es el número mínimo de auditorías que debe incluir el plan anual de auditoría?",
+    "expected": [],
+    "reason": "Vecina de la Guía: el plan anual se prioriza por riesgos y recursos (Pasos 3-5), sin un mínimo de auditorías."
+  },
+  {
+    "id": "N22",
+    "type": "no-answer",
+    "group": "calibration",
+    "text": "¿Qué puntaje mínimo debe obtener la oficina de control interno en la evaluación externa de calidad?",
+    "expected": [],
+    "reason": "Vecina de la Guía: 4.3 y la Tabla 22 tratan las evaluaciones externas sin un puntaje mínimo."
+  },
+  {
+    "id": "N23",
+    "type": "no-answer",
+    "group": "validation",
+    "text": "¿Cuánto se paga de honorarios a un auditor externo contratado por la entidad?",
+    "expected": [],
+    "reason": "Ni el corpus ni los documentos de la entidad fijan honorarios."
   }
 ]

@@ -201,12 +201,14 @@ Por qué y cómo se usan: `modules/regulations/README.md`.
 | Español | Código | Nota |
 |---|---|---|
 | Fuente oficial de una norma | `CorpusSource` (tabla `corpus_sources`) | Código (`LEY-87-1993`, `DEC-1083-2015`), título, tipo, URL oficial (https), alcance y decreto en el que se compila |
-| Tipo de norma | `CorpusSourceKind`: `law`, `decree` |  |
+| Tipo de norma | `CorpusSourceKind`: `law`, `decree`, `guide` | `guide`: una guía nacional que entra por archivo PDF, no por URL (código `GUIA-…`) |
+| Guía del DAFP | `GUIA-AUD-DAFP` | Guía para la gestión estratégica de la auditoría interna (v5, julio de 2026); se elige por auditoría como una norma |
 | Alcance por prefijo de artículo | `articlePrefixes` (`article_prefixes`) | Solo entran los artículos que empiezan así (`2.2.21.`); vacío = todos |
 | Decreto en el que se compila | `compilesInto` (`compiles_into`) | Código de otra fuente: los segmentos que la modifican se guardan como redirección, sin vector |
 | Versión del texto de una fuente | `CorpusVersion` (tabla `corpus_versions`) | Inmutable; única por fuente y `contentSha256`. Sin aprobación es candidata |
 | *Hash* del texto normalizado / del original | `contentSha256`, `rawSha256` | El primero detecta el cambio; el segundo identifica la copia del original |
-| Copia del original | `rawObjectKey` | `regulations/<code>/<rawSha256>.html` en el almacenamiento de objetos |
+| Copia del original | `rawObjectKey` | `regulations/<code>/<rawSha256>.html` (`.pdf` para una guía) en el almacenamiento de objetos |
+| Versión oficial, archivo y páginas de una guía | `officialVersion`, `sourceFile`, `pageCount` (`corpus_versions`) | Solo de las fuentes que entran por archivo |
 | Fecha de consulta / de actualización del publicador | `retrievedAt`, `publisherUpdatedOn` |  |
 | Aprobación de una versión | `CorpusVersionApproval` (tabla `corpus_version_approvals`) | `effectiveFrom`, `approvedBy` (texto hasta F0-16) y `note`; inmutable, una por versión |
 | Fecha de la consulta | `asOf` | `YYYY-MM-DD`; por defecto, hoy en Colombia |
@@ -224,7 +226,11 @@ Por qué y cómo se usan: `modules/regulations/README.md`.
 | Analizador del texto publicado | `RegulationParser` | Puerto; adaptador del marcado del normograma (`avance-juridico-parser`) |
 | Almacén de originales | `RawSourceStore` | Puerto; adaptador sobre `ObjectStorage` |
 | Repositorio del corpus | `CorpusRepository` | Puerto; adaptador Drizzle |
-| Casos de uso del corpus | `addCorpusSource`, `ingestCorpusSource`, `watchCorpusSources`, `listCorpusCandidates`, `approveCorpusVersion`, `retireCorpusSource`, `searchCorpus` | Del operador por comandos (`pnpm regulations:*`) |
+| Ingerir una guía desde su PDF | `ingestCorpusFile` | Crea una candidata como `ingestCorpusSource`; una ley o un decreto → `source_needs_url`, y `ingestCorpusSource` sobre una guía → `source_needs_file` |
+| Fragmentar una guía | `chunkGuide` | Por título (tamaño de letra y forma del bloque) y una tabla por fragmento (`… › Tabla N`) |
+| Aviso de revisión manual | `manual_review` | Lo que `watch` informa de una guía: no se descarga, el operador revisa la URL y compara con la versión cargada |
+| Lector etiquetado | `createPdfjsTaggedLayoutReader`, `readPdfLayout(…, { tables: true })` | Lee las filas de las tablas por las etiquetas `TR`/`TD` del PDF; `LayoutLine.table` y `fontSize` |
+| Casos de uso del corpus | `addCorpusSource`, `ingestCorpusSource`, `ingestCorpusFile`, `watchCorpusSources`, `listCorpusCandidates`, `approveCorpusVersion`, `retireCorpusSource`, `searchCorpus` | Del operador por comandos (`pnpm regulations:*`) |
 | Retiro con fecha | `Retirement` (tablas `corpus_source_retirements`, `entity_document_retirements`) | `retiredFrom`, `retiredBy` (texto hasta F0-16) y `note`; desde esa fecha la fuente no sale en la búsqueda. Una aprobación o un registro posterior la reactiva |
 | Lo vigente en una fecha | `effectiveAt` | Último evento (aprobación, registro o retiro) ≤ `asOf`; si es un retiro, nada. Reemplaza a `effectiveVersionAt` |
 | Normas disponibles | `listAvailableRegulations` | Códigos y títulos de las fuentes nacionales vigentes en `asOf` |

@@ -129,6 +129,7 @@ const regulationsEnvironmentSchema = objectStorageEnvironmentSchema.extend({
   CORPUS_SOURCE_HOSTS: hostList.default([
     'cancilleria.gov.co',
     'funcionpublica.gov.co',
+    'www.funcionpublica.gov.co',
     'secretariasenado.gov.co',
   ]),
 });

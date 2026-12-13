@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { RegulationText } from '../domain/regulation-text.ts';
 import { newId } from '@app/kernel/id';
+import { addCorpusSource } from './add-corpus-source.ts';
 import { approveCorpusVersion } from './approve-corpus-version.ts';
+import { ingestCorpusFile } from './ingest-corpus-file.ts';
 import { ingestCorpusSource } from './ingest-corpus-source.ts';
 import { registerEntityDocument } from './register-entity-document.ts';
 import { retireCorpusSource } from './retire-corpus-source.ts';
@@ -9,6 +11,8 @@ import { retireEntityDocument } from './retire-entity-document.ts';
 import type { CorpusRetrievalProfile } from './retrieval-profile.ts';
 import { searchCorpus } from './search-corpus.ts';
 import {
+  guideFindingsSection,
+  guideLines,
   type InMemoryRegulations,
   layoutBytes,
   plantCandidates,
@@ -16,6 +20,8 @@ import {
   regulationText,
   statuteLines,
   testDocuments,
+  testGuide,
+  testGuideFile,
   testSources,
 } from './testing/index.ts';
 
@@ -489,5 +495,83 @@ describe('searchCorpus with the entity scope', () => {
         reason: { code: 'retired', document: 'PR-EM-01', retiredFrom: '2027-01-01' },
       },
     });
+  });
+});
+
+describe('searchCorpus with the Guide', () => {
+  async function guideSetup() {
+    const { regulations, search } = await setup();
+    await addCorpusSource(regulations.deps, testGuide);
+    const ingested = await ingestCorpusFile(regulations.deps, {
+      code: testGuide.code,
+      ...testGuideFile,
+      bytes: layoutBytes(guideLines, 114),
+    });
+    if (!ingested.ok) throw new Error(ingested.error);
+    const approved = await approveCorpusVersion(regulations.deps, {
+      versionId: ingested.value.versionId,
+      effectiveFrom: '2026-07-01',
+      approvedBy: 'Operador',
+      note: 'Versión 5',
+    });
+    if (!approved.ok) throw new Error(approved.error);
+    const chosen = { documentCodes: ['LEY-87-1993', testGuide.code] };
+    return { search, chosen, versionId: ingested.value.versionId };
+  }
+
+  it('puts the section a numeral names first, cited by title, version, path, pages, URL and file (CA4, CA5)', async () => {
+    const { search, chosen, versionId } = await guideSetup();
+
+    const [first] = sourceOf(await search('numeral 5.2.4 de la Guía', chosen));
+
+    expect(first?.viaReference).toBe(true);
+    expect(first?.citation).toEqual({
+      documentCode: testGuide.code,
+      documentTitle: testGuide.title,
+      versionId,
+      effectiveFrom: '2026-07-01',
+      officialVersion: '5',
+      sourceUrl: testGuide.url,
+      sourceFile: testGuideFile.sourceFile,
+      locator: { kind: 'document_section', path: guideFindingsSection, pages: [3] },
+      quote: 'Cada hallazgo se documenta con su condición, criterio, causa y efecto.',
+      text: `${testGuide.title} v5, ${guideFindingsSection}, p. 3`,
+    });
+  });
+
+  it('answers missing_section for a numeral it lacks and outside_selection when not chosen (CA5)', async () => {
+    const { search, chosen } = await guideSetup();
+
+    expect(await search('numeral 9.9 de la Guía', chosen)).toMatchObject({
+      ok: true,
+      value: {
+        outcome: 'no_source',
+        reason: { code: 'missing_section', document: testGuide.code, section: '9.9' },
+      },
+    });
+    expect(
+      await search('numeral 5.2.4 de la Guía', { documentCodes: ['LEY-87-1993'] }),
+    ).toMatchObject({
+      ok: true,
+      value: {
+        outcome: 'no_source',
+        reason: { code: 'outside_selection', document: testGuide.code },
+      },
+    });
+  });
+
+  it('finds the Guide by meaning, but never before its effective date (CA5)', async () => {
+    const { search, chosen } = await guideSetup();
+    const query = 'hallazgo condición criterio causa efecto';
+
+    const effective = sourceOf(await search(query, chosen));
+    const before = await search(query, { ...chosen, asOf: '2026-06-30' });
+
+    expect(effective[0]?.citation.documentCode).toBe(testGuide.code);
+    expect(
+      before.ok && before.value.outcome === 'source'
+        ? before.value.results.map((r) => r.citation.documentCode)
+        : [],
+    ).not.toContain(testGuide.code);
   });
 });

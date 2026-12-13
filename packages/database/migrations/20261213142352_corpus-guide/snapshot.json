@@ -1,0 +1,213 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "ba9cf848-be7f-41c0-885e-4d5f2e0de382",
+  "prevIds": ["eba3de67-9065-4c6d-8b3a-caf4f6613c9d"],
+  "footprints": [
+    {
+      "statementType": "alter_enum",
+      "statementTarget": ["enum", "public", "corpus_locator_kind"],
+      "writes": ["s|enum|public.corpus_locator_kind"],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "alter_enum",
+      "statementTarget": ["enum", "public", "corpus_source_kind"],
+      "writes": ["s|enum|public.corpus_source_kind"],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "corpus_chunks", "path"],
+      "writes": [
+        "s|col|public.corpus_chunks.path",
+        "n|col|public.corpus_chunks.path",
+        "e|col|public.corpus_chunks.path"
+      ],
+      "reads": ["n|tbl|public.corpus_chunks", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "corpus_chunks", "pages"],
+      "writes": [
+        "s|col|public.corpus_chunks.pages",
+        "n|col|public.corpus_chunks.pages",
+        "e|col|public.corpus_chunks.pages"
+      ],
+      "reads": ["n|tbl|public.corpus_chunks", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "corpus_versions", "official_version"],
+      "writes": [
+        "s|col|public.corpus_versions.official_version",
+        "n|col|public.corpus_versions.official_version",
+        "e|col|public.corpus_versions.official_version"
+      ],
+      "reads": ["n|tbl|public.corpus_versions", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "corpus_versions", "source_file"],
+      "writes": [
+        "s|col|public.corpus_versions.source_file",
+        "n|col|public.corpus_versions.source_file",
+        "e|col|public.corpus_versions.source_file"
+      ],
+      "reads": ["n|tbl|public.corpus_versions", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "corpus_versions", "page_count"],
+      "writes": [
+        "s|col|public.corpus_versions.page_count",
+        "n|col|public.corpus_versions.page_count",
+        "e|col|public.corpus_versions.page_count"
+      ],
+      "reads": ["n|tbl|public.corpus_versions", "n|sch|public"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "corpus_chunks", "corpus_chunks_path_idx"],
+      "writes": [
+        "s|idx|public.corpus_chunks_path_idx",
+        "n|idx|public.corpus_chunks_path_idx",
+        "e|idx|public.corpus_chunks_path_idx",
+        "n|rel|public.corpus_chunks_path_idx"
+      ],
+      "reads": [
+        "n|tbl|public.corpus_chunks",
+        "n|sch|public",
+        "n|col|public.corpus_chunks.version_id",
+        "n|col|public.corpus_chunks.path"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_chunks",
+        "name": "path",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_chunks",
+        "name": "pages",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 1,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_versions",
+        "name": "official_version",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_versions",
+        "name": "source_file",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_versions",
+        "name": "page_count",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_chunks",
+        "name": "corpus_chunks_path_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "version_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "path",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"corpus_locator_kind\"]",
+      "set": {
+        "values": ["article", "section", "document_section"]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"corpus_source_kind\"]",
+      "set": {
+        "values": ["law", "decree", "guide"]
+      }
+    }
+  ]
+}

@@ -12,6 +12,7 @@ import {
 } from '../domain/entity-document.ts';
 import { chunkProcedure } from '../domain/procedure-chunking.ts';
 import { chunkStatute } from '../domain/statute-chunking.ts';
+import { sectionsContentHash } from './content-hash.ts';
 import type {
   DocumentLayoutReader,
   DocumentReadFailure,
@@ -62,18 +63,6 @@ const chunkers: Record<
   (document: { title: string }, lines: readonly LayoutLine[]) => DocumentChunk[]
 > = { procedure: chunkProcedure, statute: chunkStatute };
 
-const hex = (buffer: ArrayBuffer) =>
-  Array.from(new Uint8Array(buffer), (b) => b.toString(16).padStart(2, '0')).join('');
-
-// The text the chunker read, not the file: a new export of the same document is unchanged.
-const contentHashOf = async (chunks: readonly DocumentChunk[]) =>
-  hex(
-    await crypto.subtle.digest(
-      'SHA-256',
-      new TextEncoder().encode(JSON.stringify(chunks.map((c) => [c.locator.path, c.body]))),
-    ),
-  );
-
 // All or nothing, like ingesting a national norm: every check and the vectors come first, then
 // the write-once raw copy, then one transaction with the document, version, chunks and vectors.
 export async function registerEntityDocument(
@@ -103,7 +92,7 @@ export async function registerEntityDocument(
   const indexable = chunks.filter((c) => c.indexable);
   if (indexable.length === 0) return err('no_sections');
 
-  const contentSha256 = await contentHashOf(chunks);
+  const contentSha256 = await sectionsContentHash(chunks);
   if (existing) {
     const same = await deps.documents.findVersionByContent(
       input.entityId,

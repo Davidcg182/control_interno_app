@@ -6,3 +6,4 @@ export { createGeminiEmbeddingModel } from './gemini-embedding-model.ts';
 export { createHttpsSourceFetcher } from './https-source-fetcher.ts';
 export { createObjectStorageRawSourceStore } from './object-storage-raw-source-store.ts';
 export { createPdfjsDocumentLayoutReader } from './pdfjs-document-layout-reader.ts';
+export { createPdfjsTaggedLayoutReader } from './pdfjs-tagged-layout-reader.ts';

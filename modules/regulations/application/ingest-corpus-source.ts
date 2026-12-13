@@ -2,6 +2,7 @@ import { newId } from '@app/kernel/id';
 import { err, ok, type Result } from '@app/kernel/result';
 import { chunkRegulation, embeddingTextOf } from '../domain/chunking.ts';
 import { rawObjectKey } from '../domain/corpus-version.ts';
+import { sha256Hex } from './content-hash.ts';
 import type {
   CorpusRepository,
   EmbeddingModel,
@@ -33,12 +34,12 @@ export type IngestOutcome =
     };
 
 export type IngestResult =
-  | Result<IngestOutcome, 'source_not_found' | 'no_articles_in_scope' | 'embedding_unavailable'>
+  | Result<
+      IngestOutcome,
+      'source_not_found' | 'source_needs_file' | 'no_articles_in_scope' | 'embedding_unavailable'
+    >
   | { ok: false; error: 'fetch_failed'; failure: FetchFailure }
   | { ok: false; error: 'parse_failed'; failure: ParseFailure };
-
-const hex = (buffer: ArrayBuffer) =>
-  Array.from(new Uint8Array(buffer), (b) => b.toString(16).padStart(2, '0')).join('');
 
 // All or nothing: the version, its chunks and their vectors are stored in one write after every
 // step succeeded. The raw copy goes right before it: a failure between them leaves only a
@@ -49,6 +50,7 @@ export async function ingestCorpusSource(
 ): Promise<IngestResult> {
   const source = await deps.corpus.findSource(input.code);
   if (!source) return err('source_not_found');
+  if (source.kind === 'guide') return err('source_needs_file');
   const fetched = await deps.fetcher.fetch(source.url);
   if (!fetched.ok) return { ok: false, error: 'fetch_failed', failure: fetched.error };
   const retrievedAt = deps.now().toISOString();
@@ -70,7 +72,7 @@ export async function ingestCorpusSource(
   );
   if (!vectors.ok) return vectors;
 
-  const rawSha256 = hex(await crypto.subtle.digest('SHA-256', new Uint8Array(fetched.value.bytes)));
+  const rawSha256 = await sha256Hex(fetched.value.bytes);
   const version = {
     id: newId(),
     sourceId: source.id,

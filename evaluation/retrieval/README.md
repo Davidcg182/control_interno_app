@@ -1,11 +1,11 @@
 # Conjunto de consultas del corpus normativo
 
-`corpus-queries.json` mide la búsqueda unificada de `modules/regulations` (corpus normativo nacional más los
-documentos de una entidad: PR-EM y estatuto de auditoría) y calibra el umbral de "sin fuente" del perfil de
+`corpus-queries.json` mide la búsqueda unificada de `modules/regulations` (corpus normativo nacional, con la
+Guía del DAFP desde F0-14, más los documentos de una entidad: PR-EM y estatuto de auditoría) y calibra el umbral de "sin fuente" del perfil de
 búsqueda (`CorpusRetrievalProfile`). El método y la barra de
 calidad vienen de S0-03 (`docs/diseno/011-S0-03-rag-citas.md`); el uso con el corpus nuevo, de F0-10
 (`docs/diseno/014-F0-10-corpus-normativo.md`); los documentos de la entidad, de F0-13
-(`docs/diseno/016-F0-13-documentos-entidad-normas.md`).
+(`docs/diseno/016-F0-13-documentos-entidad-normas.md`); la Guía, de F0-14 (`docs/diseno/018-F0-14-guia-dafp-corpus.md`).
 
 ## Formato
 
@@ -17,7 +17,7 @@ Un arreglo de consultas:
 | `type` | `exact` (una referencia que resuelve el lector: norma y artículo, o "actividad «…»" de un PR-EM), `semantic` (pregunta en lenguaje natural) o `no-answer` (el corpus no la responde) |
 | `group` | `calibration` (fija el umbral) o `validation` (mide CA10). Mitad y mitad por tipo |
 | `text` | La consulta, tal como la escribiría un auditor |
-| `expected` | Citas que la responden. De una norma: `document` (código, p. ej. `DEC-1083-2015`), `article` y, si aplica, `literal` o `numeral`. De un documento de la entidad: `document` (`PR-EM-01`, `EST-AUD-INT`) y `section`, el comienzo del camino de la sección (`5. CONTENIDO › Actividad 8 «Realizar la Reunión de Cierre»`), copiado tal como sale, con sus caracteres raros de origen (`PROPÓSlTO`). Vale cualquiera de ellas. Vacío en `no-answer` |
+| `expected` | Citas que la responden. De una norma: `document` (código, p. ej. `DEC-1083-2015`), `article` y, si aplica, `literal` o `numeral`. De un documento de la entidad o de la Guía: `document` (`PR-EM-01`, `EST-AUD-INT`, `GUIA-AUD-DAFP`) y `section`, el comienzo del camino de la sección (`5. CONTENIDO › Actividad 8 «Realizar la Reunión de Cierre»`), copiado tal como sale, con sus caracteres raros de origen (`PROPÓSlTO`). Vale cualquiera de ellas. Vacío en `no-answer` |
 | `reason` | Por qué esas citas, con el texto que lo respalda |
 
 Las respuestas se identifican **por cita**, nunca por id de fragmento: el conjunto sobrevive a una nueva

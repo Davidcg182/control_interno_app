@@ -38,7 +38,10 @@ const article12 = `<p><a class="bookmarkaj" name="12">ART&Iacute;CULO 12. FUNCIO
 
 let served = page(article12);
 const fetcher: SourceFetcher = {
-  isAllowed: (u) => u.startsWith('https://cancilleria.gov.co/'),
+  isAllowed: (u) =>
+    ['https://cancilleria.gov.co/', 'https://www.funcionpublica.gov.co/'].some((host) =>
+      u.startsWith(host),
+    ),
   fetch: () => Promise.resolve(ok({ bytes: served, contentType: 'text/html' })),
 };
 // Bag of words padded to the 768 dimensions of the real column.
@@ -125,7 +128,7 @@ describe('pnpm regulations', () => {
       law,
     );
     expect(search.exitCode).toBe(0);
-    expect(search.lines[0]).toBe('Profile regulations-gemini2-768-f0-13, as of 2026-12-09');
+    expect(search.lines[0]).toBe('Profile regulations-gemini2-768-f0-14, as of 2026-12-09');
     expect(search.lines[1]).toMatch(
       new RegExp(
         `^1\\. Ley ${lawNumber} de 1993, art\\. 12, lit\\. e\\) \\(reference, similarity [0-9.]+\\)$`,
@@ -142,7 +145,7 @@ describe('pnpm regulations', () => {
     expect(missing).toEqual({
       exitCode: 0,
       lines: [
-        'Profile regulations-gemini2-768-f0-13, as of 2026-12-09',
+        'Profile regulations-gemini2-768-f0-14, as of 2026-12-09',
         expect.stringMatching(/^No source: /),
       ],
     });
@@ -182,6 +185,134 @@ describe('pnpm regulations', () => {
     expect(watched.exitCode).toBe(1);
     expect(watched.lines).toContain(`${law}: failed (parse_failed: markers_not_found)`);
     served = page(article12);
+  });
+
+  describe('a national guide loaded from its PDF (CA8)', () => {
+    const guide = `GUIA-CLI-${String(100 + (process.pid % 99))}`;
+    const guideUrl = 'https://www.funcionpublica.gov.co/eva_/publicaciones';
+
+    const guidePdf = (closing = 'Anexos') =>
+      makePdf([
+        { lines: [text(51, 100, 'Guía de prueba para la auditoría interna', { size: 28 })] },
+        {
+          lines: [
+            text(51, 107, 'Introducción', { size: 28 }),
+            text(51, 200, 'La auditoría interna agrega valor a la entidad.'),
+          ],
+        },
+        {
+          lines: [
+            text(51, 107, 'Capítulo 1. Dominio I - Propósito', { size: 28 }),
+            text(51, 200, '1.1. Mandato y estatuto de auditoría interna', { size: 14 }),
+            text(
+              51,
+              250,
+              'El estatuto de auditoría define el propósito, la autoridad y la responsabilidad.',
+            ),
+          ],
+        },
+        { lines: [text(51, 107, closing, { size: 28 })] },
+      ]);
+    const writeGuide = async (bytes: Uint8Array) => {
+      const file = join(await mkdtemp(join(tmpdir(), 'guide-')), 'Guia_V5.pdf');
+      await writeFile(file, bytes);
+      return file;
+    };
+    const ingestFile = (file: string, code = guide) =>
+      run('ingest', '--code', code, '--file', file, '--version', '5');
+
+    it('adds a guide, ingests its file once, approves it, searches a numeral and watches it by hand', async () => {
+      expect(
+        await run(
+          'source:add',
+          '--code',
+          guide,
+          '--title',
+          'Guía de prueba',
+          '--kind',
+          'guide',
+          '--url',
+          guideUrl,
+        ),
+      ).toMatchObject({
+        exitCode: 0,
+        lines: [expect.stringMatching(new RegExp(`^Added ${guide}: `))],
+      });
+      expect(await run('watch')).toEqual(
+        expect.objectContaining({
+          lines: expect.arrayContaining([
+            `${guide}: manual_review, check ${guideUrl} (nothing loaded)`,
+          ]) as unknown,
+        }),
+      );
+
+      const file = await writeGuide(await guidePdf());
+      const ingested = await ingestFile(file);
+      expect(ingested.exitCode).toBe(0);
+      expect(ingested.lines[0]).toMatch(
+        new RegExp(
+          `^${guide}: new candidate version (\\S+) \\(v5, Guia_V5\\.pdf\\), 4 pages, 4 chunks \\(2 indexable\\)$`,
+        ),
+      );
+      const versionId = /version (\S+) /.exec(ingested.lines[0] ?? '')?.[1] ?? '';
+      expect(await ingestFile(await writeGuide(await guidePdf()))).toEqual({
+        exitCode: 0,
+        lines: [`${guide}: unchanged (${versionId})`],
+      });
+      expect((await run('candidates')).lines).toContainEqual(
+        expect.stringMatching(
+          new RegExp(
+            `^${versionId} ${guide} retrieved \\S+, v5 from Guia_V5\\.pdf, 4 pages: 4 chunks \\(2 indexable\\), sha256 `,
+          ),
+        ),
+      );
+      const watched = await run('watch');
+      expect(watched.lines).toContain(
+        `${guide}: manual_review, check ${guideUrl} (loaded ${versionId}, v5)`,
+      );
+
+      await run(
+        'approve',
+        '--version',
+        versionId,
+        '--effective-from',
+        '2026-12-01',
+        '--by',
+        'Operador',
+        '--note',
+        'Versión 5',
+      );
+      const search = await run('search', '--query', 'numeral 1.1 de la Guía', '--codes', guide);
+      expect(search.lines[1]).toMatch(
+        /^1\. Guía de prueba v5, Capítulo 1\. Dominio I - Propósito › 1\.1\. Mandato y estatuto de auditoría interna, p\. 3 \(reference, similarity [0-9.]+\)$/,
+      );
+    });
+
+    it('rejects a file for a law, a download for a guide and a file without version', async () => {
+      await addSource();
+      await run(
+        'source:add',
+        '--code',
+        guide,
+        '--title',
+        'Guía de prueba',
+        '--kind',
+        'guide',
+        '--url',
+        guideUrl,
+      );
+      const file = await writeGuide(await guidePdf());
+
+      expect(await ingestFile(file, law)).toEqual({
+        exitCode: 1,
+        lines: ['Rejected: source_needs_url'],
+      });
+      expect(await run('ingest', '--code', guide)).toEqual({
+        exitCode: 1,
+        lines: ['Rejected: source_needs_file'],
+      });
+      expect((await run('ingest', '--code', guide, '--file', file)).exitCode).toBe(2);
+    });
   });
 
   describe('entity documents and retirements', () => {

@@ -2,7 +2,15 @@ import { ownerPool, ownerQueryWithoutLockWaits, runtimeDatabase } from '@app/dat
 import { sql } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createDrizzleCorpusRepository } from './drizzle-corpus-repository.ts';
-import { axis, newChunk, newSource, newVersion } from './corpus-test-data.ts';
+import {
+  axis,
+  guideSection,
+  newChunk,
+  newGuideSource,
+  newGuideVersion,
+  newSource,
+  newVersion,
+} from './corpus-test-data.ts';
 
 const { db, close } = runtimeDatabase();
 const owner = ownerPool();
@@ -231,6 +239,54 @@ describe('Drizzle corpus repository', () => {
     expect(await catalogOf(source.code, '2027-06-01')).toEqual([
       { document: source.code, article: '1', indexable: true },
     ]);
+  });
+
+  it('saves a guide version read from its file, finds the latest one and lists its sections in the catalog', async () => {
+    const source = newGuideSource();
+    await corpus.saveSource(source);
+    const version = newGuideVersion(source);
+    const findings = 'Capítulo 5 › 5.2. Fase 3 › 5.2.4. Hallazgos';
+    await corpus.saveVersion(
+      version,
+      [
+        newChunk(version, 0, guideSection('Portada y contenido', [1, 2]), null),
+        newChunk(version, 1, guideSection(findings, [98, 99]), axis(0)),
+        newChunk(version, 2, guideSection(`${findings} › Tabla 24. Símbolos`, [97]), axis(1)),
+      ],
+      'gemini-embedding-2',
+    );
+
+    expect(await corpus.findSource(source.code)).toEqual(source);
+    expect(await corpus.findVersion(version.id)).toEqual(version);
+    expect(await corpus.findLatestVersion(source.id)).toEqual(version);
+    expect(await corpus.listCandidates()).toContainEqual(
+      expect.objectContaining({
+        versionId: version.id,
+        officialVersion: '5',
+        sourceFile: 'Guia_V5.pdf',
+        pageCount: 114,
+        articleCount: 0,
+        chunkCount: 3,
+        indexableCount: 2,
+      }),
+    );
+    const second = newGuideVersion(source, 'h'.repeat(64));
+    await corpus.saveVersion(second, [], 'gemini-embedding-2');
+    expect((await corpus.findLatestVersion(source.id))?.id).toBe(second.id);
+
+    await approve(version.id, source.id, '2026-07-01');
+
+    expect(await catalogOf(source.code, '2026-07-01')).toEqual([
+      { document: source.code, section: 'Portada y contenido', indexable: false, national: true },
+      { document: source.code, section: findings, indexable: true, national: true },
+      {
+        document: source.code,
+        section: `${findings} › Tabla 24. Símbolos`,
+        indexable: true,
+        national: true,
+      },
+    ]);
+    expect(await corpus.findLatestVersion(newSource().id)).toBeNull();
   });
 
   describe('the corpus tables are append-only (CA6)', () => {

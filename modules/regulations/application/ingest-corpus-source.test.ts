@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { RegulationText } from '../domain/regulation-text.ts';
 import { addCorpusSource } from './add-corpus-source.ts';
 import { ingestCorpusSource } from './ingest-corpus-source.ts';
-import { createInMemoryRegulations, regulationText } from './testing/index.ts';
+import { createInMemoryRegulations, regulationText, testGuide } from './testing/index.ts';
 
 const url = 'https://cancilleria.gov.co/sites/default/files/Normograma/docs/ley_0087_1993.htm';
 const ley87 = { code: 'LEY-87-1993', title: 'Ley 87 de 1993', kind: 'law', url } as const;
@@ -185,6 +185,13 @@ describe('ingestCorpusSource', () => {
       ok: false,
       error: 'source_not_found',
     });
+    expect(regulations.store.versions).toEqual([]);
+  });
+
+  it('asks for the file of a guide instead of downloading it', async () => {
+    const { regulations, ingest } = await setup(testGuide);
+
+    expect(await ingest()).toEqual({ ok: false, error: 'source_needs_file' });
     expect(regulations.store.versions).toEqual([]);
   });
 });

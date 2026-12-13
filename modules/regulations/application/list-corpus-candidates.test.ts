@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { approveCorpusVersion } from './approve-corpus-version.ts';
 import { listCorpusCandidates } from './list-corpus-candidates.ts';
-import { plantCandidates, regulationText } from './testing/index.ts';
+import { addCorpusSource } from './add-corpus-source.ts';
+import { ingestCorpusFile } from './ingest-corpus-file.ts';
+import {
+  createInMemoryRegulations,
+  guideLines,
+  layoutBytes,
+  plantCandidates,
+  regulationText,
+  testGuide,
+  testGuideFile,
+} from './testing/index.ts';
 
 describe('listCorpusCandidates', () => {
   it('lists the versions without approval with their source, date and counts', async () => {
@@ -39,5 +49,27 @@ describe('listCorpusCandidates', () => {
     });
 
     expect(await listCorpusCandidates(regulations.deps)).toEqual([]);
+  });
+
+  it('lists a guide with its official version, file and pages', async () => {
+    const regulations = createInMemoryRegulations();
+    await addCorpusSource(regulations.deps, testGuide);
+    await ingestCorpusFile(regulations.deps, {
+      code: testGuide.code,
+      ...testGuideFile,
+      bytes: layoutBytes(guideLines, 114),
+    });
+
+    expect(await listCorpusCandidates(regulations.deps)).toEqual([
+      expect.objectContaining({
+        sourceCode: testGuide.code,
+        officialVersion: '5',
+        sourceFile: testGuideFile.sourceFile,
+        pageCount: 114,
+        articleCount: 0,
+        chunkCount: 5,
+        indexableCount: 3,
+      }),
+    ]);
   });
 });

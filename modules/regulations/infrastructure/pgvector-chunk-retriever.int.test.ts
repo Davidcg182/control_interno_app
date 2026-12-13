@@ -3,7 +3,17 @@ import { newEntityId, ownerPool, runtimeDatabase } from '@app/database/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, describe, expect, inject, it } from 'vitest';
 import type { StoredChunk } from '../application/index.ts';
-import { axis, between, nearQuery, newChunk, newSource, newVersion } from './corpus-test-data.ts';
+import {
+  axis,
+  between,
+  guideSection,
+  nearQuery,
+  newChunk,
+  newGuideSource,
+  newGuideVersion,
+  newSource,
+  newVersion,
+} from './corpus-test-data.ts';
 import { createDrizzleCorpusRepository } from './drizzle-corpus-repository.ts';
 import { createDrizzleEntityDocumentRepository } from './drizzle-entity-document-repository.ts';
 import { newDocument, newDocumentChunk, newDocumentVersion } from './entity-document-test-data.ts';
@@ -133,6 +143,65 @@ describe('pgvector chunk retriever', () => {
       [first.source.code, article('2')],
     ]);
     expect(await retriever.searchSimilar(query, { asOf, k: 5, documentCodes: [] })).toEqual([]);
+  });
+
+  it('mixes a guide with the norms, keeping to article and section targets, with the guide citation data', async () => {
+    const law = await plantSource({ effectiveFrom: '2026-12-09', vectors: [axis(0), axis(0)] });
+    const guide = newGuideSource();
+    await corpus.saveSource(guide);
+    const version = newGuideVersion(guide);
+    const findings = 'Capítulo 5 › 5.2.4. Hallazgos';
+    await corpus.saveVersion(
+      version,
+      [
+        newChunk(version, 0, guideSection(findings, [98, 99]), between(0, 1, 0.2)),
+        newChunk(version, 1, guideSection('Capítulo 5 › 5.2.1. Inicio', [88]), axis(0)),
+      ],
+      'gemini-embedding-2',
+    );
+    await corpus.saveApproval({
+      versionId: version.id,
+      sourceId: guide.id,
+      effectiveFrom: '2026-07-01',
+      approvedBy: 'Operador',
+      note: 'Versión 5',
+    });
+    const codes = [law.source.code, guide.code];
+
+    const all = await retriever.searchSimilar(query, { asOf, k: 10, documentCodes: codes });
+    const targeted = await retriever.searchSimilar(query, {
+      asOf,
+      k: 10,
+      documentCodes: codes,
+      targets: [
+        { document: law.source.code, article: '2' },
+        { document: guide.code, section: findings },
+      ],
+    });
+    const lawOnly = await retriever.searchSimilar(query, {
+      asOf,
+      k: 10,
+      documentCodes: [law.source.code],
+    });
+
+    expect(all.map((r) => r.documentCode).sort()).toEqual(
+      [law.source.code, law.source.code, guide.code, guide.code].sort(),
+    );
+    expect(targeted.map((r) => [r.documentCode, r.locator])).toEqual([
+      [law.source.code, article('2')],
+      [guide.code, guideSection(findings, [98, 99])],
+    ]);
+    expect(targeted[1]).toMatchObject({
+      documentTitle: guide.title,
+      sourceUrl: guide.url,
+      officialVersion: '5',
+      sourceFile: 'Guia_V5.pdf',
+      effectiveFrom: '2026-07-01',
+    });
+    expect(all.find((r) => r.documentCode === law.source.code)).not.toHaveProperty(
+      'officialVersion',
+    );
+    expect(lawOnly.every((r) => r.documentCode === law.source.code)).toBe(true);
   });
 
   it('has the HNSW index of S0-03 and uses it', async () => {

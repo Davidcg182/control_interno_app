@@ -2,7 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { approveCorpusVersion } from './approve-corpus-version.ts';
 import { listAvailableRegulations } from './list-regulations.ts';
 import { retireCorpusSource } from './retire-corpus-source.ts';
-import { plantCandidates, regulationText } from './testing/index.ts';
+import { addCorpusSource } from './add-corpus-source.ts';
+import { ingestCorpusFile } from './ingest-corpus-file.ts';
+import {
+  guideLines,
+  layoutBytes,
+  plantCandidates,
+  regulationText,
+  testGuide,
+  testGuideFile,
+} from './testing/index.ts';
 
 async function setup() {
   const { regulations, versions } = await plantCandidates({
@@ -56,5 +65,30 @@ describe('listAvailableRegulations', () => {
       ok: false,
       error: 'invalid_as_of',
     });
+  });
+
+  it('lists an approved guide as kind guide, from its effective date', async () => {
+    const regulations = await setup();
+    await addCorpusSource(regulations.deps, testGuide);
+    const ingested = await ingestCorpusFile(regulations.deps, {
+      code: testGuide.code,
+      ...testGuideFile,
+      bytes: layoutBytes(guideLines),
+    });
+    if (!ingested.ok) throw new Error(ingested.error);
+    await approveCorpusVersion(regulations.deps, {
+      versionId: ingested.value.versionId,
+      effectiveFrom: '2026-07-01',
+      approvedBy: 'Operador',
+      note: 'Versión 5',
+    });
+
+    const listed = await listAvailableRegulations(regulations.deps, { asOf: '2026-12-31' });
+
+    expect(listed.ok && listed.value.map((r) => [r.code, r.kind])).toEqual([
+      ['DEC-1083-2015', 'decree'],
+      ['GUIA-AUD-DAFP', 'guide'],
+      ['LEY-87-1993', 'law'],
+    ]);
   });
 });

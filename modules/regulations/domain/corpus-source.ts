@@ -1,6 +1,7 @@
 import { err, ok, type Result } from '@app/kernel/result';
 
-export const corpusSourceKinds = ['law', 'decree'] as const;
+// A guide enters from its PDF file, a law or decree from its published page.
+export const corpusSourceKinds = ['law', 'decree', 'guide'] as const;
 export type CorpusSourceKind = (typeof corpusSourceKinds)[number];
 
 export type CorpusSourceError =
@@ -21,9 +22,9 @@ export interface CorpusSource {
   readonly compilesInto?: string;
 }
 
-export const corpusSourceCode = /^(LEY|DEC)-\d{1,5}-\d{4}$/;
+export const corpusSourceCode = /^((LEY|DEC)-\d{1,5}-\d{4}|GUIA(-[A-Z0-9]{1,6}){1,2})$/;
 const articlePrefix = /^\d+(\.\d+)*\.$/;
-const kindOfPrefix = { LEY: 'law', DEC: 'decree' } as const;
+const kindOfPrefix = { LEY: 'law', DEC: 'decree', GUIA: 'guide' } as const;
 
 function isHttpsUrl(text: string): boolean {
   try {
@@ -45,11 +46,17 @@ export function createCorpusSource(input: {
   if (!corpusSourceCode.test(input.code)) return err('invalid_code');
   const title = input.title.trim();
   if (title.length < 1 || title.length > 200) return err('invalid_title');
-  const prefix = input.code.slice(0, 3) as keyof typeof kindOfPrefix;
-  if (input.kind !== kindOfPrefix[prefix]) return err('invalid_kind');
+  const prefix = input.code.split('-')[0] as keyof typeof kindOfPrefix;
+  const kind = kindOfPrefix[prefix];
+  if (input.kind !== kind) return err('invalid_kind');
   if (!isHttpsUrl(input.url)) return err('invalid_url');
   const articlePrefixes = input.articlePrefixes ?? [];
-  if (!articlePrefixes.every((p) => articlePrefix.test(p))) return err('invalid_article_prefix');
+  if (
+    (kind === 'guide' && articlePrefixes.length > 0) ||
+    !articlePrefixes.every((p) => articlePrefix.test(p))
+  ) {
+    return err('invalid_article_prefix');
+  }
   const { compilesInto } = input;
   if (compilesInto !== undefined) {
     if (
@@ -64,7 +71,7 @@ export function createCorpusSource(input: {
     id: input.id,
     code: input.code,
     title,
-    kind: kindOfPrefix[prefix],
+    kind,
     url: input.url,
     articlePrefixes: [...articlePrefixes],
     ...(compilesInto ? { compilesInto } : {}),
