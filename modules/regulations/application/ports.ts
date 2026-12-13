@@ -3,8 +3,15 @@ import type { CorpusChunk } from '../domain/chunking.ts';
 import type { Locator } from '../domain/citation.ts';
 import type { CorpusSource } from '../domain/corpus-source.ts';
 import type { CorpusVersion, CorpusVersionApproval } from '../domain/corpus-version.ts';
-import type { CatalogEntry, ReferenceTarget } from '../domain/references.ts';
+import type { DocumentChunk, LayoutLine } from '../domain/document-layout.ts';
+import type { EntityDocument, EntityDocumentVersion } from '../domain/entity-document.ts';
+import type {
+  ArticleCatalogEntry,
+  ReferenceTarget,
+  SectionCatalogEntry,
+} from '../domain/references.ts';
 import type { RegulationText } from '../domain/regulation-text.ts';
+import type { Retirement } from '../domain/retirement.ts';
 
 export type FetchFailure =
   | 'not_https'
@@ -89,11 +96,62 @@ export interface CorpusRepository {
   listApprovals(sourceId: string): Promise<CorpusVersionApproval[]>;
   saveApproval(approval: CorpusVersionApproval): Promise<void>;
   listCandidates(): Promise<CorpusCandidate[]>;
+  listRetirements(sourceId: string): Promise<Retirement[]>;
+  saveRetirement(retirement: Retirement): Promise<void>;
   // Article locators of the versions effective on asOf, for the reference reader.
-  catalogEntries(filters: {
-    asOf: string;
-    documentCodes?: readonly string[];
-  }): Promise<CatalogEntry[]>;
+  catalogEntries(filters: { asOf: string }): Promise<ArticleCatalogEntry[]>;
+  // Sources whose last event on or before asOf is a retirement.
+  retiredAt(filters: { asOf: string }): Promise<RetiredSource[]>;
+  listEffectiveSources(filters: { asOf: string }): Promise<CorpusSource[]>;
+}
+
+export interface RetiredSource {
+  readonly document: string;
+  readonly retiredFrom: string;
+}
+
+export type DocumentReadFailure =
+  'not_a_pdf' | 'too_large' | 'encrypted' | 'too_many_pages' | 'no_text' | 'timeout' | 'unreadable';
+
+export interface DocumentLayout {
+  readonly lines: readonly LayoutLine[];
+  readonly pageCount: number;
+  readonly rawSha256: string;
+}
+
+export interface DocumentLayoutReader {
+  read(bytes: Uint8Array): Promise<Result<DocumentLayout, DocumentReadFailure>>;
+}
+
+export interface StoredDocumentChunk extends DocumentChunk {
+  readonly id: string;
+  readonly versionId: string;
+  readonly embedding: readonly number[] | null;
+}
+
+export type EntityDocumentRetirement = Retirement & { readonly entityId: string };
+
+// Every method is scoped to one entity: the adapter filters by entity_id under its RLS context.
+export interface EntityDocumentRepository {
+  findDocument(entityId: string, code: string): Promise<EntityDocument | null>;
+  listCodes(entityId: string): Promise<string[]>;
+  listVersions(entityId: string, documentId: string): Promise<EntityDocumentVersion[]>;
+  listRetirements(entityId: string, documentId: string): Promise<EntityDocumentRetirement[]>;
+  findVersionByContent(
+    entityId: string,
+    documentId: string,
+    contentSha256: string,
+  ): Promise<EntityDocumentVersion | null>;
+  // One transaction: the document if it is new, the version, its chunks and their vectors.
+  saveVersion(
+    document: EntityDocument,
+    version: EntityDocumentVersion,
+    chunks: readonly StoredDocumentChunk[],
+    model: string,
+  ): Promise<void>;
+  saveRetirement(retirement: EntityDocumentRetirement): Promise<void>;
+  catalogEntries(filters: { entityId: string; asOf: string }): Promise<SectionCatalogEntry[]>;
+  retiredAt(filters: { entityId: string; asOf: string }): Promise<RetiredSource[]>;
 }
 
 export interface RetrievedChunk {
@@ -101,7 +159,9 @@ export interface RetrievedChunk {
   readonly versionId: string;
   readonly documentCode: string;
   readonly documentTitle: string;
-  readonly sourceUrl: string;
+  readonly sourceUrl?: string;
+  readonly officialVersion?: string;
+  readonly sourceFile?: string;
   readonly effectiveFrom: string;
   readonly heading: string;
   readonly body: string;
@@ -112,12 +172,16 @@ export interface RetrievedChunk {
 export interface ChunkFilters {
   readonly asOf: string;
   readonly k: number;
+  // National norms: undefined means all of them, an empty list none.
   readonly documentCodes?: readonly string[];
+  // The entity's documents take part only with an entity; undefined codes means all of them.
+  readonly entity?: { readonly entityId: string; readonly documentCodes?: readonly string[] };
   // Only the chunks these references point to.
   readonly targets?: readonly ReferenceTarget[];
 }
 
-// Indexable chunks of the versions effective on asOf, most similar first.
+// Indexable chunks of the versions effective on asOf, most similar first, national norms and the
+// entity's documents mixed by similarity (same model, same scale).
 export interface ChunkRetriever {
   searchSimilar(vector: readonly number[], filters: ChunkFilters): Promise<RetrievedChunk[]>;
 }

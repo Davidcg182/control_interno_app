@@ -1,13 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import type { RegulationText } from '../domain/regulation-text.ts';
+import { newId } from '@app/kernel/id';
 import { approveCorpusVersion } from './approve-corpus-version.ts';
 import { ingestCorpusSource } from './ingest-corpus-source.ts';
+import { registerEntityDocument } from './register-entity-document.ts';
+import { retireCorpusSource } from './retire-corpus-source.ts';
+import { retireEntityDocument } from './retire-entity-document.ts';
 import type { CorpusRetrievalProfile } from './retrieval-profile.ts';
 import { searchCorpus } from './search-corpus.ts';
 import {
   type InMemoryRegulations,
+  layoutBytes,
   plantCandidates,
+  procedureLines,
   regulationText,
+  statuteLines,
+  testDocuments,
   testSources,
 } from './testing/index.ts';
 
@@ -251,7 +259,7 @@ describe('searchCorpus', () => {
     expect(before[0]?.citation.versionId).not.toBe(second.value.versionId);
   });
 
-  it('filters by norm: other norms never come out and their references are missing (CA11)', async () => {
+  it('filters by norm: other norms never come out and their references are outside the selection (CA11)', async () => {
     const { search } = await setup();
     const documentCodes = ['LEY-87-1993'];
 
@@ -263,7 +271,10 @@ describe('searchCorpus', () => {
     expect(new Set(results.map((r) => r.citation.documentCode))).toEqual(new Set(['LEY-87-1993']));
     expect(reference).toMatchObject({
       ok: true,
-      value: { outcome: 'no_source', reason: { code: 'missing_document', document: 'DEC-1083' } },
+      value: {
+        outcome: 'no_source',
+        reason: { code: 'outside_selection', document: 'DEC-1083-2015' },
+      },
     });
   });
 
@@ -300,5 +311,183 @@ describe('searchCorpus', () => {
     const { search } = await setup();
 
     expect(sourceOf(await search('artículo 12 de la Ley 87', { k: 2 }))).toHaveLength(2);
+  });
+});
+
+// The codes a search cited; none when it answered no source.
+const codesOf = (result: Awaited<ReturnType<typeof searchCorpus>>) =>
+  result.ok && result.value.outcome === 'source'
+    ? result.value.results.map((r) => r.citation.documentCode)
+    : [];
+
+describe('searchCorpus with the entity scope', () => {
+  async function entitySetup() {
+    const { regulations, search } = await setup();
+    const entityId = newId();
+    const otherEntity = newId();
+    for (const [owner, document, lines] of [
+      [entityId, testDocuments.procedure, procedureLines],
+      [entityId, testDocuments.statute, statuteLines],
+      [otherEntity, { ...testDocuments.procedure, code: 'PR-EM-77' }, procedureLines],
+    ] as const) {
+      const registered = await registerEntityDocument(regulations.deps, {
+        entityId: owner,
+        ...document,
+        bytes: layoutBytes(lines),
+      });
+      if (!registered.ok) throw new Error(registered.error);
+    }
+    const scoped = (query: string, input: Partial<Parameters<typeof searchCorpus>[1]> = {}) =>
+      search(query, { scope: { entityId }, ...input });
+    return { regulations, entityId, otherEntity, search, scoped };
+  }
+
+  it('finds the entity documents with the national norms, cited by file and version', async () => {
+    const { scoped } = await entitySetup();
+
+    const results = sourceOf(
+      await scoped('auditor presenta los hallazgos en la reunión de cierre'),
+    );
+
+    expect(results[0]?.citation).toEqual({
+      documentCode: 'PR-EM-01',
+      documentTitle: testDocuments.procedure.title,
+      versionId: expect.any(String) as unknown,
+      effectiveFrom: '2024-09-09',
+      officialVersion: '09',
+      sourceFile: testDocuments.procedure.sourceFile,
+      locator: {
+        kind: 'document_section',
+        path: '5. CONTENIDO › Actividad 8 «Realizar la Reunión de Cierre»',
+        pages: [1],
+      },
+      quote: procedureLines[3]?.text,
+      text: 'PR-EM-01 v09, 5. CONTENIDO › Actividad 8 «Realizar la Reunión de Cierre», p. 1',
+    });
+  });
+
+  it('rejects a scope whose entity id is not a UUID, before reading anything', async () => {
+    const { regulations, scoped } = await entitySetup();
+    const calls = regulations.store.embeddingCalls;
+
+    expect(await scoped('reunión de cierre', { scope: { entityId: 'alcaldia-a' } })).toEqual({
+      ok: false,
+      error: 'invalid_entity',
+    });
+    expect(regulations.store.embeddingCalls).toBe(calls);
+  });
+
+  it('never returns the documents of another entity, nor any without the scope (CA4)', async () => {
+    const { search, scoped } = await entitySetup();
+    const query = 'auditor presenta los hallazgos en la reunión de cierre';
+
+    expect(codesOf(await scoped(query))).toContain('PR-EM-01');
+    expect(codesOf(await scoped(query))).not.toContain('PR-EM-77');
+    expect(codesOf(await search(query)).filter((c) => c.startsWith('PR-'))).toEqual([]);
+  });
+
+  it('answers none_selected when the audit chose no norm, without calling the model (CA8)', async () => {
+    const { regulations, scoped } = await entitySetup();
+    const calls = regulations.store.embeddingCalls;
+
+    expect(await scoped('reunión de cierre', { documentCodes: [] })).toEqual({
+      ok: true,
+      value: {
+        outcome: 'no_source',
+        reason: { code: 'none_selected' },
+        profileId: 'test-profile',
+        asOf,
+      },
+    });
+    expect(regulations.store.embeddingCalls).toBe(calls);
+  });
+
+  it('always includes the entity documents next to the chosen norms (CA8)', async () => {
+    const { scoped } = await entitySetup();
+
+    const results = sourceOf(
+      await scoped('auditor presenta los hallazgos en la reunión de cierre', {
+        documentCodes: ['LEY-87-1993'],
+      }),
+    );
+
+    expect(new Set(results.map((r) => r.citation.documentCode))).toEqual(
+      new Set(['PR-EM-01', 'EST-AUD-INT', 'LEY-87-1993']),
+    );
+  });
+
+  it('puts the referenced activity first, and answers missing_section for an unknown one', async () => {
+    const { scoped } = await entitySetup();
+
+    const found = sourceOf(
+      await scoped('¿Qué dice la actividad Elaborar el Informe del PR EM 01?'),
+    );
+    const missing = await scoped('actividad «Elaborar el presupuesto» del PR-EM-01');
+
+    expect(found[0]).toMatchObject({
+      viaReference: true,
+      citation: { locator: { path: '5. CONTENIDO › Actividad 9 «Elaborar el Informe»' } },
+    });
+    expect(missing).toMatchObject({
+      ok: true,
+      value: {
+        outcome: 'no_source',
+        reason: {
+          code: 'missing_section',
+          document: 'PR-EM-01',
+          section: 'Elaborar el presupuesto',
+        },
+      },
+    });
+  });
+
+  it('keeps a retired norm before its date and answers retired from it (CA6)', async () => {
+    const { regulations, scoped } = await entitySetup();
+    await retireCorpusSource(regulations.deps, {
+      code: 'LEY-87-1993',
+      retiredFrom: '2027-01-01',
+      retiredBy: 'Operador',
+      note: 'Derogada',
+    });
+    const query = 'artículo 12 de la Ley 87';
+
+    expect(sourceOf(await scoped(query, { asOf: '2026-12-31' }))[0]?.citation.documentCode).toBe(
+      'LEY-87-1993',
+    );
+    expect(await scoped(query, { asOf: '2027-01-01' })).toMatchObject({
+      ok: true,
+      value: {
+        outcome: 'no_source',
+        reason: { code: 'retired', document: 'LEY-87-1993', retiredFrom: '2027-01-01' },
+      },
+    });
+    const byMeaning = await scoped('funciones del auditor interno, planear y verificar', {
+      asOf: '2027-01-01',
+    });
+    expect(codesOf(byMeaning)).not.toContain('LEY-87-1993');
+  });
+
+  it('keeps a retired entity document before its date and answers retired from it (CA6)', async () => {
+    const { regulations, entityId, scoped } = await entitySetup();
+    await retireEntityDocument(regulations.deps, {
+      entityId,
+      code: 'PR-EM-01',
+      retiredFrom: '2027-01-01',
+      retiredBy: 'Operador',
+      note: 'Reemplazado',
+    });
+    const query = 'auditor presenta los hallazgos en la reunión de cierre';
+
+    expect(sourceOf(await scoped(query, { asOf: '2026-12-31' }))[0]?.citation.documentCode).toBe(
+      'PR-EM-01',
+    );
+    expect(codesOf(await scoped(query, { asOf: '2027-01-01' }))).not.toContain('PR-EM-01');
+    expect(await scoped('¿Qué dice el PR-EM-01?', { asOf: '2027-01-01' })).toMatchObject({
+      ok: true,
+      value: {
+        outcome: 'no_source',
+        reason: { code: 'retired', document: 'PR-EM-01', retiredFrom: '2027-01-01' },
+      },
+    });
   });
 });

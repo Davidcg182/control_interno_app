@@ -1,23 +1,33 @@
 import { createHash } from 'node:crypto';
 import { err, ok } from '@app/kernel/result';
 import type { CorpusSource } from '../../domain/corpus-source.ts';
-import {
-  type CorpusVersion,
-  type CorpusVersionApproval,
-  effectiveVersionAt,
-} from '../../domain/corpus-version.ts';
-import type { CatalogEntry, ReferenceTarget } from '../../domain/references.ts';
-import { paragraphOf, type RegulationText } from '../../domain/regulation-text.ts';
+import type { CorpusVersion, CorpusVersionApproval } from '../../domain/corpus-version.ts';
+import type { LayoutLine } from '../../domain/document-layout.ts';
+import type { EntityDocument, EntityDocumentVersion } from '../../domain/entity-document.ts';
 import type {
+  ArticleCatalogEntry,
+  ArticleTarget,
+  ReferenceTarget,
+} from '../../domain/references.ts';
+import { paragraphOf, type RegulationText } from '../../domain/regulation-text.ts';
+import { effectiveAt, type Retirement } from '../../domain/retirement.ts';
+import type {
+  ChunkFilters,
   ChunkRetriever,
   CorpusRepository,
+  DocumentLayoutReader,
+  DocumentReadFailure,
   EmbeddingModel,
+  EntityDocumentRepository,
+  EntityDocumentRetirement,
   FetchFailure,
   ParseFailure,
   RawSourceStore,
   RegulationParser,
+  RetrievedChunk,
   SourceFetcher,
   StoredChunk,
+  StoredDocumentChunk,
 } from '../ports.ts';
 
 export const sha256Of = (bytes: Uint8Array | string): string =>
@@ -60,7 +70,10 @@ export function wordVector(text: string): number[] {
 const dot = (a: readonly number[], b: readonly number[]) =>
   a.reduce((sum, v, i) => sum + v * (b[i] ?? 0), 0);
 
+const isArticleTarget = (target: ReferenceTarget): target is ArticleTarget => 'article' in target;
+
 const matchesTarget = (chunk: StoredChunk, code: string, target: ReferenceTarget) =>
+  isArticleTarget(target) &&
   chunk.locator.kind === 'article' &&
   !chunk.locator.compiledArticle &&
   target.document === code &&
@@ -72,7 +85,7 @@ const catalogEntryOf = (
   document: string,
   locator: Extract<StoredChunk['locator'], { kind: 'article' }>,
   indexable: boolean,
-): CatalogEntry => {
+): ArticleCatalogEntry => {
   const { article, literal, numeral, compiledArticle, compiledIn } = locator;
   return {
     document,
@@ -85,8 +98,9 @@ const catalogEntryOf = (
   };
 };
 
-// Behaves like the adapters: versions and approvals are append-only, effective versions follow
-// effectiveVersionAt, the fetcher serves what the test prepares and the parser reads it as JSON.
+// Behaves like the adapters: everything is append-only, effective versions follow effectiveAt,
+// entity documents are only seen within their entity, the fetcher serves what the test prepares
+// and the parser and the layout reader read it as JSON.
 export function createInMemoryRegulations(
   options: { allowedHosts?: readonly string[]; now?: Date } = {},
 ) {
@@ -96,24 +110,49 @@ export function createInMemoryRegulations(
     versions: [] as CorpusVersion[],
     chunks: [] as StoredChunk[],
     approvals: [] as CorpusVersionApproval[],
+    retirements: [] as Retirement[],
+    entityDocuments: [] as EntityDocument[],
+    entityVersions: [] as EntityDocumentVersion[],
+    entityChunks: [] as StoredDocumentChunk[],
+    entityRetirements: [] as EntityDocumentRetirement[],
     objects: new Map<string, Uint8Array>(),
     embeddingCalls: 0,
     embeddedTexts: [] as string[],
   };
   const served = new Map<string, { bytes: Uint8Array; failure?: FetchFailure }>();
   let parserFailure: ParseFailure | undefined;
+  let readerFailure: DocumentReadFailure | undefined;
   let embedderDown = false;
   const fixedNow = options.now ?? new Date('2026-12-09T15:00:00.000Z');
+
+  const stateOf = (source: CorpusSource, asOf: string) =>
+    effectiveAt(
+      store.approvals.filter((a) => a.sourceId === source.id),
+      store.retirements.filter((r) => r.sourceId === source.id),
+      asOf,
+    );
 
   const effectiveVersions = (asOf: string, documentCodes?: readonly string[]) =>
     store.sources
       .filter((s) => !documentCodes || documentCodes.includes(s.code))
       .flatMap((source) => {
-        const approval = effectiveVersionAt(
-          store.approvals.filter((a) => a.sourceId === source.id),
-          asOf,
-        );
-        return approval ? [{ source, approval }] : [];
+        const state = stateOf(source, asOf);
+        return state.status === 'effective' ? [{ source, approval: state.value }] : [];
+      });
+
+  const documentStateOf = (document: EntityDocument, asOf: string) =>
+    effectiveAt(
+      store.entityVersions.filter((v) => v.documentId === document.id),
+      store.entityRetirements.filter((r) => r.sourceId === document.id),
+      asOf,
+    );
+
+  const effectiveDocuments = (entityId: string, asOf: string, documentCodes?: readonly string[]) =>
+    store.entityDocuments
+      .filter((d) => d.entityId === entityId && (!documentCodes || documentCodes.includes(d.code)))
+      .flatMap((document) => {
+        const state = documentStateOf(document, asOf);
+        return state.status === 'effective' ? [{ document, version: state.value }] : [];
       });
 
   const corpus: CorpusRepository = {
@@ -161,9 +200,26 @@ export function createInMemoryRegulations(
             };
           }),
       ),
-    catalogEntries: ({ asOf, documentCodes }) =>
+    listRetirements: (sourceId) =>
+      Promise.resolve(store.retirements.filter((r) => r.sourceId === sourceId)),
+    saveRetirement: (retirement) => {
+      store.retirements.push(retirement);
+      return Promise.resolve();
+    },
+    retiredAt: ({ asOf }) =>
       Promise.resolve(
-        effectiveVersions(asOf, documentCodes).flatMap(({ source, approval }) =>
+        store.sources.flatMap((source) => {
+          const state = stateOf(source, asOf);
+          return state.status === 'retired'
+            ? [{ document: source.code, retiredFrom: state.retiredFrom }]
+            : [];
+        }),
+      ),
+    listEffectiveSources: ({ asOf }) =>
+      Promise.resolve(effectiveVersions(asOf).map(({ source }) => source)),
+    catalogEntries: ({ asOf }) =>
+      Promise.resolve(
+        effectiveVersions(asOf).flatMap(({ source, approval }) =>
           store.chunks
             .filter((c) => c.versionId === approval.versionId)
             .flatMap((c) =>
@@ -175,30 +231,138 @@ export function createInMemoryRegulations(
       ),
   };
 
-  const retriever: ChunkRetriever = {
-    searchSimilar: (vector, { asOf, k, documentCodes, targets }) =>
+  const documents: EntityDocumentRepository = {
+    findDocument: (entityId, code) =>
       Promise.resolve(
-        effectiveVersions(asOf, documentCodes)
-          .flatMap(({ source, approval }) =>
-            store.chunks
-              .filter((c) => c.versionId === approval.versionId && c.indexable && c.embedding)
-              .filter((c) => !targets || targets.some((t) => matchesTarget(c, source.code, t)))
-              .map((c) => ({
-                chunkId: c.id,
-                versionId: c.versionId,
-                documentCode: source.code,
-                documentTitle: source.title,
-                sourceUrl: source.url,
-                effectiveFrom: approval.effectiveFrom,
-                heading: c.heading,
-                body: c.body,
-                locator: c.locator,
-                similarity: dot(vector, c.embedding ?? []),
-              })),
-          )
-          .sort((a, b) => b.similarity - a.similarity)
-          .slice(0, k),
+        store.entityDocuments.find((d) => d.entityId === entityId && d.code === code) ?? null,
       ),
+    listCodes: (entityId) =>
+      Promise.resolve(
+        store.entityDocuments.filter((d) => d.entityId === entityId).map((d) => d.code),
+      ),
+    listVersions: (entityId, documentId) =>
+      Promise.resolve(
+        store.entityVersions.filter((v) => v.entityId === entityId && v.documentId === documentId),
+      ),
+    listRetirements: (entityId, documentId) =>
+      Promise.resolve(
+        store.entityRetirements.filter((r) => r.entityId === entityId && r.sourceId === documentId),
+      ),
+    findVersionByContent: (entityId, documentId, contentSha256) =>
+      Promise.resolve(
+        store.entityVersions.find(
+          (v) =>
+            v.entityId === entityId &&
+            v.documentId === documentId &&
+            v.contentSha256 === contentSha256,
+        ) ?? null,
+      ),
+    saveVersion: (document, version, chunks) => {
+      if (!store.entityDocuments.some((d) => d.id === document.id))
+        store.entityDocuments.push(document);
+      store.entityVersions.push(version);
+      store.entityChunks.push(...chunks);
+      return Promise.resolve();
+    },
+    saveRetirement: (retirement) => {
+      store.entityRetirements.push(retirement);
+      return Promise.resolve();
+    },
+    catalogEntries: ({ entityId, asOf }) =>
+      Promise.resolve(
+        effectiveDocuments(entityId, asOf).flatMap(({ document, version }) =>
+          store.entityChunks
+            .filter((c) => c.versionId === version.id)
+            .map((c) => ({
+              document: document.code,
+              section: c.locator.path,
+              indexable: c.indexable,
+            })),
+        ),
+      ),
+    retiredAt: ({ entityId, asOf }) =>
+      Promise.resolve(
+        store.entityDocuments
+          .filter((d) => d.entityId === entityId)
+          .flatMap((document) => {
+            const state = documentStateOf(document, asOf);
+            return state.status === 'retired'
+              ? [{ document: document.code, retiredFrom: state.retiredFrom }]
+              : [];
+          }),
+      ),
+  };
+
+  const nationalChunks = (vector: readonly number[], filters: ChunkFilters): RetrievedChunk[] =>
+    effectiveVersions(filters.asOf, filters.documentCodes).flatMap(({ source, approval }) =>
+      store.chunks
+        .filter((c) => c.versionId === approval.versionId && c.indexable && c.embedding)
+        .filter(
+          (c) => !filters.targets || filters.targets.some((t) => matchesTarget(c, source.code, t)),
+        )
+        .map((c) => ({
+          chunkId: c.id,
+          versionId: c.versionId,
+          documentCode: source.code,
+          documentTitle: source.title,
+          sourceUrl: source.url,
+          effectiveFrom: approval.effectiveFrom,
+          heading: c.heading,
+          body: c.body,
+          locator: c.locator,
+          similarity: dot(vector, c.embedding ?? []),
+        })),
+    );
+
+  const entityChunks = (vector: readonly number[], filters: ChunkFilters): RetrievedChunk[] => {
+    const { entity, targets, asOf } = filters;
+    if (!entity) return [];
+    return effectiveDocuments(entity.entityId, asOf, entity.documentCodes).flatMap(
+      ({ document, version }) =>
+        store.entityChunks
+          .filter((c) => c.versionId === version.id && c.indexable && c.embedding)
+          .filter(
+            (c) =>
+              !targets ||
+              targets.some(
+                (t) =>
+                  'section' in t && t.document === document.code && t.section === c.locator.path,
+              ),
+          )
+          .map((c) => ({
+            chunkId: c.id,
+            versionId: c.versionId,
+            documentCode: document.code,
+            documentTitle: document.title,
+            officialVersion: version.officialVersion,
+            sourceFile: version.sourceFile,
+            effectiveFrom: version.effectiveFrom,
+            heading: c.heading,
+            body: c.body,
+            locator: c.locator,
+            similarity: dot(vector, c.embedding ?? []),
+          })),
+    );
+  };
+
+  const retriever: ChunkRetriever = {
+    searchSimilar: (vector, filters) =>
+      Promise.resolve(
+        [...nationalChunks(vector, filters), ...entityChunks(vector, filters)]
+          .sort((a, b) => b.similarity - a.similarity)
+          .slice(0, filters.k),
+      ),
+  };
+
+  const reader: DocumentLayoutReader = {
+    read: (bytes) => {
+      if (readerFailure) return Promise.resolve(err(readerFailure));
+      const { lines, pageCount } = JSON.parse(new TextDecoder().decode(bytes)) as {
+        lines: LayoutLine[];
+        pageCount: number;
+      };
+      return Promise.resolve(ok({ lines, pageCount, rawSha256: sha256Of(bytes) }));
+    },
   };
 
   const embedder: EmbeddingModel = {
@@ -257,7 +421,17 @@ export function createInMemoryRegulations(
 
   return {
     store,
-    deps: { corpus, retriever, embedder, fetcher, parser, rawSources, now: () => fixedNow },
+    deps: {
+      corpus,
+      documents,
+      reader,
+      retriever,
+      embedder,
+      fetcher,
+      parser,
+      rawSources,
+      now: () => fixedNow,
+    },
     now: () => fixedNow,
     sha256Of,
     contentHashOf: (text: RegulationText) => sha256Of(JSON.stringify(text)),
@@ -274,6 +448,9 @@ export function createInMemoryRegulations(
     },
     parserFails: (failure: ParseFailure) => {
       parserFailure = failure;
+    },
+    readerFails: (failure: DocumentReadFailure) => {
+      readerFailure = failure;
     },
     embedderFails: () => {
       embedderDown = true;

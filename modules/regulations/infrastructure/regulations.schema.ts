@@ -1,3 +1,4 @@
+import { entityScopedTable } from '@app/database/schema';
 import {
   boolean,
   date,
@@ -6,6 +7,7 @@ import {
   integer,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -13,6 +15,7 @@ import {
   vector,
 } from 'drizzle-orm/pg-core';
 import { corpusSourceKinds } from '../domain/corpus-source.ts';
+import { entityDocumentKinds } from '../domain/entity-document.ts';
 
 // The national corpus belongs to no entity: no entity_id and no RLS, on purpose and only for
 // these tables (CLAUDE.md, verify-roles keeps the closed list). It also keeps the HNSW index free
@@ -87,6 +90,23 @@ export const corpusVersionApprovals = pgTable(
   ],
 );
 
+// A retirement is an event like an approval: the last event on or before a date decides.
+export const corpusSourceRetirements = pgTable(
+  'corpus_source_retirements',
+  {
+    sourceId: uuid('source_id')
+      .notNull()
+      .references(() => corpusSources.id),
+    retiredFrom: date('retired_from').notNull(),
+    retiredBy: text('retired_by').notNull(),
+    note: text('note').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'corpus_source_retirements_pkey', columns: [t.sourceId, t.retiredFrom] }),
+  ],
+);
+
 export const corpusChunks = pgTable(
   'corpus_chunks',
   {
@@ -132,6 +152,123 @@ export const corpusChunkEmbeddings = pgTable(
   },
   (t) => [
     index('corpus_chunk_embeddings_hnsw_idx')
+      .using('hnsw', t.embedding.op('vector_ip_ops'))
+      .with({ m: 24, ef_construction: 200 }),
+  ],
+);
+
+// The entity's own procedures and statute: same shape as the corpus, but with entity_id and RLS,
+// and every reference between them carries entity_id (packages/database/README.md). No foreign
+// key leaves the module: entity ids belong to platform.
+export const entityDocumentKind = pgEnum('entity_document_kind', entityDocumentKinds);
+
+export const entityDocuments = entityScopedTable(
+  'entity_documents',
+  {
+    id: uuid('id').primaryKey(),
+    code: text('code').notNull(),
+    title: text('title').notNull(),
+    kind: entityDocumentKind('kind').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique('entity_documents_entity_code_unique').on(t.entityId, t.code),
+    unique('entity_documents_id_entity_unique').on(t.id, t.entityId),
+  ],
+);
+
+export const entityDocumentVersions = entityScopedTable(
+  'entity_document_versions',
+  {
+    id: uuid('id').primaryKey(),
+    documentId: uuid('document_id').notNull(),
+    officialVersion: text('official_version').notNull(),
+    effectiveFrom: date('effective_from').notNull(),
+    contentSha256: text('content_sha256').notNull(),
+    rawSha256: text('raw_sha256').notNull(),
+    rawObjectKey: text('raw_object_key').notNull(),
+    sourceFile: text('source_file').notNull(),
+    pageCount: integer('page_count').notNull(),
+    registeredBy: text('registered_by').notNull(),
+    note: text('note').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique('entity_document_versions_document_content_unique').on(t.documentId, t.contentSha256),
+    unique('entity_document_versions_document_effective_unique').on(t.documentId, t.effectiveFrom),
+    unique('entity_document_versions_id_entity_unique').on(t.id, t.entityId),
+    foreignKey({
+      name: 'entity_document_versions_document_fk',
+      columns: [t.documentId, t.entityId],
+      foreignColumns: [entityDocuments.id, entityDocuments.entityId],
+    }),
+  ],
+);
+
+export const entityDocumentRetirements = entityScopedTable(
+  'entity_document_retirements',
+  {
+    documentId: uuid('document_id').notNull(),
+    retiredFrom: date('retired_from').notNull(),
+    retiredBy: text('retired_by').notNull(),
+    note: text('note').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({
+      name: 'entity_document_retirements_pkey',
+      columns: [t.entityId, t.documentId, t.retiredFrom],
+    }),
+    foreignKey({
+      name: 'entity_document_retirements_document_fk',
+      columns: [t.documentId, t.entityId],
+      foreignColumns: [entityDocuments.id, entityDocuments.entityId],
+    }),
+  ],
+);
+
+export const entityDocumentChunks = entityScopedTable(
+  'entity_document_chunks',
+  {
+    id: uuid('id').primaryKey(),
+    versionId: uuid('version_id').notNull(),
+    ordinal: integer('ordinal').notNull(),
+    heading: text('heading').notNull(),
+    body: text('body').notNull(),
+    path: text('path').notNull(),
+    pages: integer('pages').array().notNull(),
+    indexable: boolean('indexable').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique('entity_document_chunks_version_ordinal_unique').on(t.versionId, t.ordinal),
+    unique('entity_document_chunks_id_entity_unique').on(t.id, t.entityId),
+    index('entity_document_chunks_path_idx').on(t.versionId, t.path),
+    foreignKey({
+      name: 'entity_document_chunks_version_fk',
+      columns: [t.versionId, t.entityId],
+      foreignColumns: [entityDocumentVersions.id, entityDocumentVersions.entityId],
+    }),
+  ],
+);
+
+// One HNSW index for every entity, like the corpus: the entity filter applies after the index
+// scan, which relaxed_order keeps scanning until k rows pass it.
+export const entityDocumentChunkEmbeddings = entityScopedTable(
+  'entity_document_chunk_embeddings',
+  {
+    chunkId: uuid('chunk_id').primaryKey(),
+    model: text('model').notNull(),
+    embedding: vector('embedding', { dimensions: 768 }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'entity_document_chunk_embeddings_chunk_fk',
+      columns: [t.chunkId, t.entityId],
+      foreignColumns: [entityDocumentChunks.id, entityDocumentChunks.entityId],
+    }),
+    index('entity_document_chunk_embeddings_hnsw_idx')
       .using('hnsw', t.embedding.op('vector_ip_ops'))
       .with({ m: 24, ef_construction: 200 }),
   ],

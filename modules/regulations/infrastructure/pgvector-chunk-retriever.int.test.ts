@@ -1,15 +1,18 @@
 import { createDatabase } from '@app/database/client';
-import { ownerPool, runtimeDatabase } from '@app/database/testing';
+import { newEntityId, ownerPool, runtimeDatabase } from '@app/database/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, describe, expect, inject, it } from 'vitest';
 import type { StoredChunk } from '../application/index.ts';
 import { axis, between, nearQuery, newChunk, newSource, newVersion } from './corpus-test-data.ts';
 import { createDrizzleCorpusRepository } from './drizzle-corpus-repository.ts';
+import { createDrizzleEntityDocumentRepository } from './drizzle-entity-document-repository.ts';
+import { newDocument, newDocumentChunk, newDocumentVersion } from './entity-document-test-data.ts';
 import { createPgvectorChunkRetriever, similarChunksQuery } from './pgvector-chunk-retriever.ts';
 
 const { db, close } = runtimeDatabase();
 const owner = ownerPool();
 const corpus = createDrizzleCorpusRepository(db);
+const documents = createDrizzleEntityDocumentRepository(db);
 const retriever = createPgvectorChunkRetriever(db);
 // With few rows the planner prefers an exact scan; this connection forces the HNSW index (no seq
 // scan, no sort), as a large corpus would, so the filtered top k depends on the iterative scan.
@@ -170,5 +173,157 @@ describe('pgvector chunk retriever', () => {
     });
 
     expect(results.map((r) => r.locator)).toEqual(['1', '2', '3', '4', '5'].map((n) => article(n)));
+  });
+
+  describe('with the documents of an entity', () => {
+    async function plantDocument(
+      entityId: string,
+      vectors: (number[] | null)[],
+      effectiveFrom = '2024-09-09',
+    ) {
+      const document = newDocument(entityId);
+      const version = newDocumentVersion(document, { effectiveFrom });
+      await documents.saveVersion(
+        document,
+        version,
+        vectors.map((v, ordinal) =>
+          newDocumentChunk(version, ordinal, `${String(ordinal + 1)}. SECCIÓN`, v),
+        ),
+        'gemini-embedding-2',
+      );
+      return { document, version };
+    }
+    const section = (n: number) => `${String(n)}. SECCIÓN`;
+
+    it('mixes national norms and the entity documents by similarity, each with its citation data', async () => {
+      const entityId = newEntityId();
+      const { source } = await plantSource({
+        effectiveFrom: '2026-12-09',
+        vectors: [between(0, 1, 0.4)],
+      });
+      const { document, version } = await plantDocument(entityId, [axis(0), between(0, 1, 0.8)]);
+
+      const results = await retriever.searchSimilar(query, {
+        asOf,
+        k: 5,
+        documentCodes: [source.code],
+        entity: { entityId },
+      });
+
+      expect(results.map((r) => r.documentCode)).toEqual([
+        document.code,
+        source.code,
+        document.code,
+      ]);
+      expect(results[0]).toMatchObject({
+        versionId: version.id,
+        documentTitle: document.title,
+        officialVersion: '09',
+        sourceFile: version.sourceFile,
+        effectiveFrom: '2024-09-09',
+        locator: { kind: 'document_section', path: section(1), pages: [1] },
+      });
+      expect(results[0]?.sourceUrl).toBeUndefined();
+      expect(results[1]).toMatchObject({ sourceUrl: source.url });
+      expect(results[1]?.officialVersion).toBeUndefined();
+    });
+
+    it('leaves the entity documents out without an entity, and keeps to the codes and sections asked for', async () => {
+      const entityId = newEntityId();
+      const first = await plantDocument(entityId, [axis(0), axis(0)]);
+      const second = await plantDocument(entityId, [axis(0)]);
+      const entityCodes = async (
+        entity: { entityId: string; documentCodes?: string[] },
+        targets?: { document: string; section: string }[],
+      ) =>
+        (
+          await retriever.searchSimilar(query, {
+            asOf,
+            k: 10,
+            documentCodes: [],
+            entity,
+            ...(targets ? { targets } : {}),
+          })
+        ).map((r) => [r.documentCode, r.locator.kind === 'document_section' ? r.locator.path : '']);
+
+      expect(await retriever.searchSimilar(query, { asOf, k: 10, documentCodes: [] })).toEqual([]);
+      expect(new Set((await entityCodes({ entityId })).map(([code]) => code))).toEqual(
+        new Set([first.document.code, second.document.code]),
+      );
+      expect(await entityCodes({ entityId, documentCodes: [second.document.code] })).toEqual([
+        [second.document.code, section(1)],
+      ]);
+      expect(
+        await entityCodes({ entityId }, [{ document: first.document.code, section: section(2) }]),
+      ).toEqual([[first.document.code, section(2)]]);
+    });
+
+    it('never returns another entity documents, even when closer under the HNSW index (CA4, relaxed_order)', async () => {
+      const entityA = newEntityId();
+      const entityB = newEntityId();
+      await plantDocument(
+        entityA,
+        Array.from({ length: 300 }, (_, i) => nearQuery(0.05 + 0.0001 * i, 20_000 + i)),
+      );
+      const own = await plantDocument(
+        entityB,
+        [0.6, 0.7, 0.8].map((a, i) => nearQuery(a, 30_000 + i)),
+      );
+
+      const results = await indexRetriever.searchSimilar(query, {
+        asOf,
+        k: 3,
+        documentCodes: [],
+        entity: { entityId: entityB },
+      });
+
+      expect(results.map((r) => [r.documentCode, r.locator])).toEqual(
+        [1, 2, 3].map((n) => [
+          own.document.code,
+          expect.objectContaining({ path: section(n) }) as unknown,
+        ]),
+      );
+    });
+
+    it('drops a retired norm or document from its retirement date on (CA6)', async () => {
+      const entityId = newEntityId();
+      const { source } = await plantSource({ effectiveFrom: '2026-12-09', vectors: [axis(0)] });
+      const { document } = await plantDocument(entityId, [axis(0)]);
+      await corpus.saveRetirement({
+        sourceId: source.id,
+        retiredFrom: '2027-01-01',
+        retiredBy: 'Operador',
+        note: 'Derogada',
+      });
+      await documents.saveRetirement({
+        entityId,
+        sourceId: document.id,
+        retiredFrom: '2027-02-01',
+        retiredBy: 'Operador',
+        note: 'Reemplazado',
+      });
+      const codesOn = async (date: string) =>
+        (
+          await retriever.searchSimilar(query, {
+            asOf: date,
+            k: 5,
+            documentCodes: [source.code],
+            entity: { entityId },
+          })
+        ).map((r) => r.documentCode);
+
+      expect(new Set(await codesOn('2026-12-31'))).toEqual(new Set([source.code, document.code]));
+      expect(await codesOn('2027-01-01')).toEqual([document.code]);
+      expect(await codesOn('2027-02-01')).toEqual([]);
+    });
+
+    it('has its own HNSW index of S0-03', async () => {
+      const { rows } = await owner.query<{ indexdef: string }>(
+        `select indexdef from pg_indexes where indexname = 'entity_document_chunk_embeddings_hnsw_idx'`,
+      );
+      expect(rows[0]?.indexdef).toMatch(
+        /USING hnsw \(embedding vector_ip_ops\) WITH \(m='24', ef_construction='200'\)/,
+      );
+    });
   });
 });

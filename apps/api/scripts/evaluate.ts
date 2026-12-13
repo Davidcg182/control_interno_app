@@ -15,6 +15,7 @@ import {
   type RetrievalSubject,
   runRetrievalSuite,
 } from '@app/evaluation/retrieval';
+import { isUuid } from '@app/kernel/id';
 import { err, ok } from '@app/kernel/result';
 import type { EmbeddingModel, SourceFetcher } from '@app/regulations/application';
 import type { ObjectStorage } from '@app/storage/object-storage';
@@ -43,7 +44,7 @@ interface Outcome {
 class UsageError extends Error {}
 
 const usage = [
-  'pnpm evaluation:retrieval [--queries <file.json>] [--as-of YYYY-MM-DD] [--codes A,B] [--out <report.json>]',
+  'pnpm evaluation:retrieval [--queries <file.json>] [--as-of YYYY-MM-DD] [--codes A,B] [--entity <uuid>] [--out <report.json>]',
   'pnpm evaluation:findings --replay <dir> [--cases <dir>] [--out <report.json>]',
 ];
 
@@ -52,6 +53,7 @@ const suiteOptions = {
     queries: { type: 'string' },
     'as-of': { type: 'string' },
     codes: { type: 'string' },
+    entity: { type: 'string' },
     out: { type: 'string' },
   },
   findings: {
@@ -79,6 +81,10 @@ async function writeReport(out: string | undefined, report: EvalReport) {
 
 async function retrieval(argv: string[], deps: Deps): Promise<Outcome> {
   const { values } = parseArgs({ args: argv, options: suiteOptions.retrieval, strict: true });
+  const entityId = values.entity;
+  if (entityId !== undefined && !isUuid(entityId)) {
+    throw new UsageError('Invalid --entity: expected a UUID');
+  }
   const parsed = parseQuerySet(
     JSON.parse(await readFile(values.queries ?? defaultQueries, 'utf8')),
   );
@@ -101,6 +107,7 @@ async function retrieval(argv: string[], deps: Deps): Promise<Outcome> {
         asOf,
         k,
         ...(documentCodes ? { documentCodes } : {}),
+        ...(entityId ? { scope: { entityId } } : {}),
       });
       if (!result.ok) return err(result.error);
       const answer = result.value;
@@ -124,6 +131,7 @@ async function retrieval(argv: string[], deps: Deps): Promise<Outcome> {
     profile,
     asOf: values['as-of'] ?? (deps.today ?? corpusToday)(),
     ...(documentCodes ? { documentCodes } : {}),
+    ...(entityId ? { entityId } : {}),
   });
   await writeReport(values.out, report);
   return { exitCode: report.passed ? 0 : 1, lines: retrievalLines(report) };

@@ -1,6 +1,7 @@
 import type { Result } from '@app/kernel/result';
 import type { Audit, AuditType } from '../domain/audit.ts';
 import type { AuditParticipant, AuditParticipantRole } from '../domain/audit-participant.ts';
+import type { AuditRegulationSelection } from '../domain/audit-regulations.ts';
 import type { FindingProposal } from '../domain/finding-proposal.ts';
 import type { AuditActor } from './actor.ts';
 
@@ -19,6 +20,10 @@ export interface AuditRepository {
   create(audit: Audit, lead: AuditParticipant): Promise<void>;
   findForParticipant(entityId: string, auditId: string, userId: string): Promise<AuditView | null>;
   listForParticipant(entityId: string, userId: string, limit: number): Promise<AuditView[]>;
+  // The chosen national norms of an audit; none chosen yet is an empty list.
+  findSelection(entityId: string, auditId: string): Promise<string[]>;
+  // Replaces the whole choice in one transaction.
+  saveSelection(entityId: string, selection: AuditRegulationSelection): Promise<void>;
 }
 
 export interface AuditActivity {
@@ -26,7 +31,7 @@ export interface AuditActivity {
   entityId: string;
   recordedBy: string;
   origin: 'user';
-  action: 'audits:audit:created';
+  action: 'audits:audit:created' | 'audits:audit:regulations_updated';
   subject: { type: 'audit'; id: string };
   correlationId?: string;
 }
@@ -63,4 +68,35 @@ export type FindingDraftFailure = 'unavailable' | 'invalid_output';
 // One adapter per model provider arrives in phase 1, chosen by the entity's AI plan.
 export interface FindingDrafter {
   draft(request: FindingDraftRequest): Promise<Result<FindingProposal, FindingDraftFailure>>;
+}
+
+export interface AvailableRegulation {
+  code: string;
+  title: string;
+}
+
+export interface RegulationSource {
+  documentCode: string;
+  documentTitle: string;
+  citation: string;
+  quote: string;
+  similarity: number;
+}
+
+export type RegulationSearchAnswer =
+  | { outcome: 'source'; sources: RegulationSource[] }
+  | { outcome: 'no_source'; reason: string; explanation: string };
+
+export interface RegulationSearchRequest {
+  entityId: string;
+  query: string;
+  asOf: string;
+  codes: readonly string[];
+}
+
+// Consumer port of the regulations module, as if it crossed the network: plain DTO, few calls.
+// The search covers the codes given and every document of the entity.
+export interface AuditRegulations {
+  listAvailable(filters: { asOf: string }): Promise<AvailableRegulation[]>;
+  search(request: RegulationSearchRequest): Promise<Result<RegulationSearchAnswer, 'unavailable'>>;
 }

@@ -1,4 +1,13 @@
-import { type AuditActivityLog, createAudit, getAudit, listAudits } from '@app/audits/application';
+import {
+  type AuditActivityLog,
+  type AuditRegulations,
+  createAudit,
+  getAudit,
+  getAuditRegulations,
+  listAudits,
+  searchAuditSources,
+  setAuditRegulations,
+} from '@app/audits/application';
 import { createDrizzleAuditRepository } from '@app/audits/infrastructure';
 import { auditsCatalog } from '@app/audits/contracts';
 import type { Database } from '@app/database/client';
@@ -46,9 +55,14 @@ import {
   approveCorpusVersion,
   type CorpusRetrievalProfile,
   corpusRetrievalProfile,
+  describeNoSource,
   type EmbeddingModel,
   ingestCorpusSource,
+  listAvailableRegulations,
   listCorpusCandidates,
+  registerEntityDocument,
+  retireCorpusSource,
+  retireEntityDocument,
   searchCorpus,
   type SourceFetcher,
   watchCorpusSources,
@@ -56,13 +70,16 @@ import {
 import {
   createAvanceJuridicoParser,
   createDrizzleCorpusRepository,
+  createDrizzleEntityDocumentRepository,
   createGeminiEmbeddingModel,
   createHttpsSourceFetcher,
   createObjectStorageRawSourceStore,
+  createPdfjsDocumentLayoutReader,
   createPgvectorChunkRetriever,
 } from '@app/regulations/infrastructure';
 import { createGeminiEmbedder, type GeminiEmbedderOptions } from '@app/ai/gemini-embedder';
 import type { ObjectStorage } from '@app/storage/object-storage';
+import { err, ok } from '@app/kernel/result';
 import { todayIn } from './today-in.ts';
 
 type InputOf<T> = T extends (deps: never, input: infer I) => unknown ? I : never;
@@ -135,17 +152,25 @@ export const auditActivityLogOf = (
   record: (entry) => platform.recordActivity(entry),
 });
 
-export function composeAudits(db: Database, platform: Platform) {
+export function composeAudits(db: Database, platform: Platform, regulations: AuditRegulations) {
   const deps = {
     audits: createDrizzleAuditRepository(db),
     activityLog: auditActivityLogOf(platform),
     policy: platform.accessPolicy,
+    regulations,
+    today: todayIn(entityTimeZone),
   };
   return {
     claimIdempotencyKey: platform.claimIdempotencyKey,
     createAudit: (input: InputOf<typeof createAudit>) => createAudit(deps, input),
     getAudit: (input: InputOf<typeof getAudit>) => getAudit(deps, input),
     listAudits: (input: InputOf<typeof listAudits>) => listAudits(deps, input),
+    getAuditRegulations: (input: InputOf<typeof getAuditRegulations>) =>
+      getAuditRegulations(deps, input),
+    setAuditRegulations: (input: InputOf<typeof setAuditRegulations>) =>
+      setAuditRegulations(deps, input),
+    searchAuditSources: (input: InputOf<typeof searchAuditSources>) =>
+      searchAuditSources(deps, input),
   };
 }
 
@@ -183,8 +208,32 @@ export function composeReminders(db: Database, audits: Pick<Audits, 'getAudit'>)
   };
 }
 
-// The national corpus has no entity: these use cases take no actor until F0-12 brings the
-// operator's capabilities. The profile is replaceable only for calibration.
+// Reading the corpus and the entity documents needs only the database and the embedding model:
+// the API server composes this part alone. The profile is replaceable only for calibration.
+export function composeRegulationSearch(
+  db: Database,
+  embedder: EmbeddingModel,
+  profile: CorpusRetrievalProfile = corpusRetrievalProfile,
+) {
+  const corpus = createDrizzleCorpusRepository(db);
+  const documents = createDrizzleEntityDocumentRepository(db);
+  const searchDeps = {
+    corpus,
+    documents,
+    retriever: createPgvectorChunkRetriever(db),
+    embedder,
+    profile,
+  };
+  return {
+    profile,
+    listAvailableRegulations: (input: InputOf<typeof listAvailableRegulations>) =>
+      listAvailableRegulations({ corpus }, input),
+    searchCorpus: (input: InputOf<typeof searchCorpus>) => searchCorpus(searchDeps, input),
+  };
+}
+
+// The national corpus has no entity: its use cases take no actor until F0-12 brings the
+// operator's capabilities. Entity documents are registered by the operator for one entity.
 export function composeRegulations(
   db: Database,
   objectStorage: ObjectStorage,
@@ -193,17 +242,24 @@ export function composeRegulations(
   profile: CorpusRetrievalProfile = corpusRetrievalProfile,
 ) {
   const corpus = createDrizzleCorpusRepository(db);
+  const documents = createDrizzleEntityDocumentRepository(db);
+  const rawSources = createObjectStorageRawSourceStore(objectStorage);
   const ingestDeps = {
     corpus,
     fetcher,
     parser: createAvanceJuridicoParser(),
-    rawSources: createObjectStorageRawSourceStore(objectStorage),
+    rawSources,
     embedder,
     now: () => new Date(),
   };
-  const searchDeps = { corpus, retriever: createPgvectorChunkRetriever(db), embedder, profile };
+  const registerDeps = {
+    documents,
+    reader: createPdfjsDocumentLayoutReader(),
+    rawSources,
+    embedder,
+  };
   return {
-    profile,
+    ...composeRegulationSearch(db, embedder, profile),
     addCorpusSource: (input: InputOf<typeof addCorpusSource>) =>
       addCorpusSource({ corpus, fetcher }, input),
     ingestCorpusSource: (input: InputOf<typeof ingestCorpusSource>) =>
@@ -212,9 +268,67 @@ export function composeRegulations(
     listCorpusCandidates: () => listCorpusCandidates({ corpus }),
     approveCorpusVersion: (input: InputOf<typeof approveCorpusVersion>) =>
       approveCorpusVersion({ corpus }, input),
-    searchCorpus: (input: InputOf<typeof searchCorpus>) => searchCorpus(searchDeps, input),
+    retireCorpusSource: (input: InputOf<typeof retireCorpusSource>) =>
+      retireCorpusSource({ corpus }, input),
+    registerEntityDocument: (input: InputOf<typeof registerEntityDocument>) =>
+      registerEntityDocument(registerDeps, input),
+    retireEntityDocument: (input: InputOf<typeof retireEntityDocument>) =>
+      retireEntityDocument({ documents }, input),
   };
 }
+
+type RegulationSearch = ReturnType<typeof composeRegulationSearch>;
+
+// The API server exposes no search until phase 1 and holds no embedding key: a search through it
+// answers unavailable (fails closed) instead of reaching a model.
+export const noEmbeddingModel: EmbeddingModel = {
+  model: 'none',
+  dimensions: 768,
+  embedDocuments: () => Promise.resolve(err('embedding_unavailable')),
+  embedQuery: () => Promise.resolve(err('embedding_unavailable')),
+};
+
+// audits never imports regulations: its consumer port is wired here to the regulations facade,
+// with plain DTO. An input the audit use cases never send (a bad date or code) is a bug: it throws.
+export const auditRegulationsOf = (
+  regulations: Pick<RegulationSearch, 'listAvailableRegulations' | 'searchCorpus'>,
+): AuditRegulations => ({
+  listAvailable: async ({ asOf }) => {
+    const listed = await regulations.listAvailableRegulations({ asOf });
+    if (!listed.ok) throw new Error(`listAvailableRegulations failed: ${listed.error}`);
+    return listed.value.map(({ code, title }) => ({ code, title }));
+  },
+  search: async ({ entityId, query, asOf, codes }) => {
+    const found = await regulations.searchCorpus({
+      query,
+      asOf,
+      documentCodes: codes,
+      scope: { entityId },
+    });
+    if (!found.ok) {
+      if (found.error === 'embedding_unavailable') return err('unavailable');
+      throw new Error(`searchCorpus failed: ${found.error}`);
+    }
+    const answer = found.value;
+    if (answer.outcome === 'no_source') {
+      return ok({
+        outcome: 'no_source',
+        reason: answer.reason.code,
+        explanation: describeNoSource(answer.reason),
+      });
+    }
+    return ok({
+      outcome: 'source',
+      sources: answer.results.map((hit) => ({
+        documentCode: hit.citation.documentCode,
+        documentTitle: hit.citation.documentTitle,
+        citation: hit.citation.text,
+        quote: hit.citation.quote,
+        similarity: hit.similarity,
+      })),
+    });
+  },
+});
 
 export const corpusToday = todayIn(entityTimeZone);
 

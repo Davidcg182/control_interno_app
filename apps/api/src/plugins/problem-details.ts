@@ -8,12 +8,20 @@ export class ProblemError extends Error {
   readonly statusCode: number;
   readonly code: string;
   readonly detail: string | undefined;
+  // RFC 9457 extension members, such as the codes a request was refused for.
+  readonly extensions: Record<string, unknown>;
 
-  constructor(statusCode: number, code: string, detail?: string) {
+  constructor(
+    statusCode: number,
+    code: string,
+    detail?: string,
+    extensions: Record<string, unknown> = {},
+  ) {
     super(detail ?? code);
     this.statusCode = statusCode;
     this.code = code;
     this.detail = detail;
+    this.extensions = extensions;
   }
 }
 
@@ -22,11 +30,12 @@ interface Problem {
   code: string;
   detail?: string | undefined;
   errors?: { field: string; message: string | undefined }[];
+  extensions?: Record<string, unknown>;
 }
 
 // RFC 9457. A 5xx never carries a detail: messages of unexpected errors may hold internals.
 function sendProblem(request: FastifyRequest, reply: FastifyReply, problem: Problem) {
-  const { status, detail, ...rest } = problem;
+  const { status, detail, extensions, ...rest } = problem;
   return reply
     .code(status)
     .type('application/problem+json')
@@ -35,6 +44,7 @@ function sendProblem(request: FastifyRequest, reply: FastifyReply, problem: Prob
       title: STATUS_CODES[status] ?? 'Error',
       status,
       ...(status < 500 && detail !== undefined ? { detail } : {}),
+      ...extensions,
       ...rest,
       correlationId: request.id,
     });
@@ -61,8 +71,8 @@ export const problemDetails = fp(
         });
       }
       if (error instanceof ProblemError) {
-        const { statusCode: status, code, detail } = error;
-        return sendProblem(request, reply, { status, code, detail });
+        const { statusCode: status, code, detail, extensions } = error;
+        return sendProblem(request, reply, { status, code, detail, extensions });
       }
       const status = statusOf(error);
       if (status >= 500) {

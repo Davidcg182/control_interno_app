@@ -6,12 +6,17 @@ export const noSourceReasonCodes = [
   'missing_article',
   'missing_literal',
   'missing_numeral',
+  'missing_section',
+  'retired',
+  'outside_selection',
+  'none_selected',
   'below_threshold',
   'empty',
 ] as const;
 
 export type NoSourceReason =
   | MissingReference
+  | { readonly code: 'none_selected' }
   | { readonly code: 'below_threshold'; readonly similarity: number; readonly threshold: number }
   | { readonly code: 'empty' };
 
@@ -52,6 +57,14 @@ export function describeNoSource(reason: NoSourceReason): string {
       return `el artículo ${reason.article}${ofDocument(reason.document)} no tiene literal ${reason.literal}`;
     case 'missing_numeral':
       return `el artículo ${reason.article}${ofDocument(reason.document)} no tiene numeral ${reason.numeral}`;
+    case 'missing_section':
+      return `${documentName(reason.document)} no tiene la sección «${reason.section}»`;
+    case 'retired':
+      return `${documentName(reason.document)} está retirada desde el ${reason.retiredFrom}`;
+    case 'outside_selection':
+      return `${documentName(reason.document)} no está entre las normas elegidas para la auditoría`;
+    case 'none_selected':
+      return 'la auditoría no tiene normas elegidas';
     case 'below_threshold':
       return `mejor similitud ${decimal(reason.similarity)} < umbral ${decimal(reason.threshold)}`;
     case 'empty':

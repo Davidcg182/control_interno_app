@@ -1,4 +1,4 @@
-import { ownerPool, runtimeDatabase } from '@app/database/testing';
+import { ownerPool, ownerQueryWithoutLockWaits, runtimeDatabase } from '@app/database/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createDrizzleCorpusRepository } from './drizzle-corpus-repository.ts';
@@ -153,23 +153,22 @@ describe('Drizzle corpus repository', () => {
     });
   });
 
-  it('reads the reference catalog of the versions effective on a date, filtered by norm', async () => {
+  // Tests share the database: each one reads only the entries of the source it planted.
+  const catalogOf = async (code: string, asOf: string) =>
+    (await corpus.catalogEntries({ asOf })).filter((e) => e.document === code);
+
+  it('reads the reference catalog of the versions effective on a date', async () => {
     const { source, version } = await plantVersion();
     const other = await plantVersion();
 
-    expect(
-      await corpus.catalogEntries({ asOf: '2026-12-31', documentCodes: [source.code] }),
-    ).toEqual([]);
+    expect(await catalogOf(source.code, '2026-12-31')).toEqual([]);
 
     await approve(version.id, source.id, '2026-12-09');
     await approve(other.version.id, other.source.id, '2026-12-09');
 
-    expect(
-      await corpus.catalogEntries({ asOf: '2026-12-08', documentCodes: [source.code] }),
-    ).toEqual([]);
-    expect(
-      await corpus.catalogEntries({ asOf: '2026-12-09', documentCodes: [source.code] }),
-    ).toEqual([
+    expect(await catalogOf(source.code, '2026-12-08')).toEqual([]);
+    expect(await catalogOf(other.source.code, '2026-12-09')).toHaveLength(4);
+    expect(await catalogOf(source.code, '2026-12-09')).toEqual([
       { document: source.code, article: '12', indexable: true },
       { document: source.code, article: '12', literal: 'e', indexable: true },
       { document: source.code, article: '2.2.21.4.9', numeral: '3', indexable: true },
@@ -183,11 +182,63 @@ describe('Drizzle corpus repository', () => {
     ]);
   });
 
+  it('records retirements: from their date a source is retired, out of the catalog and the list (CA6)', async () => {
+    const { source, version } = await plantVersion();
+    await approve(version.id, source.id, '2026-12-09');
+    const retirement = {
+      sourceId: source.id,
+      retiredFrom: '2027-01-01',
+      retiredBy: 'Operador',
+      note: 'Derogada',
+    };
+
+    await corpus.saveRetirement(retirement);
+
+    const effectiveCodes = async (asOf: string) =>
+      (await corpus.listEffectiveSources({ asOf })).map((s) => s.code);
+    expect(await corpus.listRetirements(source.id)).toEqual([retirement]);
+    expect(await catalogOf(source.code, '2026-12-31')).toHaveLength(4);
+    expect(await catalogOf(source.code, '2027-01-01')).toEqual([]);
+    expect(await effectiveCodes('2026-12-31')).toContain(source.code);
+    expect(await effectiveCodes('2027-01-01')).not.toContain(source.code);
+    expect(await corpus.retiredAt({ asOf: '2026-12-31' })).not.toContainEqual(
+      expect.objectContaining({ document: source.code }),
+    );
+    expect(await corpus.retiredAt({ asOf: '2027-01-01' })).toContainEqual({
+      document: source.code,
+      retiredFrom: '2027-01-01',
+    });
+  });
+
+  it('makes a source effective again with an approval after its retirement', async () => {
+    const { source, version } = await plantVersion();
+    await approve(version.id, source.id, '2026-12-09');
+    await corpus.saveRetirement({
+      sourceId: source.id,
+      retiredFrom: '2027-01-01',
+      retiredBy: 'Operador',
+      note: 'Derogada',
+    });
+    const second = newVersion(source, 'f'.repeat(64));
+    await corpus.saveVersion(
+      second,
+      [newChunk(second, 0, { kind: 'article', article: '1' }, axis(0))],
+      'm',
+    );
+    await approve(second.id, source.id, '2027-06-01');
+
+    expect(await catalogOf(source.code, '2027-03-01')).toEqual([]);
+    expect(await catalogOf(source.code, '2027-06-01')).toEqual([
+      { document: source.code, article: '1', indexable: true },
+    ]);
+  });
+
   describe('the corpus tables are append-only (CA6)', () => {
     const tables = [
       'corpus_sources',
       'corpus_versions',
       'corpus_version_approvals',
+      'corpus_source_retirements',
       'corpus_chunks',
       'corpus_chunk_embeddings',
     ];
@@ -201,6 +252,12 @@ describe('Drizzle corpus repository', () => {
     async function plantApprovedVersion() {
       const { source, version } = await plantVersion();
       await approve(version.id, source.id, '2026-12-09');
+      await corpus.saveRetirement({
+        sourceId: source.id,
+        retiredFrom: '2027-01-01',
+        retiredBy: 'Operador',
+        note: 'Derogada',
+      });
     }
 
     it.each(tables)(
@@ -220,7 +277,7 @@ describe('Drizzle corpus repository', () => {
       async (table) => {
         await plantApprovedVersion();
         for (const statement of statements(table)) {
-          await expect(owner.query(statement)).rejects.toMatchObject({
+          await expect(ownerQueryWithoutLockWaits(owner, statement)).rejects.toMatchObject({
             code: '2F003',
             message: expect.stringMatching(/^corpus_[a-z_]+ is append-only$/) as unknown,
           });

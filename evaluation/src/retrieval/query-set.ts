@@ -1,11 +1,19 @@
 import { z } from 'zod';
 
-const expectedCitationSchema = z.strictObject({
+const expectedArticleSchema = z.strictObject({
   document: z.string().min(1),
   article: z.string().min(1),
   literal: z.string().optional(),
   numeral: z.string().optional(),
 });
+
+// A section of an entity document, by the start of its path: "5. CONTENIDO › Actividad 8".
+const expectedSectionSchema = z.strictObject({
+  document: z.string().min(1),
+  section: z.string().min(1),
+});
+
+const expectedCitationSchema = z.union([expectedArticleSchema, expectedSectionSchema]);
 
 const evaluationQuerySchema = z
   .strictObject({

@@ -1,7 +1,7 @@
 import type { Database } from '@app/database/client';
 import { and, eq, sql } from 'drizzle-orm';
 import type {
-  CatalogEntry,
+  ArticleCatalogEntry,
   CorpusRepository,
   CorpusSource,
   CorpusVersion,
@@ -11,6 +11,7 @@ import { effectiveVersions } from './effective-versions.ts';
 import {
   corpusChunkEmbeddings,
   corpusChunks,
+  corpusSourceRetirements,
   corpusSources,
   corpusVersionApprovals,
   corpusVersions,
@@ -66,6 +67,11 @@ interface CatalogRow extends Record<string, unknown> {
   compiledArticle: string | null;
   compiledIn: string | null;
   indexable: boolean;
+}
+
+interface RetiredRow extends Record<string, unknown> {
+  document: string;
+  retiredFrom: string;
 }
 
 interface CandidateRow extends Record<string, unknown> {
@@ -193,9 +199,50 @@ export function createDrizzleCorpusRepository(db: Database): CorpusRepository {
         ...(publisherUpdatedOn ? { publisherUpdatedOn } : {}),
       }));
     },
-    catalogEntries: async ({ asOf, documentCodes }) => {
+    listRetirements: async (sourceId) =>
+      db
+        .select({
+          sourceId: corpusSourceRetirements.sourceId,
+          retiredFrom: corpusSourceRetirements.retiredFrom,
+          retiredBy: corpusSourceRetirements.retiredBy,
+          note: corpusSourceRetirements.note,
+        })
+        .from(corpusSourceRetirements)
+        .where(eq(corpusSourceRetirements.sourceId, sourceId))
+        .orderBy(corpusSourceRetirements.retiredFrom),
+    saveRetirement: async (retirement) => {
+      await db.insert(corpusSourceRetirements).values(retirement);
+    },
+    // Retired on asOf: the last event on or before asOf is a retirement (retirement.ts).
+    retiredAt: async ({ asOf }) =>
+      db.execute<RetiredRow>(
+        sql`select s.code as document, max(r.retired_from)::text as "retiredFrom"
+              from corpus_source_retirements r
+              join corpus_sources s on s.id = r.source_id
+             where r.retired_from <= ${asOf}::date
+             group by s.id, s.code
+            having max(r.retired_from) > coalesce(
+                     (select max(a.effective_from) from corpus_version_approvals a
+                       where a.source_id = s.id and a.effective_from <= ${asOf}::date),
+                     '-infinity'::date)
+             order by s.code`,
+        'objects',
+      ),
+    listEffectiveSources: async ({ asOf }) => {
+      const rows = await db.execute<SourceRow>(
+        sql`with ${effectiveVersions(asOf)}
+            select s.id, s.code, s.title, s.kind, s.url, s.article_prefixes as "articlePrefixes",
+                   s.compiles_into as "compilesInto", s.created_at as "createdAt"
+              from effective e
+              join corpus_sources s on s.id = e.source_id
+             order by s.code`,
+        'objects',
+      );
+      return rows.map(toSource);
+    },
+    catalogEntries: async ({ asOf }) => {
       const rows = await db.execute<CatalogRow>(
-        sql`with ${effectiveVersions(asOf, documentCodes)}
+        sql`with ${effectiveVersions(asOf)}
             select s.code as document, c.article, c.literal, c.numeral,
                    c.compiled_article as "compiledArticle", c.compiled_in as "compiledIn", c.indexable
               from effective e
@@ -205,7 +252,10 @@ export function createDrizzleCorpusRepository(db: Database): CorpusRepository {
              order by s.code, c.ordinal`,
         'objects',
       );
-      return rows.map((row): CatalogEntry => ({ ...presentOnly(row), indexable: row.indexable }));
+      return rows.map((row): ArticleCatalogEntry => ({
+        ...presentOnly(row),
+        indexable: row.indexable,
+      }));
     },
   };
 }

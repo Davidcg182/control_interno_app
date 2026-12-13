@@ -1,13 +1,24 @@
 import { createDatabase } from '@app/database/client';
 import { buildApp } from './app.ts';
-import { composeAudits, composePlatform, composeReminders } from './composition-root.ts';
+import {
+  auditRegulationsOf,
+  composeAudits,
+  composePlatform,
+  composeRegulationSearch,
+  composeReminders,
+  noEmbeddingModel,
+} from './composition-root.ts';
 import { loadConfig } from './config.ts';
 import { createOpenIdIdentityProvider } from './identity/openid-identity-provider.ts';
 
 const config = loadConfig(process.env);
 const { db, close } = createDatabase(config.databaseUrl);
 const platform = composePlatform(db);
-const audits = composeAudits(db, platform);
+const audits = composeAudits(
+  db,
+  platform,
+  auditRegulationsOf(composeRegulationSearch(db, noEmbeddingModel)),
+);
 const app = buildApp({
   config,
   identityProvider: createOpenIdIdentityProvider({

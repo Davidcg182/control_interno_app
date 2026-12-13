@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ownerPool, runtimeDatabase } from '@app/database/testing';
+import { newEntityId, ownerPool, runtimeDatabase } from '@app/database/testing';
 import { ok } from '@app/kernel/result';
 import type { EmbeddingModel, SourceFetcher } from '@app/regulations/application';
 import { wordVector } from '@app/regulations/application/testing';
@@ -80,51 +80,56 @@ beforeAll(async () => {
 
 const tempDir = (prefix: string) => mkdtemp(join(tmpdir(), prefix));
 
+async function writeQueries(dir: string) {
+  const queries = [
+    [
+      'E1',
+      'exact',
+      'calibration',
+      `artículo 12 de la Ley ${lawNumber} de 1993`,
+      [{ document: law, article: '12' }],
+    ],
+    [
+      'E2',
+      'exact',
+      'validation',
+      `Ley ${lawNumber} de 1993, artículo 1`,
+      [{ document: law, article: '1' }],
+    ],
+    [
+      'S1',
+      'semantic',
+      'calibration',
+      'velar por el cumplimiento de las leyes normas políticas',
+      [{ document: law, article: '12', literal: 'e' }],
+    ],
+    [
+      'S2',
+      'semantic',
+      'validation',
+      'planear dirigir organizar la verificación del control interno',
+      [{ document: law, article: '12', literal: 'a' }],
+    ],
+    ['N1', 'no-answer', 'calibration', 'receta de arepas de queso', []],
+    ['N2', 'no-answer', 'validation', 'horario del estadio municipal', []],
+  ].map(([id, type, group, text, expected]) => ({
+    id,
+    type,
+    group,
+    text,
+    expected,
+    reason: 'prueba',
+  }));
+  const file = join(dir, 'queries.json');
+  await writeFile(file, JSON.stringify(queries));
+  return file;
+}
+
 describe('pnpm evaluation:retrieval', () => {
   it('calibrates the threshold on a query file, checks CA10 and writes the report', async () => {
     const dir = await tempDir('corpus-queries-');
-    const queries = [
-      [
-        'E1',
-        'exact',
-        'calibration',
-        `artículo 12 de la Ley ${lawNumber} de 1993`,
-        [{ document: law, article: '12' }],
-      ],
-      [
-        'E2',
-        'exact',
-        'validation',
-        `Ley ${lawNumber} de 1993, artículo 1`,
-        [{ document: law, article: '1' }],
-      ],
-      [
-        'S1',
-        'semantic',
-        'calibration',
-        'velar por el cumplimiento de las leyes normas políticas',
-        [{ document: law, article: '12', literal: 'e' }],
-      ],
-      [
-        'S2',
-        'semantic',
-        'validation',
-        'planear dirigir organizar la verificación del control interno',
-        [{ document: law, article: '12', literal: 'a' }],
-      ],
-      ['N1', 'no-answer', 'calibration', 'receta de arepas de queso', []],
-      ['N2', 'no-answer', 'validation', 'horario del estadio municipal', []],
-    ].map(([id, type, group, text, expected]) => ({
-      id,
-      type,
-      group,
-      text,
-      expected,
-      reason: 'prueba',
-    }));
-    const file = join(dir, 'queries.json');
+    const file = await writeQueries(dir);
     const out = join(dir, 'report.json');
-    await writeFile(file, JSON.stringify(queries));
 
     const calibrated = await runEvaluate(
       ['retrieval', '--queries', file, '--codes', law, '--out', out],
@@ -147,6 +152,29 @@ describe('pnpm evaluation:retrieval', () => {
       status: 'measured',
       passed: true,
       queryCount: 6,
+    });
+  });
+
+  it('searches the documents of an entity too with --entity, and says so in the report', async () => {
+    const dir = await tempDir('corpus-queries-');
+    const file = await writeQueries(dir);
+    const out = join(dir, 'report.json');
+    const entity = newEntityId();
+
+    const measured = await runEvaluate(
+      ['retrieval', '--queries', file, '--codes', law, '--entity', entity, '--out', out],
+      { corpus, today },
+    );
+
+    expect(measured.lines).toContain(
+      `Queries: 6 (3 for validation), as of 2026-12-09, with the documents of entity ${entity}`,
+    );
+    expect(JSON.parse(await readFile(out, 'utf8'))).toMatchObject({ entityId: entity });
+    expect(
+      await runEvaluate(['retrieval', '--queries', file, '--entity', 'x'], { corpus, today }),
+    ).toMatchObject({
+      exitCode: 2,
+      lines: expect.arrayContaining(['Invalid --entity: expected a UUID']) as unknown,
     });
   });
 

@@ -9,13 +9,13 @@ export interface CorpusRetrievalProfile {
   readonly calibratedOn: string;
 }
 
-// Threshold from `pnpm evaluation:retrieval` on the five base norms (keep-answered); how to
-// recalibrate: evaluation/retrieval/README.md.
+// Threshold from `pnpm evaluation:retrieval --entity` on the five base norms plus the entity's
+// procedures and statute (keep-answered); how to recalibrate: evaluation/retrieval/README.md.
 export const corpusRetrievalProfile: CorpusRetrievalProfile = {
-  id: 'corpus-gemini2-768-f0-10',
+  id: 'regulations-gemini2-768-f0-13',
   model: 'gemini-embedding-2',
   dimensions: 768,
-  minSimilarity: 0.748,
+  minSimilarity: 0.762,
   k: 5,
-  calibratedOn: '2026-12-09',
+  calibratedOn: '2026-12-12',
 };

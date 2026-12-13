@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { noSourceReasonCodes } from '../domain/no-source.ts';
 import { corpusSourceKinds } from '../domain/corpus-source.ts';
+import { entityDocumentKinds } from '../domain/entity-document.ts';
 import {
   corpusCitationSchema,
   corpusSearchResultSchema,
   corpusSourceKindSchema,
+  entityDocumentKindSchema,
   noSourceReasonSchema,
+  regulationSummarySchema,
 } from './index.ts';
 
 describe('regulations contracts', () => {
@@ -14,6 +17,44 @@ describe('regulations contracts', () => {
       ...noSourceReasonCodes,
     ]);
     expect(corpusSourceKindSchema.options).toEqual([...corpusSourceKinds]);
+    expect(entityDocumentKindSchema.options).toEqual([...entityDocumentKinds]);
+  });
+
+  it('accepts the citation of an entity document section, with its file instead of a URL', () => {
+    const citation = {
+      documentCode: 'PR-EM-01',
+      documentTitle: 'Procedimiento para las Auditorías Internas',
+      versionId: '0190f3c1-0000-7000-8000-000000000001',
+      effectiveFrom: '2024-09-09',
+      officialVersion: '09',
+      sourceFile: 'PR-EM-01.pdf',
+      locator: {
+        kind: 'document_section',
+        path: '5. CONTENIDO › Actividad 8 «Cierre»',
+        pages: [8, 9],
+      },
+      quote: '8. Realizar la Reunión de Cierre…',
+      text: 'PR-EM-01 v09, 5. CONTENIDO › Actividad 8 «Cierre», pp. 8-9',
+    };
+
+    expect(corpusCitationSchema.parse(citation)).toEqual(citation);
+    expect(corpusCitationSchema.safeParse({ ...citation, sourceFile: undefined }).success).toBe(
+      false,
+    );
+    expect(
+      noSourceReasonSchema.parse({
+        code: 'retired',
+        document: 'PR-EM-01',
+        retiredFrom: '2027-01-01',
+      }),
+    ).toMatchObject({ code: 'retired' });
+    expect(
+      regulationSummarySchema.parse({ code: 'LEY-87-1993', title: 'Ley 87', kind: 'law' }),
+    ).toEqual({
+      code: 'LEY-87-1993',
+      title: 'Ley 87',
+      kind: 'law',
+    });
   });
 
   it('accepts a search answer with its citation, and a no-source answer with its reason', () => {

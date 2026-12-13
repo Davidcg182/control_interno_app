@@ -117,4 +117,35 @@ describe('corpus calibration', () => {
     expect(parseQuerySet([query('E1', 'exact', 'calibration')]).ok).toBe(false);
     expect(parseQuerySet([{ ...valid[1], expected: ley12 }]).ok).toBe(false);
   });
+
+  it('scores a section of an entity document, matched by the start of its path', () => {
+    const section = (path: string) => ({
+      documentCode: 'PR-EM-01',
+      locator: { kind: 'document_section' as const, path, pages: [8] },
+    });
+    const cierre = [{ document: 'PR-EM-01', section: '5. CONTENIDO › Actividad 8' }];
+    const runs = [
+      run(query('S1', 'semantic', 'validation', cierre), {
+        hits: [
+          section('1. OBJETIVO'),
+          section('5. CONTENIDO › Actividad 8 «Realizar la Reunión de Cierre»'),
+        ],
+      }),
+      run(query('S2', 'semantic', 'validation', cierre), {
+        hits: [section('5. CONTENIDO › Actividad 80 «Otra»'), section('5. CONTENIDO')],
+      }),
+      run(query('S3', 'semantic', 'validation', cierre), { hits: [article('PR-EM-01', '8')] }),
+    ];
+
+    expect(validationMetrics(runs, 0.5).semantic).toMatchObject({
+      passed: 1,
+      misses: ['S2', 'S3'],
+    });
+    expect(parseQuerySet([query('S1', 'semantic', 'calibration', cierre)]).ok).toBe(true);
+    expect(
+      parseQuerySet([
+        query('S1', 'semantic', 'calibration', [{ document: 'PR-EM-01', section: '' }]),
+      ]).ok,
+    ).toBe(false);
+  });
 });

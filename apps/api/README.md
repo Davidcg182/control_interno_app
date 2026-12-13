@@ -54,7 +54,13 @@ El orden importa: el 404 de `problem-details` usa el limitador que registra `sec
 | `GET /api/audits` | `audits:audit:read` | 200 `{ audits: AuditDto[] }`: las 200 más recientes en las que el actor participa |
 | `GET /api/audits/:auditId` | `audits:audit:read` | 200 `AuditDto`; 404 `not_found` si no existe, es de otra entidad o el actor no participa (sin distinguir) |
 
-La creación queda en la bitácora (`audits:audit:created`) con el `correlationId` de la solicitud.
+| `GET /api/audits/:auditId/regulations` | `audits:audit:read` | 200 `{ selected: string[], available: [{ code, title }] }`: las normas nacionales elegidas y las vigentes hoy; 404 como arriba |
+| `PUT /api/audits/:auditId/regulations` (`{ codes }`, ≤ 50, sin repetir) | `audits:audit:update` | 200 como el `GET`; 400 `unknown_regulation_codes` con la extensión `codes` (los rechazados: no existen o no están vigentes); 400 `validation_failed`; 403; 404 como arriba |
+
+La creación queda en la bitácora (`audits:audit:created`) con el `correlationId` de la solicitud; la
+elección de normas, como `audits:audit:regulations_updated`, solo si cambió (repetir el mismo `PUT` no
+escribe). La búsqueda de una auditoría (`searchAuditSources`) usa solo las normas elegidas y los documentos
+de su entidad; aún no tiene ruta (la usa el redactor de hallazgos en la Fase 1).
 
 ## Recordatorios
 
@@ -106,11 +112,18 @@ imprime la clave.
 | `pnpm regulations:watch` | `ingest` de todas las normas; una que falla no detiene las demás |
 | `pnpm regulations:candidates` | Versiones sin aprobar, con conteos y *hash* |
 | `pnpm regulations:approve --version <uuid> --effective-from AAAA-MM-DD --by "<nombre>" --note "<motivo>"` | Vuelve vigente una versión desde esa fecha |
-| `pnpm regulations:search --query "<texto>" [--as-of AAAA-MM-DD] [--codes A,B] [--k 5]` | Busca en lo vigente (hoy en Bogotá por defecto) y muestra citas o el motivo de "sin fuente" |
+| `pnpm regulations:source:retire --code <código> --retired-from AAAA-MM-DD --by "<nombre>" --note "<motivo>"` | Retira una norma desde esa fecha (repetirlo con la misma fecha: `already retired`) |
+| `pnpm regulations:document:register --entity <uuid> --code PR-EM-01 --title "<título>" --kind procedure\|statute --version 09 --effective-from AAAA-MM-DD --by "<nombre>" --note "<motivo>" --file <documento.pdf>` | Lee el PDF, guarda la copia y registra la versión con sus secciones y vectores, o responde `unchanged`; un PDF inválido es `Rejected: read_failed: <motivo>` |
+| `pnpm regulations:document:retire --entity <uuid> --code <código> --retired-from AAAA-MM-DD --by "<nombre>" --note "<motivo>"` | Retira un documento de la entidad desde esa fecha |
+| `pnpm regulations:search --query "<texto>" [--as-of AAAA-MM-DD] [--codes A,B] [--entity <uuid>] [--k 5]` | Busca en lo vigente (hoy en Bogotá por defecto), con los documentos de la entidad si se da `--entity`, y muestra citas o el motivo de "sin fuente" |
 
 Códigos de salida: 0 hecho o `unchanged`; 1 rechazado por una regla (`Rejected: <error>`), una fuente que
-falló en `watch`; 2 argumentos inválidos. La calibración del umbral la hace `pnpm evaluation:retrieval`
-(`evaluation/retrieval/README.md`).
+falló en `watch`; 2 argumentos inválidos. La calibración del umbral la hace `pnpm evaluation:retrieval
+--entity <uuid>` (`evaluation/retrieval/README.md`).
+
+Documentos de la entidad: la vigencia es la "Fecha actualización" del encabezado del PR-EM (si el documento
+no trae día, el primero del mes que trae) y la versión, la oficial ("Versión: 09"). Reemplazar y retirar:
+`docs/diseno/016-F0-13-documentos-entidad-normas.md` § Reemplazar y retirar.
 
 Alta del corpus base (Cancillería, `https://cancilleria.gov.co/sites/default/files/Normograma/docs/`, sin
 `www`, que responde 403): Ley 87 de 1993 (`ley_0087_1993.htm`); Decreto 1083 de 2015

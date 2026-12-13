@@ -12,9 +12,18 @@ export interface QueryRun {
   hits: { documentCode: string; locator: Locator }[];
 }
 
+// A section matches its own path or a deeper one, never a sibling whose name only starts alike
+// ("Actividad 8" is not "Actividad 80").
 function hits(hit: QueryRun['hits'][number], expected: ExpectedCitation): boolean {
   const { locator } = hit;
-  if (hit.documentCode !== expected.document || locator.kind !== 'article') return false;
+  if (hit.documentCode !== expected.document) return false;
+  if ('section' in expected) {
+    return (
+      locator.kind === 'document_section' &&
+      (locator.path === expected.section || locator.path.startsWith(`${expected.section} `))
+    );
+  }
+  if (locator.kind !== 'article') return false;
   if (locator.article !== expected.article) return false;
   if (expected.literal && locator.literal !== expected.literal) return false;
   return !expected.numeral || locator.numeral === expected.numeral;

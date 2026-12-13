@@ -1,4 +1,4 @@
-import { documentName, type Locator } from './citation.ts';
+import { type CorpusLocator, documentName } from './citation.ts';
 import type { RegulationArticle, RegulationParagraph, RegulationText } from './regulation-text.ts';
 
 export interface ChunkingSource {
@@ -12,7 +12,7 @@ export interface CorpusChunk {
   readonly ordinal: number;
   readonly heading: string;
   readonly body: string;
-  readonly locator: Locator;
+  readonly locator: CorpusLocator;
   readonly indexable: boolean;
 }
 

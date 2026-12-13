@@ -4,11 +4,22 @@ import { newId } from '@app/kernel/id';
 import type { Actor } from '@app/platform/application';
 import { describeReminderSubjectsContract } from '@app/platform/application/testing';
 import { afterAll } from 'vitest';
-import { composeAudits, composePlatform, reminderSubjectsOf } from './composition-root.ts';
+import {
+  auditRegulationsOf,
+  composeAudits,
+  composePlatform,
+  reminderSubjectsOf,
+  composeRegulationSearch,
+  noEmbeddingModel,
+} from './composition-root.ts';
 
 const { db, close } = runtimeDatabase();
 const platform = composePlatform(db);
-const audits = composeAudits(db, platform);
+const audits = composeAudits(
+  db,
+  platform,
+  auditRegulationsOf(composeRegulationSearch(db, noEmbeddingModel)),
+);
 
 afterAll(async () => {
   await close();

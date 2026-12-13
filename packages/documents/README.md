@@ -1,19 +1,22 @@
 # @app/documents
 
-Motor técnico de documentos, sin datos de negocio. Hoy solo **inspecciona** plantillas `.docx`
-(F0-08); el llenado (`DocumentRenderer`), las fotos por XML crudo y el PDF con Gotenberg llegan en la
-Fase 1. El porqué: `docs/diseno/008-S0-02-plantilla-docx-pdf.md` y
-`docs/diseno/010-F0-08-plantillas-versionadas.md`.
+Motor técnico de documentos, sin datos de negocio. Hoy **inspecciona** plantillas `.docx` (F0-08) y
+**lee la maqueta** de un PDF con texto (F0-13); el llenado (`DocumentRenderer`), las fotos por XML crudo
+y el PDF con Gotenberg llegan en la Fase 1. El porqué: `docs/diseno/008-S0-02-plantilla-docx-pdf.md`,
+`docs/diseno/010-F0-08-plantillas-versionadas.md` y `docs/diseno/016-F0-13-documentos-entidad-normas.md`.
 
 ## Qué publica
 
 | Entrada | Qué es |
 |---|---|
 | `@app/documents/docx-template-inspector` | `inspectDocxTemplate(bytes)` → árbol neutro de marcadores (`InspectedTag`: `value`, `section`, `inverted_section`, `raw_xml`), SHA-256 y tamaño; o `not_a_docx`, `macro_enabled`, `too_large`, `invalid_template_syntax` (con `issues: [{ id, tag }]`). `inspectionLimits` |
+| `@app/documents/pdf-layout-reader` | `readPdfLayout(bytes, limits?)` → páginas con líneas (`PdfLine`: `top`, `x0`, texto, `boldPrefix`) y sus tramos (`PdfRun`: `x0`, `x1`, texto, `bold`), SHA-256 y tamaño; o `not_a_pdf`, `too_large`, `encrypted`, `too_many_pages`, `no_text`, `timeout`, `unreadable`. `pdfReadLimits` |
+| `@app/documents/testing`, `…/testing/pdf` | `.docx` mínimos en memoria; PDF sintéticos con `pdf-lib` (posición, tamaño y negrita por tramo) |
 
-Solo lo importa el `infrastructure/` de un módulo (`platform` lo adapta a `FormDesignInspector`).
+Solo lo importa el `infrastructure/` de un módulo: `platform` adapta el inspector a `FormDesignInspector`
+y `regulations` adapta el lector a `DocumentLayoutReader` (columnas de la tabla, encabezado y pie).
 
-## Guardas, antes de abrir el zip
+## Guardas del inspector de `.docx`, antes de abrir el zip
 
 El archivo puede venir de fuera (hoy el operador, mañana la entidad): se trata como hostil.
 
@@ -29,12 +32,26 @@ Después compila con docxtemplater (`paragraphLoop`, `linebreaks`, `errorLogging
 `InspectModule` del núcleo. De un `TemplateError` solo salen `id` y marcador (`xtag`): la explicación y
 el contexto llevan XML del documento.
 
+## Guardas del lector de PDF
+
+1. ≤ 20 MB y firma `%PDF-`; un diccionario `/Encrypt` es `encrypted` antes de que pdf.js pruebe una
+   contraseña vacía.
+2. pdf.js corre en un *worker thread* con tope de memoria (512 MB) que se termina a los 60 s (`timeout`);
+   ≤ 300 páginas. Sin fuentes del sistema ni `FontFace`.
+3. Sin ninguna línea de texto en todo el archivo → `no_text` (un escaneado; el OCR no está en el MVP).
+4. Del *worker* solo sale el motivo, nunca el mensaje de pdf.js, que puede citar el archivo.
+
+La negrita sale de la fuente (`bold` o el nombre con "Bold"); las líneas se agrupan por altura. pdf.js
+une en un tramo los textos de la misma fuente separados por un espacio: las pruebas que dependan de
+tramos distintos los separan más o les cambian la fuente.
+
 ## Dependencias
 
 Versiones exactas: `docxtemplater@3.71.1` (núcleo libre; los módulos de imágenes y Excel son de pago),
-`pizzip@3.3.0` y `lodash@4.18.1`, que `InspectModule` requiere sin declararlo (S0-02).
+`pizzip@3.3.0` y `lodash@4.18.1`, que `InspectModule` requiere sin declararlo (S0-02); `pdfjs-dist@6.5.438`
+(compilación *legacy* para Node) y, solo en pruebas, `pdf-lib@1.17.1`.
 
 ## Pruebas
 
-`src/*.test.ts` son unitarias, sin Docker. `test/make-docx.ts` arma `.docx` mínimos en memoria
-(un párrafo por texto), así no se versionan binarios.
+`src/*.test.ts` son unitarias, sin Docker. `test/make-docx.ts` y `test/make-pdf.ts` arman los archivos en
+memoria, así no se versionan binarios ni documentos reales.

@@ -26,7 +26,12 @@ describe('provisionEntity', () => {
       {
         entityId: result.value.entityId,
         name: 'Auditor',
-        capabilities: ['audits:access', 'audits:audit:create', 'audits:audit:read'],
+        capabilities: [
+          'audits:access',
+          'audits:audit:create',
+          'audits:audit:read',
+          'audits:audit:update',
+        ],
       },
     ]);
   });

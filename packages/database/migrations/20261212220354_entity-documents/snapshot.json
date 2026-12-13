@@ -1,0 +1,1456 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "327ed834-fe9e-46ba-b013-ce338a6305fa",
+  "prevIds": ["07328af6-cdfa-4c63-b8d0-2d5fad97c726"],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": ["enum", "public", "entity_document_kind"],
+      "writes": [
+        "s|enum|public.entity_document_kind",
+        "n|enum|public.entity_document_kind",
+        "e|enum|public.entity_document_kind",
+        "n|type|public.entity_document_kind"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "corpus_source_retirements"],
+      "writes": [
+        "s|tbl|public.corpus_source_retirements",
+        "n|tbl|public.corpus_source_retirements",
+        "e|tbl|public.corpus_source_retirements",
+        "n|rel|public.corpus_source_retirements",
+        "n|type|public.corpus_source_retirements",
+        "n|rel|public.corpus_source_retirements_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "entity_document_chunk_embeddings"],
+      "writes": [
+        "s|tbl|public.entity_document_chunk_embeddings",
+        "n|tbl|public.entity_document_chunk_embeddings",
+        "e|tbl|public.entity_document_chunk_embeddings",
+        "n|rel|public.entity_document_chunk_embeddings",
+        "n|type|public.entity_document_chunk_embeddings",
+        "n|rel|public.entity_document_chunk_embeddings_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "entity_document_chunks"],
+      "writes": [
+        "s|tbl|public.entity_document_chunks",
+        "n|tbl|public.entity_document_chunks",
+        "e|tbl|public.entity_document_chunks",
+        "n|rel|public.entity_document_chunks",
+        "n|type|public.entity_document_chunks",
+        "n|rel|public.entity_document_chunks_pkey",
+        "n|rel|public.entity_document_chunks_version_ordinal_unique",
+        "n|rel|public.entity_document_chunks_id_entity_unique"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "entity_document_retirements"],
+      "writes": [
+        "s|tbl|public.entity_document_retirements",
+        "n|tbl|public.entity_document_retirements",
+        "e|tbl|public.entity_document_retirements",
+        "n|rel|public.entity_document_retirements",
+        "n|type|public.entity_document_retirements",
+        "n|rel|public.entity_document_retirements_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "entity_document_versions"],
+      "writes": [
+        "s|tbl|public.entity_document_versions",
+        "n|tbl|public.entity_document_versions",
+        "e|tbl|public.entity_document_versions",
+        "n|rel|public.entity_document_versions",
+        "n|type|public.entity_document_versions",
+        "n|rel|public.entity_document_versions_pkey",
+        "n|rel|public.entity_document_versions_document_content_unique",
+        "n|rel|public.entity_document_versions_document_effective_unique",
+        "n|rel|public.entity_document_versions_id_entity_unique"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "entity_documents"],
+      "writes": [
+        "s|tbl|public.entity_documents",
+        "n|tbl|public.entity_documents",
+        "e|tbl|public.entity_documents",
+        "n|rel|public.entity_documents",
+        "n|type|public.entity_documents",
+        "n|rel|public.entity_documents_pkey",
+        "n|rel|public.entity_documents_entity_code_unique",
+        "n|rel|public.entity_documents_id_entity_unique"
+      ],
+      "reads": ["n|sch|public", "n|enum|public.entity_document_kind"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "entity_document_chunk_embeddings",
+        "entity_document_chunk_embeddings_hnsw_idx"
+      ],
+      "writes": [
+        "s|idx|public.entity_document_chunk_embeddings_hnsw_idx",
+        "n|idx|public.entity_document_chunk_embeddings_hnsw_idx",
+        "e|idx|public.entity_document_chunk_embeddings_hnsw_idx",
+        "n|rel|public.entity_document_chunk_embeddings_hnsw_idx"
+      ],
+      "reads": [
+        "n|tbl|public.entity_document_chunk_embeddings",
+        "n|sch|public",
+        "n|col|public.entity_document_chunk_embeddings.embedding"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "entity_document_chunks",
+        "entity_document_chunks_path_idx"
+      ],
+      "writes": [
+        "s|idx|public.entity_document_chunks_path_idx",
+        "n|idx|public.entity_document_chunks_path_idx",
+        "e|idx|public.entity_document_chunks_path_idx",
+        "n|rel|public.entity_document_chunks_path_idx"
+      ],
+      "reads": [
+        "n|tbl|public.entity_document_chunks",
+        "n|sch|public",
+        "n|col|public.entity_document_chunks.version_id",
+        "n|col|public.entity_document_chunks.path"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "corpus_source_retirements"],
+      "writes": [
+        "s|fk|public.corpus_source_retirements.corpus_source_retirements_source_id_corpus_sources_id_fkey",
+        "n|fk|public.corpus_source_retirements.corpus_source_retirements_source_id_corpus_sources_id_fkey",
+        "e|fk|public.corpus_source_retirements.corpus_source_retirements_source_id_corpus_sources_id_fkey",
+        "n|con|public.corpus_source_retirements.corpus_source_retirements_source_id_corpus_sources_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.corpus_source_retirements",
+        "n|sch|public",
+        "n|tbl|public.corpus_sources",
+        "n|sch|public",
+        "n|col|public.corpus_source_retirements.source_id",
+        "n|col|public.corpus_sources.id",
+        "e|uniqueness|public.corpus_sources.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "entity_document_chunk_embeddings"],
+      "writes": [
+        "s|fk|public.entity_document_chunk_embeddings.entity_document_chunk_embeddings_chunk_fk",
+        "n|fk|public.entity_document_chunk_embeddings.entity_document_chunk_embeddings_chunk_fk",
+        "e|fk|public.entity_document_chunk_embeddings.entity_document_chunk_embeddings_chunk_fk",
+        "n|con|public.entity_document_chunk_embeddings.entity_document_chunk_embeddings_chunk_fk"
+      ],
+      "reads": [
+        "n|tbl|public.entity_document_chunk_embeddings",
+        "n|sch|public",
+        "n|tbl|public.entity_document_chunks",
+        "n|sch|public",
+        "n|col|public.entity_document_chunk_embeddings.chunk_id",
+        "n|col|public.entity_document_chunk_embeddings.entity_id",
+        "n|col|public.entity_document_chunks.id",
+        "n|col|public.entity_document_chunks.entity_id",
+        "e|uniqueness|public.entity_document_chunks.entity_id.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "entity_document_chunks"],
+      "writes": [
+        "s|fk|public.entity_document_chunks.entity_document_chunks_version_fk",
+        "n|fk|public.entity_document_chunks.entity_document_chunks_version_fk",
+        "e|fk|public.entity_document_chunks.entity_document_chunks_version_fk",
+        "n|con|public.entity_document_chunks.entity_document_chunks_version_fk"
+      ],
+      "reads": [
+        "n|tbl|public.entity_document_chunks",
+        "n|sch|public",
+        "n|tbl|public.entity_document_versions",
+        "n|sch|public",
+        "n|col|public.entity_document_chunks.version_id",
+        "n|col|public.entity_document_chunks.entity_id",
+        "n|col|public.entity_document_versions.id",
+        "n|col|public.entity_document_versions.entity_id",
+        "e|uniqueness|public.entity_document_versions.entity_id.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "entity_document_retirements"],
+      "writes": [
+        "s|fk|public.entity_document_retirements.entity_document_retirements_document_fk",
+        "n|fk|public.entity_document_retirements.entity_document_retirements_document_fk",
+        "e|fk|public.entity_document_retirements.entity_document_retirements_document_fk",
+        "n|con|public.entity_document_retirements.entity_document_retirements_document_fk"
+      ],
+      "reads": [
+        "n|tbl|public.entity_document_retirements",
+        "n|sch|public",
+        "n|tbl|public.entity_documents",
+        "n|sch|public",
+        "n|col|public.entity_document_retirements.document_id",
+        "n|col|public.entity_document_retirements.entity_id",
+        "n|col|public.entity_documents.id",
+        "n|col|public.entity_documents.entity_id",
+        "e|uniqueness|public.entity_documents.entity_id.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "entity_document_versions"],
+      "writes": [
+        "s|fk|public.entity_document_versions.entity_document_versions_document_fk",
+        "n|fk|public.entity_document_versions.entity_document_versions_document_fk",
+        "e|fk|public.entity_document_versions.entity_document_versions_document_fk",
+        "n|con|public.entity_document_versions.entity_document_versions_document_fk"
+      ],
+      "reads": [
+        "n|tbl|public.entity_document_versions",
+        "n|sch|public",
+        "n|tbl|public.entity_documents",
+        "n|sch|public",
+        "n|col|public.entity_document_versions.document_id",
+        "n|col|public.entity_document_versions.entity_id",
+        "n|col|public.entity_documents.id",
+        "n|col|public.entity_documents.entity_id",
+        "e|uniqueness|public.entity_documents.entity_id.id"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": ["table", "public", "entity_document_chunk_embeddings"],
+      "writes": [
+        "s|pol|public.entity_document_chunk_embeddings.entity_isolation",
+        "n|pol|public.entity_document_chunk_embeddings.entity_isolation",
+        "e|pol|public.entity_document_chunk_embeddings.entity_isolation"
+      ],
+      "reads": [
+        "n|tbl|public.entity_document_chunk_embeddings",
+        "n|sch|public",
+        "e|rls|public.entity_document_chunk_embeddings"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": ["table", "public", "entity_document_chunks"],
+      "writes": [
+        "s|pol|public.entity_document_chunks.entity_isolation",
+        "n|pol|public.entity_document_chunks.entity_isolation",
+        "e|pol|public.entity_document_chunks.entity_isolation"
+      ],
+      "reads": [
+        "n|tbl|public.entity_document_chunks",
+        "n|sch|public",
+        "e|rls|public.entity_document_chunks"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": ["table", "public", "entity_document_retirements"],
+      "writes": [
+        "s|pol|public.entity_document_retirements.entity_isolation",
+        "n|pol|public.entity_document_retirements.entity_isolation",
+        "e|pol|public.entity_document_retirements.entity_isolation"
+      ],
+      "reads": [
+        "n|tbl|public.entity_document_retirements",
+        "n|sch|public",
+        "e|rls|public.entity_document_retirements"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": ["table", "public", "entity_document_versions"],
+      "writes": [
+        "s|pol|public.entity_document_versions.entity_isolation",
+        "n|pol|public.entity_document_versions.entity_isolation",
+        "e|pol|public.entity_document_versions.entity_isolation"
+      ],
+      "reads": [
+        "n|tbl|public.entity_document_versions",
+        "n|sch|public",
+        "e|rls|public.entity_document_versions"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": ["table", "public", "entity_documents"],
+      "writes": [
+        "s|pol|public.entity_documents.entity_isolation",
+        "n|pol|public.entity_documents.entity_isolation",
+        "e|pol|public.entity_documents.entity_isolation"
+      ],
+      "reads": ["n|tbl|public.entity_documents", "n|sch|public", "e|rls|public.entity_documents"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "corpus_source_retirements",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "entity_document_chunk_embeddings",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "entity_document_chunks",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "entity_document_retirements",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "entity_document_versions",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "entity_documents",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "entity_document_kind",
+        "values": ["procedure", "statute"],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_source_retirements",
+        "name": "source_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_source_retirements",
+        "name": "retired_from",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_source_retirements",
+        "name": "retired_by",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_source_retirements",
+        "name": "note",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_source_retirements",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_chunk_embeddings",
+        "name": "chunk_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_chunk_embeddings",
+        "name": "model",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_chunk_embeddings",
+        "name": "embedding",
+        "type": "vector(768)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_chunk_embeddings",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_chunk_embeddings",
+        "name": "entity_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_chunks",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_chunks",
+        "name": "version_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_chunks",
+        "name": "ordinal",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_chunks",
+        "name": "heading",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_chunks",
+        "name": "body",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_chunks",
+        "name": "path",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_chunks",
+        "name": "pages",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 1,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_chunks",
+        "name": "indexable",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_chunks",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_chunks",
+        "name": "entity_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_retirements",
+        "name": "document_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_retirements",
+        "name": "retired_from",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_retirements",
+        "name": "retired_by",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_retirements",
+        "name": "note",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_retirements",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_retirements",
+        "name": "entity_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_versions",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_versions",
+        "name": "document_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_versions",
+        "name": "official_version",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_versions",
+        "name": "effective_from",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_versions",
+        "name": "content_sha256",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_versions",
+        "name": "raw_sha256",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_versions",
+        "name": "raw_object_key",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_versions",
+        "name": "source_file",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_versions",
+        "name": "page_count",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_versions",
+        "name": "registered_by",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_versions",
+        "name": "note",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_versions",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_versions",
+        "name": "entity_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_documents",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_documents",
+        "name": "code",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_documents",
+        "name": "title",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_documents",
+        "name": "kind",
+        "type": "entity_document_kind",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_documents",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_documents",
+        "name": "entity_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_chunk_embeddings",
+        "name": "entity_document_chunk_embeddings_hnsw_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "embedding",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": {
+              "name": "vector_ip_ops",
+              "default": false
+            }
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "m=24, ef_construction=200",
+        "method": "hnsw",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_chunks",
+        "name": "entity_document_chunks_path_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "version_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "path",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_source_retirements",
+        "name": "corpus_source_retirements_source_id_corpus_sources_id_fkey",
+        "nameExplicit": false,
+        "columns": ["source_id"],
+        "schemaTo": "public",
+        "tableTo": "corpus_sources",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_chunk_embeddings",
+        "name": "entity_document_chunk_embeddings_chunk_fk",
+        "nameExplicit": true,
+        "columns": ["chunk_id", "entity_id"],
+        "schemaTo": "public",
+        "tableTo": "entity_document_chunks",
+        "columnsTo": ["id", "entity_id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_chunks",
+        "name": "entity_document_chunks_version_fk",
+        "nameExplicit": true,
+        "columns": ["version_id", "entity_id"],
+        "schemaTo": "public",
+        "tableTo": "entity_document_versions",
+        "columnsTo": ["id", "entity_id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_retirements",
+        "name": "entity_document_retirements_document_fk",
+        "nameExplicit": true,
+        "columns": ["document_id", "entity_id"],
+        "schemaTo": "public",
+        "tableTo": "entity_documents",
+        "columnsTo": ["id", "entity_id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_versions",
+        "name": "entity_document_versions_document_fk",
+        "nameExplicit": true,
+        "columns": ["document_id", "entity_id"],
+        "schemaTo": "public",
+        "tableTo": "entity_documents",
+        "columnsTo": ["id", "entity_id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corpus_source_retirements",
+        "name": "corpus_source_retirements_pkey",
+        "columns": ["source_id", "retired_from"],
+        "nameExplicit": true,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_retirements",
+        "name": "entity_document_retirements_pkey",
+        "columns": ["entity_id", "document_id", "retired_from"],
+        "nameExplicit": true,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_chunk_embeddings",
+        "name": "entity_document_chunk_embeddings_pkey",
+        "columns": ["chunk_id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_chunks",
+        "name": "entity_document_chunks_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_versions",
+        "name": "entity_document_versions_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_documents",
+        "name": "entity_documents_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_chunks",
+        "name": "entity_document_chunks_version_ordinal_unique",
+        "nameExplicit": true,
+        "columns": ["version_id", "ordinal"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_chunks",
+        "name": "entity_document_chunks_id_entity_unique",
+        "nameExplicit": true,
+        "columns": ["id", "entity_id"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_versions",
+        "name": "entity_document_versions_document_content_unique",
+        "nameExplicit": true,
+        "columns": ["document_id", "content_sha256"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_versions",
+        "name": "entity_document_versions_document_effective_unique",
+        "nameExplicit": true,
+        "columns": ["document_id", "effective_from"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_versions",
+        "name": "entity_document_versions_id_entity_unique",
+        "nameExplicit": true,
+        "columns": ["id", "entity_id"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_documents",
+        "name": "entity_documents_entity_code_unique",
+        "nameExplicit": true,
+        "columns": ["entity_id", "code"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_documents",
+        "name": "entity_documents_id_entity_unique",
+        "nameExplicit": true,
+        "columns": ["id", "entity_id"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_chunk_embeddings",
+        "name": "entity_isolation",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": ["public"],
+        "using": "entity_id = nullif(current_setting('app.entity_id', true), '')::uuid",
+        "withCheck": "entity_id = nullif(current_setting('app.entity_id', true), '')::uuid",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_chunks",
+        "name": "entity_isolation",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": ["public"],
+        "using": "entity_id = nullif(current_setting('app.entity_id', true), '')::uuid",
+        "withCheck": "entity_id = nullif(current_setting('app.entity_id', true), '')::uuid",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_retirements",
+        "name": "entity_isolation",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": ["public"],
+        "using": "entity_id = nullif(current_setting('app.entity_id', true), '')::uuid",
+        "withCheck": "entity_id = nullif(current_setting('app.entity_id', true), '')::uuid",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_document_versions",
+        "name": "entity_isolation",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": ["public"],
+        "using": "entity_id = nullif(current_setting('app.entity_id', true), '')::uuid",
+        "withCheck": "entity_id = nullif(current_setting('app.entity_id', true), '')::uuid",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_documents",
+        "name": "entity_isolation",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": ["public"],
+        "using": "entity_id = nullif(current_setting('app.entity_id', true), '')::uuid",
+        "withCheck": "entity_id = nullif(current_setting('app.entity_id', true), '')::uuid",
+        "entityType": "policies"
+      }
+    }
+  ]
+}

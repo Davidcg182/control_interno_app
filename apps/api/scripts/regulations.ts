@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import { basename } from 'node:path';
 import { parseArgs } from 'node:util';
 import { createDatabase, type Database } from '@app/database/client';
 import {
@@ -32,7 +34,10 @@ const usage = [
   'pnpm regulations:watch',
   'pnpm regulations:candidates',
   'pnpm regulations:approve --version <uuid> --effective-from YYYY-MM-DD --by "<name>" --note "<why>"',
-  'pnpm regulations:search --query "<text>" [--as-of YYYY-MM-DD] [--codes A,B] [--k 5]',
+  'pnpm regulations:source:retire --code <code> --retired-from YYYY-MM-DD --by "<name>" --note "<why>"',
+  'pnpm regulations:document:register --entity <uuid> --code PR-EM-01 --title "<title>" --kind procedure|statute --version 09 --effective-from YYYY-MM-DD --by "<name>" --note "<why>" --file <document.pdf>',
+  'pnpm regulations:document:retire --entity <uuid> --code <code> --retired-from YYYY-MM-DD --by "<name>" --note "<why>"',
+  'pnpm regulations:search --query "<text>" [--as-of YYYY-MM-DD] [--codes A,B] [--entity <uuid>] [--k 5]',
 ];
 
 const options = {
@@ -49,6 +54,9 @@ const options = {
   query: { type: 'string' },
   'as-of': { type: 'string' },
   codes: { type: 'string' },
+  entity: { type: 'string' },
+  file: { type: 'string' },
+  'retired-from': { type: 'string' },
   k: { type: 'string' },
 } as const;
 
@@ -167,12 +175,88 @@ const commands: Record<string, Command> = {
     };
   },
 
+  'source:retire': async (values, deps) => {
+    const result = await compose(deps).retireCorpusSource({
+      code: required(values, 'code'),
+      retiredFrom: required(values, 'retired-from'),
+      retiredBy: required(values, 'by'),
+      note: required(values, 'note'),
+    });
+    if (!result.ok) return rejected(result.error);
+    const { code, retiredFrom, created } = result.value;
+    return {
+      exitCode: 0,
+      lines: [
+        created
+          ? `Retired ${code} from ${retiredFrom}`
+          : `${code} already retired from ${retiredFrom}`,
+      ],
+    };
+  },
+
+  'document:register': async (values, deps) => {
+    const entityId = required(values, 'entity');
+    const code = required(values, 'code');
+    const officialVersion = required(values, 'version');
+    const file = required(values, 'file');
+    const input = {
+      entityId,
+      code,
+      title: required(values, 'title'),
+      kind: required(values, 'kind'),
+      officialVersion,
+      effectiveFrom: required(values, 'effective-from'),
+      registeredBy: required(values, 'by'),
+      note: required(values, 'note'),
+      sourceFile: basename(file),
+    };
+    const result = await compose(deps).registerEntityDocument({
+      ...input,
+      bytes: new Uint8Array(await readFile(file)),
+    });
+    if (!result.ok) {
+      return rejected('failure' in result ? `${result.error}: ${result.failure}` : result.error);
+    }
+    const v = result.value;
+    return {
+      exitCode: 0,
+      lines: [
+        v.status === 'unchanged'
+          ? `${code}: unchanged (${v.versionId})`
+          : `Registered ${code} v${officialVersion} for ${entityId}: version ${v.versionId}, ` +
+            `${String(v.pageCount)} pages, ${String(v.chunkCount)} chunks (${String(v.indexableCount)} indexable)`,
+      ],
+    };
+  },
+
+  'document:retire': async (values, deps) => {
+    const entityId = required(values, 'entity');
+    const result = await compose(deps).retireEntityDocument({
+      entityId,
+      code: required(values, 'code'),
+      retiredFrom: required(values, 'retired-from'),
+      retiredBy: required(values, 'by'),
+      note: required(values, 'note'),
+    });
+    if (!result.ok) return rejected(result.error);
+    const { code, retiredFrom, created } = result.value;
+    return {
+      exitCode: 0,
+      lines: [
+        created
+          ? `Retired ${code} of ${entityId} from ${retiredFrom}`
+          : `${code} of ${entityId} already retired from ${retiredFrom}`,
+      ],
+    };
+  },
+
   search: async (values, deps) => {
     const documentCodes = list(values.codes);
     const result = await compose(deps).searchCorpus({
       query: required(values, 'query'),
       asOf: values['as-of'] ?? (deps.today ?? corpusToday)(),
       ...(documentCodes ? { documentCodes } : {}),
+      ...(values.entity ? { scope: { entityId: values.entity } } : {}),
       ...(values.k ? { k: Number(values.k) } : {}),
     });
     return result.ok ? { exitCode: 0, lines: searchLines(result.value) } : rejected(result.error);

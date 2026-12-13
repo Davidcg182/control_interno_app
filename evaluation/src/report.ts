@@ -15,7 +15,8 @@ export function retrievalLines(report: RetrievalSuiteReport): string[] {
   const { profile, metrics: m } = report;
   return [
     `Profile ${profile.id}: model ${profile.model}, ${String(profile.dimensions)} dimensions, current threshold ${fixed(profile.minSimilarity)}`,
-    `Queries: ${String(report.queryCount)} (${String(report.validationCount)} for validation), as of ${report.asOf}`,
+    `Queries: ${String(report.queryCount)} (${String(report.validationCount)} for validation), as of ${report.asOf}` +
+      (report.entityId ? `, with the documents of entity ${report.entityId}` : ''),
     `Calibrated threshold (keep-answered): ${fixed(report.threshold)}`,
     metricLine('Exact, first place', m.exact),
     metricLine('Semantic, recall@5', m.semantic),

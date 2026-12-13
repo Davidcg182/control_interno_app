@@ -9,6 +9,10 @@ import {
 import type { Config } from './config.ts';
 import { healthRoutes } from './health-routes.ts';
 import type { IdentityProvider } from './identity/identity-provider.ts';
+import {
+  type AuditRegulationRouteUseCases,
+  auditRegulationRoutes,
+} from './modules/audits/audit-regulation-routes.ts';
 import { type AuditRouteUseCases, auditRoutes } from './modules/audits/audit-routes.ts';
 import { authRoutes } from './modules/platform/auth-routes.ts';
 import { meRoutes } from './modules/platform/me-routes.ts';
@@ -23,7 +27,7 @@ export interface AppDeps {
   identityProvider: IdentityProvider;
   sessions: SessionUseCases;
   accessPolicy: AccessPolicy;
-  audits: AuditRouteUseCases;
+  audits: AuditRouteUseCases & AuditRegulationRouteUseCases;
   reminders: ReminderRouteUseCases;
   logStream?: Writable;
 }
@@ -78,6 +82,7 @@ export function buildApp(deps: AppDeps) {
   });
   app.register(meRoutes);
   app.register(auditRoutes, { audits: deps.audits });
+  app.register(auditRegulationRoutes, { audits: deps.audits });
   app.register(reminderRoutes, { reminders: deps.reminders });
   return app;
 }

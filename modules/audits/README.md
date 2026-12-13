@@ -1,23 +1,25 @@
 # Módulo `audits`
 
-Auditorías de Control Interno: hoy, la auditoría vacía (título y tipo) y la participación en ella,
-más el contrato del redactor de hallazgos (`FindingDrafter`). El porqué:
-`docs/diseno/007-F0-07-auditoria-vacia.md` y `docs/diseno/015-F0-11-ejecutor-evaluacion.md`.
+Auditorías de Control Interno: hoy, la auditoría vacía (título y tipo), la participación en ella, las
+normas elegidas para ella con su búsqueda de fuentes, y el contrato del redactor de hallazgos
+(`FindingDrafter`). El porqué: `docs/diseno/007-F0-07-auditoria-vacia.md`,
+`docs/diseno/015-F0-11-ejecutor-evaluacion.md` y `docs/diseno/016-F0-13-documentos-entidad-normas.md`.
 
 ## Capas
 
 | Carpeta | Qué hay |
 |---|---|
-| `domain/` | `Audit` (`Audit.create`: título recortado de 3 a 200 caracteres, tipo `internal_control` fijo en el MVP; `auditTypes`), `AuditParticipant` (`lead_auditor` o `auditor`; `leadOf`) y los tipos de la propuesta de hallazgo (`finding-proposal.ts`: `FindingProposal`, `findingTypes`, `ProposalCitation`) |
-| `application/` | Puertos (`ports.ts`), `AuditActor` y un caso de uso por archivo: `createAudit`, `getAudit`, `listAudits`. `testing/` (publicado como `@app/audits/application/testing`) tiene el falso en memoria (`createInMemoryAudits`, `plantAuditor`) y el contrato de `AuditActivityLog` |
-| `infrastructure/` | `audits.schema.ts` (tablas `audits` y `audit_participants`) y `drizzle-audit-repository.ts` |
-| `contracts/` | `auditsCatalog`, `createAuditRequestSchema`, `auditSchema`, `auditListSchema` y sus tipos |
+| `domain/` | `Audit` (`Audit.create`: título recortado de 3 a 200 caracteres, tipo `internal_control` fijo en el MVP; `auditTypes`), `AuditParticipant` (`lead_auditor` o `auditor`; `leadOf`), `AuditRegulationSelection` (`selectRegulations`: sin repetidos, ordenada, ≤ 50; `sameSelection`) y los tipos de la propuesta de hallazgo (`finding-proposal.ts`: `FindingProposal`, `findingTypes`, `ProposalCitation`) |
+| `application/` | Puertos (`ports.ts`), `AuditActor` y un caso de uso por archivo: `createAudit`, `getAudit`, `listAudits`, `getAuditRegulations`, `setAuditRegulations`, `searchAuditSources`. `testing/` (publicado como `@app/audits/application/testing`) tiene el falso en memoria (`createInMemoryAudits`, `plantAuditor`) y los contratos de `AuditActivityLog` y `AuditRegulations` |
+| `infrastructure/` | `audits.schema.ts` (tablas `audits`, `audit_participants` y `audit_regulations`) y `drizzle-audit-repository.ts` |
+| `contracts/` | `auditsCatalog`, `createAuditRequestSchema`, `setAuditRegulationsRequestSchema`, `auditRegulationsSchema`, `auditSchema`, `auditListSchema` y sus tipos |
 
 ## Reglas
 
 - **No importa `platform`** ni la declara como dependencia (`pnpm boundaries`). Lo que necesita de
   ella lo declara como puerto propio, y `apps/api/src/composition-root.ts` lo conecta:
-  `AuditActivityLog` → `recordActivity`; `AuditAccessPolicy` → la `AccessPolicy` central.
+  `AuditActivityLog` → `recordActivity`; `AuditAccessPolicy` → la `AccessPolicy` central;
+  `AuditRegulations` → la búsqueda de `regulations` (`auditRegulationsOf`, con DTO planos).
   `AuditActor` tiene la misma forma que el `Actor` de la plataforma.
 - **Sin llaves foráneas hacia `platform`**: `audits` y `audit_participants` guardan `user_id` sin
   referenciar `users`. Dentro del módulo, la FK es compuesta con `entity_id`.
@@ -25,13 +27,18 @@ más el contrato del redactor de hallazgos (`FindingDrafter`). El porqué:
   regla la aplica la consulta del repositorio (`…ForParticipant`). Una auditoría ajena, de otra
   entidad o inexistente dan el mismo `not_found`.
 - **Un solo líder** por auditoría: índice único parcial `audit_participants_one_lead_idx`.
-- **Capacidades**: `audits:audit:create` y `audits:audit:read`, comprobadas en el caso de uso con
-  `AuditAccessPolicy` (y en la ruta con `requireCapability`).
+- **Capacidades**: `audits:audit:create`, `audits:audit:read` y `audits:audit:update` (elegir normas),
+  comprobadas en el caso de uso con `AuditAccessPolicy` (y en la ruta con `requireCapability`).
 - **Idempotente por id**: `createAudit` recibe el id (la API lo toma de la `Idempotency-Key`); crear
   y registrar dos veces con el mismo id deja una auditoría, un participante y una entrada de
   bitácora. Si la bitácora falla, la excepción sube y el reintento completa lo que faltó.
 - **Bitácora**: `audits:audit:created`, `origin = user`, sujeto `audit` + id; el `id` de la entrada
   es el de la auditoría (un solo evento de creación por auditoría). El título nunca va a la bitácora.
+- **Normas de la auditoría**: solo códigos nacionales vigentes hoy (los demás vuelven en
+  `unknown_codes`); guardar reemplaza la elección completa y escribe en la bitácora
+  (`audits:audit:regulations_updated`) solo si cambió. La búsqueda de fuentes de una auditoría pasa la
+  elección y la entidad a `regulations`: sin normas elegidas responde "sin fuente" `none_selected`, y los
+  documentos de la entidad entran siempre. Si `regulations` no responde, `unavailable`.
 - **Redactor de hallazgos**: `FindingDrafter` (puerto en `ports.ts`) recibe una `FindingDraftRequest`
   (auditoría con criterios, fecha, notas opcionales y fragmentos con id opaco) y devuelve una
   `FindingProposal` o `unavailable` / `invalid_output`. Hoy solo lo implementa el `ReplayFindingDrafter`
@@ -44,4 +51,6 @@ más el contrato del redactor de hallazgos (`FindingDrafter`). El porqué:
 - Casos de uso: `application/*.test.ts` con `createInMemoryAudits()`.
 - Contrato de `AuditActivityLog`: `application/audit-activity-log.contract.test.ts` (falso) y
   `apps/api/src/audit-activity-log.contract.int.test.ts` (adaptador de la raíz sobre Postgres).
+- Contrato de `AuditRegulations`: `application/audit-regulations.contract.test.ts` (falso) y
+  `apps/api/src/audit-regulations.contract.int.test.ts` (adaptador de la raíz sobre Postgres).
 - Repositorio: `infrastructure/audit-repository.int.test.ts` contra Postgres real.

@@ -4,7 +4,7 @@ import { newId } from '@app/kernel/id';
 import { afterAll, describe, expect, it } from 'vitest';
 import { Audit } from '../domain/audit.ts';
 import { leadOf } from '../domain/audit-participant.ts';
-import { auditParticipants, audits } from './audits.schema.ts';
+import { auditParticipants, auditRegulations, audits } from './audits.schema.ts';
 import { createDrizzleAuditRepository } from './drizzle-audit-repository.ts';
 
 const { db, close } = runtimeDatabase();
@@ -91,14 +91,58 @@ describe('DrizzleAuditRepository', () => {
   });
 
   it('shows no row of entity A from entity B even without a filter', async () => {
-    await plantAudit();
+    const { audit } = await plantAudit();
+    await repository.saveSelection(audit.entityId, { auditId: audit.id, codes: ['LEY-87-1993'] });
     const entityB = newEntityId();
 
     const seen = await withEntityContext(db, entityB, async (tx) => [
       ...(await tx.select().from(audits)),
       ...(await tx.select().from(auditParticipants)),
+      ...(await tx.select().from(auditRegulations)),
     ]);
 
     expect(seen).toEqual([]);
+  });
+
+  it('replaces the chosen norms of an audit as a whole, and reads them sorted', async () => {
+    const { audit } = await plantAudit();
+    const { entityId } = audit;
+
+    expect(await repository.findSelection(entityId, audit.id)).toEqual([]);
+    await repository.saveSelection(entityId, {
+      auditId: audit.id,
+      codes: ['DEC-1083-2015', 'LEY-87-1993'],
+    });
+    await repository.saveSelection(entityId, {
+      auditId: audit.id,
+      codes: ['LEY-1474-2011', 'LEY-87-1993'],
+    });
+
+    expect(await repository.findSelection(entityId, audit.id)).toEqual([
+      'LEY-1474-2011',
+      'LEY-87-1993',
+    ]);
+    await repository.saveSelection(entityId, { auditId: audit.id, codes: [] });
+    expect(await countRows('audit_regulations', audit.id)).toBe(0);
+  });
+
+  it('keeps the choice of each audit and entity apart', async () => {
+    const first = await plantAudit();
+    const second = await plantAudit(first.audit.entityId);
+    await repository.saveSelection(first.audit.entityId, {
+      auditId: first.audit.id,
+      codes: ['LEY-87-1993'],
+    });
+
+    expect(await repository.findSelection(first.audit.entityId, second.audit.id)).toEqual([]);
+    expect(await repository.findSelection(newEntityId(), first.audit.id)).toEqual([]);
+  });
+
+  it('refuses a choice for an audit of another entity (composite foreign key)', async () => {
+    const { audit } = await plantAudit();
+
+    await expect(
+      repository.saveSelection(newEntityId(), { auditId: audit.id, codes: ['LEY-87-1993'] }),
+    ).rejects.toMatchObject({ cause: { constraint: 'audit_regulations_audit_fk' } });
   });
 });

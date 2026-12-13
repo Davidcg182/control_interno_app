@@ -96,7 +96,12 @@ describe('two municipalities (beta case)', () => {
         value: {
           userId: town.userId,
           entityId: town.entityId,
-          capabilities: ['audits:access', 'audits:audit:create', 'audits:audit:read'],
+          capabilities: [
+            'audits:access',
+            'audits:audit:create',
+            'audits:audit:read',
+            'audits:audit:update',
+          ],
           modules: ['audits'],
         },
       });

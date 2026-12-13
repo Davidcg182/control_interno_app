@@ -33,6 +33,8 @@ export interface RetrievalOptions {
   profile: RetrievalProfileInfo;
   asOf: string;
   documentCodes?: string[];
+  // The entity whose documents the subject searches too; only recorded in the report.
+  entityId?: string;
 }
 
 export type RetrievalSuiteReport =
@@ -43,6 +45,7 @@ export type RetrievalSuiteReport =
       passed: boolean;
       profile: RetrievalProfileInfo;
       asOf: string;
+      entityId?: string;
       queryCount: number;
       validationCount: number;
       threshold: number;
@@ -56,7 +59,7 @@ export async function runRetrievalSuite(
   subject: RetrievalSubject,
   options: RetrievalOptions,
 ): Promise<RetrievalSuiteReport> {
-  const { profile, asOf, documentCodes } = options;
+  const { profile, asOf, documentCodes, entityId } = options;
   const runs: QueryRun[] = [];
   for (const query of queries) {
     const answer = await subject.search({
@@ -84,6 +87,7 @@ export async function runRetrievalSuite(
     passed: meetsQualityBar(metrics),
     profile,
     asOf,
+    ...(entityId ? { entityId } : {}),
     queryCount: runs.length,
     validationCount: runs.filter((r) => r.query.group === 'validation').length,
     threshold,

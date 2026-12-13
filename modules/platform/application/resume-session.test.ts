@@ -34,7 +34,12 @@ describe('resumeSession', () => {
     expect(anaResumed.value.actor).toEqual({
       userId: ana.userId,
       entityId: ana.entityId,
-      capabilities: ['audits:access', 'audits:audit:create', 'audits:audit:read'],
+      capabilities: [
+        'audits:access',
+        'audits:audit:create',
+        'audits:audit:read',
+        'audits:audit:update',
+      ],
       modules: ['audits'],
     });
     expect(beaResumed.value.actor.entityId).toBe(bea.entityId);

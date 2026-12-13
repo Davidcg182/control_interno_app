@@ -387,9 +387,21 @@
         "document": "DEC-1083-2015",
         "article": "2.2.21.1.6",
         "literal": "b"
+      },
+      {
+        "document": "PR-EM-01",
+        "section": "5. CONTENIDO › Actividad 3 «Presentar para aprobación el Programa de Auditorías»"
+      },
+      {
+        "document": "EST-AUD-INT",
+        "section": "6. AUTORIDADES, FUNCIONES Y RESPONSABILIDADES › 6.2. Comité lnstitucional de Coordinación del Sistema de Control lnterno › 6.2.1. Funciones y responsabilidades"
+      },
+      {
+        "document": "EST-AUD-INT",
+        "section": "7. PROGRAMA ANUAL DE AUDITORÍA"
       }
     ],
-    "reason": "El comité institucional de coordinación de control interno (art. 2.2.21.1.6 lit. b del 1083); la cita al PR-EM-01 vuelve con F0-13."
+    "reason": "El comité institucional de coordinación de control interno (art. 2.2.21.1.6 lit. b del 1083; PR-EM-01 act. 3 y Estatuto 6.2.1 lit. b y 7, de vuelta con F0-13)."
   },
   {
     "id": "S14",
@@ -782,5 +794,413 @@
     "text": "¿Cuál es el procedimiento para declarar la caducidad de un contrato estatal?",
     "expected": [],
     "reason": "Contratación estatal: fuera del corpus."
+  },
+  {
+    "id": "E22",
+    "type": "exact",
+    "group": "calibration",
+    "text": "PR-EM-01 actividad Realizar la Reunión de Cierre",
+    "expected": [
+      {
+        "document": "PR-EM-01",
+        "section": "5. CONTENIDO › Actividad 8 «Realizar la Reunión de Cierre»"
+      }
+    ],
+    "reason": "Referencia por nombre de actividad (la numeración del PR-EM-01 se repite); E15 del S0-03."
+  },
+  {
+    "id": "E23",
+    "type": "exact",
+    "group": "validation",
+    "text": "¿Qué dice la actividad «Definir el Plan de Mejoramiento» del PR-EM-01?",
+    "expected": [
+      {
+        "document": "PR-EM-01",
+        "section": "5. CONTENIDO › Actividad 12 «Definir el Plan de Mejoramiento»"
+      }
+    ],
+    "reason": "Referencia por nombre entre comillas, nueva en F0-13 para que validación tenga una exacta de documento de la entidad."
+  },
+  {
+    "id": "S36",
+    "type": "semantic",
+    "group": "validation",
+    "text": "¿Cuántos días hábiles tengo para enviar el informe preliminar después de la auditoría?",
+    "expected": [
+      {
+        "document": "PR-EM-01",
+        "section": "5. CONTENIDO › Actividad 9 «Elaborar y enviar informe preliminar»"
+      }
+    ],
+    "reason": "Cinco días hábiles siguientes a la auditoría (S02 del S0-03)."
+  },
+  {
+    "id": "S37",
+    "type": "semantic",
+    "group": "calibration",
+    "text": "¿Qué es un hallazgo de auditoría?",
+    "expected": [
+      {
+        "document": "PR-EM-01",
+        "section": "4. DEFINICIONES Y TÉRMINOS › Definición «Hallazgos de la Auditoría»"
+      },
+      {
+        "document": "PR-EM-10",
+        "section": "4. DEFINICIONES Y TÉRMINOS › Definición «Hallazgo»"
+      }
+    ],
+    "reason": "Definición en PR-EM-01 y PR-EM-10 (S03 del S0-03)."
+  },
+  {
+    "id": "S38",
+    "type": "semantic",
+    "group": "validation",
+    "text": "¿Cómo determino el tamaño de la muestra de la evidencia a verificar?",
+    "expected": [
+      {
+        "document": "PR-EM-01",
+        "section": "5. CONTENIDO › Actividad 10 «Determinar el tamaño de la muestra, de la evidencia a verificar»"
+      }
+    ],
+    "reason": "FO-EM-11 Cálculo de la muestra (S06 del S0-03, con su texto: la versión reescrita por la revisión, \"¿Con qué formato calculo cuántos documentos de la población reviso?\", queda bajo el umbral; ver ca5-calibracion.md de F0-13)."
+  },
+  {
+    "id": "S39",
+    "type": "semantic",
+    "group": "calibration",
+    "text": "¿Qué hago con las controversias y evidencias que presenta el auditado al informe preliminar?",
+    "expected": [
+      {
+        "document": "PR-EM-01",
+        "section": "5. CONTENIDO › Actividad 10 «Analizar las controversias y evidencias presentadas y elaborar el informe final»"
+      }
+    ],
+    "reason": "El auditor líder las analiza y elabora el informe final (S07 del S0-03)."
+  },
+  {
+    "id": "S40",
+    "type": "semantic",
+    "group": "validation",
+    "text": "¿Cuántos días tiene el líder del proceso para definir el plan de mejoramiento después de recibir el informe?",
+    "expected": [
+      {
+        "document": "PR-EM-01",
+        "section": "5. CONTENIDO › Actividad 12 «Definir el Plan de Mejoramiento»"
+      },
+      {
+        "document": "PR-EM-10",
+        "section": "5. CONTENIDO › Actividad 3 «Enviar copia del Plan de Mejoramiento a la Secretaría Evaluación y Control y/o al Departamento Administrativo de Planeación-Calidad»"
+      }
+    ],
+    "reason": "Diez días hábiles (PR-EM-01 act. 12; PR-EM-10 act. 3); S08 del S0-03."
+  },
+  {
+    "id": "S41",
+    "type": "semantic",
+    "group": "validation",
+    "text": "¿Qué impide que un auditor sea asignado a una auditoría, por ejemplo un conflicto de intereses?",
+    "expected": [
+      {
+        "document": "PR-EM-01",
+        "section": "5. CONTENIDO › Actividad 2 «Designar auditor Líder para cada una de ellas»"
+      },
+      {
+        "document": "EST-AUD-INT",
+        "section": "6. AUTORIDADES, FUNCIONES Y RESPONSABILIDADES › 6.3. Secretaría de Evaluación y Control › 6.3.2. Independencia y objetividad"
+      },
+      {
+        "document": "EST-AUD-INT",
+        "section": "6. AUTORIDADES, FUNCIONES Y RESPONSABILIDADES › 6.3. Secretaría de Evaluación y Control › 6.3.4. Autoridad de la auditoría interna"
+      }
+    ],
+    "reason": "Estatuto 6.3.4: los auditores no están autorizados a auditar donde tengan conflicto de intereses; 6.3.2, independencia; PR-EM-01 act. 2 lo exige en las auditorías de calidad (S16 del S0-03)."
+  },
+  {
+    "id": "S42",
+    "type": "semantic",
+    "group": "validation",
+    "text": "¿Cómo se analiza la causa raíz de una no conformidad?",
+    "expected": [
+      {
+        "document": "PR-EM-09",
+        "section": "5. CONTENIDO › Actividad 5 «Identificar la(s) Causa(s) de la No Conformidad»"
+      },
+      {
+        "document": "PR-EM-10",
+        "section": "5. CONTENIDO › Actividad 2 «Elaborar Plan de Mejoramiento»"
+      }
+    ],
+    "reason": "Espina de pescado, 5 por qué, lluvia de ideas (S10 del S0-03)."
+  },
+  {
+    "id": "S43",
+    "type": "semantic",
+    "group": "calibration",
+    "text": "¿Qué diferencia hay entre una corrección y una acción correctiva?",
+    "expected": [
+      {
+        "document": "PR-EM-09",
+        "section": "4. DEFINICIONES Y TERMINOS › Definición «Corrección»"
+      },
+      {
+        "document": "PR-EM-09",
+        "section": "4. DEFINICIONES Y TERMINOS › Definición «Acción Correctiva»"
+      },
+      {
+        "document": "PR-EM-10",
+        "section": "5. CONTENIDO › Actividad 2 «Elaborar Plan de Mejoramiento»"
+      },
+      {
+        "document": "PR-EM-09",
+        "section": "5. CONTENIDO › Actividad 6 «Establecer la Acción Correctiva»"
+      },
+      {
+        "document": "PR-EM-09",
+        "section": "5. CONTENIDO › Actividad 3 «Realizar la Corrección (Acción inmediata Remedial o Temporal)»"
+      }
+    ],
+    "reason": "Definiciones del PR-EM-09 y sus act. 3 y 6, y casilla \"Tipo de acción\" del PR-EM-10 (S11 del S0-03)."
+  },
+  {
+    "id": "S44",
+    "type": "semantic",
+    "group": "calibration",
+    "text": "¿Qué se presenta en la reunión de apertura de la auditoría?",
+    "expected": [
+      {
+        "document": "PR-EM-01",
+        "section": "5. CONTENIDO › Actividad 8 «Realizar la Reunión de Apertura»"
+      }
+    ],
+    "reason": "Equipo auditor, plan de auditoría, FO-DE-02 (S17 del S0-03)."
+  },
+  {
+    "id": "S45",
+    "type": "semantic",
+    "group": "validation",
+    "text": "¿Cada cuánto se reporta el estado de las acciones correctivas?",
+    "expected": [
+      {
+        "document": "PR-EM-09",
+        "section": "5. CONTENIDO › Actividad 11 «Reportar periódicamente el Estado de las Acciones Correctivas»"
+      },
+      {
+        "document": "PR-EM-10",
+        "section": "5. CONTENIDO › Actividad 8 «Verificar la eficacia de las acciones, solicitar el cierre de los hallazgos o autorizar el cierre de los mismos»"
+      },
+      {
+        "document": "PR-EM-10",
+        "section": "5. CONTENIDO › Actividad 10 «Elaborar y Presentar Informes»"
+      }
+    ],
+    "reason": "Trimestralmente (PR-EM-09 act. 11); mensualmente en Comité Primario (PR-EM-10 act. 8) y al cierre de la vigencia (act. 10); S18 del S0-03."
+  },
+  {
+    "id": "S46",
+    "type": "semantic",
+    "group": "calibration",
+    "text": "¿Dónde se publican los planes de mejoramiento?",
+    "expected": [
+      {
+        "document": "PR-EM-10",
+        "section": "5. CONTENIDO › Actividad 5 «Publicar los Planes de Mejoramiento»"
+      },
+      {
+        "document": "PR-EM-01",
+        "section": "5. CONTENIDO › Actividad 13 «Realizar seguimiento al Plan de Mejoramiento»"
+      }
+    ],
+    "reason": "Sede electrónica de la alcaldía (S19 del S0-03)."
+  },
+  {
+    "id": "N17",
+    "type": "no-answer",
+    "group": "validation",
+    "text": "PR-EM-01 actividad «Auditar los contratos de obra pública»",
+    "expected": [],
+    "reason": "El PR-EM-01 no tiene esa actividad: la referencia a una sección inexistente no se responde con otra."
+  },
+  {
+    "id": "S47",
+    "type": "semantic",
+    "group": "calibration",
+    "text": "¿Qué tipos de servicios presta la auditoría interna?",
+    "expected": [
+      {
+        "document": "EST-AUD-INT",
+        "section": "3. PROPÓSlTO Y ALCANCE › 3.1. Alcance de los servicios de la auditoría interna"
+      }
+    ],
+    "reason": "Aseguramiento y consultoría (Estatuto 3.1 y sus numerales)."
+  },
+  {
+    "id": "S48",
+    "type": "semantic",
+    "group": "validation",
+    "text": "¿En qué consisten los servicios de consultoría de la auditoría interna?",
+    "expected": [
+      {
+        "document": "EST-AUD-INT",
+        "section": "3. PROPÓSlTO Y ALCANCE › 3.1. Alcance de los servicios de la auditoría interna › 3.1.2. Servicios de consultoría"
+      }
+    ],
+    "reason": "Asesoramiento que agrega valor sin asumir responsabilidades de gestión (Estatuto 3.1.2)."
+  },
+  {
+    "id": "S49",
+    "type": "semantic",
+    "group": "calibration",
+    "text": "¿Se pueden hacer auditorías de forma remota?",
+    "expected": [
+      {
+        "document": "EST-AUD-INT",
+        "section": "3. PROPÓSlTO Y ALCANCE › 3.1. Alcance de los servicios de la auditoría interna › 3.1.3. Auditorías remotas y auditorías presenciales"
+      }
+    ],
+    "reason": "Estatuto 3.1.3."
+  },
+  {
+    "id": "S50",
+    "type": "semantic",
+    "group": "validation",
+    "text": "¿Qué normas internacionales acoge la actividad de auditoría interna de la entidad?",
+    "expected": [
+      {
+        "document": "EST-AUD-INT",
+        "section": "4. PROFESIONALISMO"
+      },
+      {
+        "document": "EST-AUD-INT",
+        "section": "1. MARCO LEGAL"
+      }
+    ],
+    "reason": "Normas del Instituto de Auditoría Interna — IIA y su marco internacional para la práctica profesional (Estatuto 4 y 1)."
+  },
+  {
+    "id": "S51",
+    "type": "semantic",
+    "group": "calibration",
+    "text": "¿Puede un auditor interno diseñar los controles del proceso que audita?",
+    "expected": [
+      {
+        "document": "EST-AUD-INT",
+        "section": "6. AUTORIDADES, FUNCIONES Y RESPONSABILIDADES › 6.3. Secretaría de Evaluación y Control › 6.3.2. Independencia y objetividad"
+      }
+    ],
+    "reason": "No: para asegurar independencia y objetividad no diseña ni implementa controles (Estatuto 6.3.2)."
+  },
+  {
+    "id": "S52",
+    "type": "semantic",
+    "group": "validation",
+    "text": "¿Qué debe hacer el auditor interno con la información confidencial que recibe?",
+    "expected": [
+      {
+        "document": "EST-AUD-INT",
+        "section": "6. AUTORIDADES, FUNCIONES Y RESPONSABILIDADES › 6.3. Secretaría de Evaluación y Control › 6.3.3. Acceso a la información"
+      }
+    ],
+    "reason": "Reserva y no divulgación sin autorización (Estatuto 6.3.3)."
+  },
+  {
+    "id": "S53",
+    "type": "semantic",
+    "group": "calibration",
+    "text": "¿Qué se tiene en cuenta para elaborar el programa anual de auditorías?",
+    "expected": [
+      {
+        "document": "EST-AUD-INT",
+        "section": "7. PROGRAMA ANUAL DE AUDITORÍA"
+      },
+      {
+        "document": "PR-EM-01",
+        "section": "5. CONTENIDO › Actividad 1 «Programar las Auditorías»"
+      }
+    ],
+    "reason": "Importancia estratégica de los procesos, cambios normativos… (Estatuto 7; PR-EM-01 act. 1)."
+  },
+  {
+    "id": "S54",
+    "type": "semantic",
+    "group": "validation",
+    "text": "¿Quién debe poner en práctica lo que recomienda la evaluación del control interno?",
+    "expected": [
+      {
+        "document": "EST-AUD-INT",
+        "section": "7. PROGRAMA ANUAL DE AUDITORÍA › 7.3. Aplicación de las recomendaciones y correctivos"
+      },
+      {
+        "document": "LEY-87-1993",
+        "article": "6"
+      }
+    ],
+    "reason": "El alcalde, los directivos y el comité de coordinación (Estatuto 7.3, con base en el art. 6 de la Ley 87 de 1993)."
+  },
+  {
+    "id": "S55",
+    "type": "semantic",
+    "group": "calibration",
+    "text": "¿Con qué instrumentos cuenta el ejercicio de la auditoría interna?",
+    "expected": [
+      {
+        "document": "EST-AUD-INT",
+        "section": "8. INSTRUMENTOS PARA LA ACTIVIDAD DE LA AUDITORÍA INTERNA"
+      }
+    ],
+    "reason": "Código de ética del auditor interno, carta de representación… (Estatuto 8)."
+  },
+  {
+    "id": "S56",
+    "type": "semantic",
+    "group": "validation",
+    "text": "¿Quién aprueba la actualización del estatuto de auditoría interna?",
+    "expected": [
+      {
+        "document": "EST-AUD-INT",
+        "section": "9. APROBACIÓN Y ACTUALIZACIÓN DEL ESTATUTO"
+      },
+      {
+        "document": "EST-AUD-INT",
+        "section": "6. AUTORIDADES, FUNCIONES Y RESPONSABILIDADES › 6.2. Comité lnstitucional de Coordinación del Sistema de Control lnterno › 6.2.1. Funciones y responsabilidades"
+      }
+    ],
+    "reason": "El comité institucional de coordinación de control interno (Estatuto 9 y 6.2.1 lit. c)."
+  },
+  {
+    "id": "S57",
+    "type": "semantic",
+    "group": "validation",
+    "text": "¿Qué informes presenta la oficina de control interno al representante legal y al comité de coordinación?",
+    "expected": [
+      {
+        "document": "EST-AUD-INT",
+        "section": "7. PROGRAMA ANUAL DE AUDITORÍA › 7.1. lnformes y seguimiento"
+      },
+      {
+        "document": "EST-AUD-INT",
+        "section": "7. PROGRAMA ANUAL DE AUDITORÍA › 7.2. Comunicación de los resultados de evaluación de auditoría de control"
+      },
+      {
+        "document": "EST-AUD-INT",
+        "section": "6. AUTORIDADES, FUNCIONES Y RESPONSABILIDADES › 6.3. Secretaría de Evaluación y Control › 6.3.1. Funciones y responsabilidades"
+      }
+    ],
+    "reason": "Informe ejecutivo anual e informes de auditoría (Estatuto 7.1), comunicación de resultados (7.2) e informes de actividades (6.3.1, func. 8)."
+  },
+  {
+    "id": "N18",
+    "type": "no-answer",
+    "group": "calibration",
+    "text": "¿Cuál es el presupuesto anual asignado a la oficina de control interno?",
+    "expected": [],
+    "reason": "Ni el corpus ni los documentos de la entidad lo fijan."
+  },
+  {
+    "id": "N19",
+    "type": "no-answer",
+    "group": "validation",
+    "text": "¿Cuál es el horario de atención al público de la oficina de control interno?",
+    "expected": [],
+    "reason": "Ni el corpus ni los documentos de la entidad lo fijan."
   }
 ]

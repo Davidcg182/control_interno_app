@@ -55,3 +55,21 @@ export const auditParticipants = entityScopedTable(
       .where(sql`${t.role} = 'lead_auditor'`),
   ],
 );
+
+// Codes of national norms, without a foreign key: the corpus belongs to regulations.
+export const auditRegulations = entityScopedTable(
+  'audit_regulations',
+  {
+    auditId: uuid('audit_id').notNull(),
+    code: text('code').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: 'audit_regulations_pkey', columns: [t.entityId, t.auditId, t.code] }),
+    foreignKey({
+      name: 'audit_regulations_audit_fk',
+      columns: [t.auditId, t.entityId],
+      foreignColumns: [audits.id, audits.entityId],
+    }),
+  ],
+);

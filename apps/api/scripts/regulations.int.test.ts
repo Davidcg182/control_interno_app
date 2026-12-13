@@ -1,4 +1,8 @@
-import { ownerPool, runtimeDatabase } from '@app/database/testing';
+import { mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { newEntityId, ownerPool, runtimeDatabase } from '@app/database/testing';
+import { makePdf, text } from '@app/documents/testing/pdf';
 import { ok } from '@app/kernel/result';
 import type { EmbeddingModel, SourceFetcher } from '@app/regulations/application';
 import { wordVector } from '@app/regulations/application/testing';
@@ -121,7 +125,7 @@ describe('pnpm regulations', () => {
       law,
     );
     expect(search.exitCode).toBe(0);
-    expect(search.lines[0]).toBe('Profile corpus-gemini2-768-f0-10, as of 2026-12-09');
+    expect(search.lines[0]).toBe('Profile regulations-gemini2-768-f0-13, as of 2026-12-09');
     expect(search.lines[1]).toMatch(
       new RegExp(
         `^1\\. Ley ${lawNumber} de 1993, art\\. 12, lit\\. e\\) \\(reference, similarity [0-9.]+\\)$`,
@@ -138,7 +142,7 @@ describe('pnpm regulations', () => {
     expect(missing).toEqual({
       exitCode: 0,
       lines: [
-        'Profile corpus-gemini2-768-f0-10, as of 2026-12-09',
+        'Profile regulations-gemini2-768-f0-13, as of 2026-12-09',
         expect.stringMatching(/^No source: /),
       ],
     });
@@ -178,5 +182,141 @@ describe('pnpm regulations', () => {
     expect(watched.exitCode).toBe(1);
     expect(watched.lines).toContain(`${law}: failed (parse_failed: markers_not_found)`);
     served = page(article12);
+  });
+
+  describe('entity documents and retirements', () => {
+    const entity = newEntityId();
+    const document = `PR-EM-${String(200 + (process.pid % 99))}`;
+
+    const writePdf = async (bytes: Uint8Array, name = `${document}.pdf`) => {
+      const file = join(await mkdtemp(join(tmpdir(), 'entity-document-')), name);
+      await writeFile(file, bytes);
+      return file;
+    };
+    const procedure = () =>
+      makePdf([
+        {
+          lines: [
+            text(60, 60, '1. OBJETIVO', { bold: true }),
+            text(60, 80, 'Establecer cómo se planean las auditorías internas de gestión.'),
+            text(60, 110, '2. ALCANCE', { bold: true }),
+            text(60, 130, 'Aplica a todos los procesos de la entidad.'),
+            text(60, 160, '5. CONTENIDO', { bold: true }),
+            {
+              x: 60,
+              top: 180,
+              runs: [
+                { text: '1. Planear la auditoría:', bold: true },
+                { text: 'definir el plan y el equipo auditor.' },
+              ],
+            },
+          ],
+        },
+      ]);
+    const register = (file: string, ...extra: string[]) =>
+      run(
+        'document:register',
+        '--entity',
+        entity,
+        '--code',
+        document,
+        '--title',
+        'Procedimiento de auditorías internas',
+        '--kind',
+        'procedure',
+        '--version',
+        '09',
+        '--effective-from',
+        '2024-09-09',
+        '--by',
+        'Operador',
+        '--note',
+        'Carga inicial',
+        '--file',
+        file,
+        ...extra,
+      );
+
+    it('registers an entity document from a PDF, once, and finds it with --entity', async () => {
+      const file = await writePdf(await procedure());
+
+      const registered = await register(file);
+      expect(registered.exitCode).toBe(0);
+      expect(registered.lines[0]).toMatch(
+        new RegExp(
+          `^Registered ${document} v09 for ${entity}: version (\\S+), 1 pages, 4 chunks \\(4 indexable\\)$`,
+        ),
+      );
+      const versionId = /version (\S+),/.exec(registered.lines[0] ?? '')?.[1] ?? '';
+      expect(await register(file)).toEqual({
+        exitCode: 0,
+        lines: [`${document}: unchanged (${versionId})`],
+      });
+
+      const found = await run(
+        'search',
+        '--query',
+        `actividad «Planear la auditoría» del ${document}`,
+        '--entity',
+        entity,
+      );
+      expect(found.exitCode).toBe(0);
+      expect(found.lines[1]).toMatch(
+        new RegExp(
+          `^1\\. ${document} v09, 5\\. CONTENIDO › Actividad 1 «Planear la auditoría», p\\. 1 \\(reference, similarity [0-9.]+\\)$`,
+        ),
+      );
+      const elsewhere = await run(
+        'search',
+        '--query',
+        `actividad «Planear la auditoría» del ${document}`,
+        '--entity',
+        newEntityId(),
+      );
+      expect(elsewhere.lines[1]).toMatch(/^No source: /);
+    });
+
+    it('rejects a file that is not a PDF with exit code 1 and bad arguments with exit code 2', async () => {
+      expect(await register(await writePdf(new TextEncoder().encode('<html>')))).toEqual({
+        exitCode: 1,
+        lines: ['Rejected: read_failed: not_a_pdf'],
+      });
+      expect((await run('document:register', '--code', document)).exitCode).toBe(2);
+      expect((await run('search', '--query', 'x', '--entity', 'no-uuid')).exitCode).toBe(1);
+    });
+
+    it('retires an entity document and a national norm from a date on (CA6)', async () => {
+      await register(await writePdf(await procedure()));
+      await addSource();
+
+      const retire = (...argv: string[]) =>
+        run(...argv, '--retired-from', '2027-01-01', '--by', 'Operador', '--note', 'Reemplazado');
+      expect(await retire('document:retire', '--entity', entity, '--code', document)).toEqual({
+        exitCode: 0,
+        lines: [`Retired ${document} of ${entity} from 2027-01-01`],
+      });
+      expect(await retire('document:retire', '--entity', entity, '--code', document)).toEqual({
+        exitCode: 0,
+        lines: [`${document} of ${entity} already retired from 2027-01-01`],
+      });
+      expect(await retire('source:retire', '--code', law)).toEqual({
+        exitCode: 0,
+        lines: [`Retired ${law} from 2027-01-01`],
+      });
+      expect((await retire('source:retire', '--code', 'LEY-1-1900')).lines).toEqual([
+        'Rejected: source_not_found',
+      ]);
+
+      const after = await run(
+        'search',
+        '--query',
+        `actividad «Planear la auditoría» del ${document}`,
+        '--entity',
+        entity,
+        '--as-of',
+        '2027-01-02',
+      );
+      expect(after.lines[1]).toBe(`No source: ${document} está retirada desde el 2027-01-01`);
+    });
   });
 });

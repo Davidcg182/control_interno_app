@@ -1,7 +1,7 @@
 import { type Database, withEntityContext } from '@app/database/client';
 import { and, desc, eq, type SQL } from 'drizzle-orm';
 import type { AuditRepository } from '../application/index.ts';
-import { auditParticipants, audits } from './audits.schema.ts';
+import { auditParticipants, auditRegulations, audits } from './audits.schema.ts';
 
 type Transaction = Parameters<Parameters<typeof withEntityContext>[2]>[0];
 
@@ -52,5 +52,29 @@ export function createDrizzleAuditRepository(db: Database): AuditRepository {
       withEntityContext(db, entityId, (tx) =>
         viewsOf(tx, entityId, userId).orderBy(desc(audits.createdAt), desc(audits.id)).limit(limit),
       ),
+    findSelection: (entityId, auditId) =>
+      withEntityContext(db, entityId, async (tx) =>
+        (
+          await tx
+            .select({ code: auditRegulations.code })
+            .from(auditRegulations)
+            .where(
+              and(eq(auditRegulations.entityId, entityId), eq(auditRegulations.auditId, auditId)),
+            )
+            .orderBy(auditRegulations.code)
+        ).map((r) => r.code),
+      ),
+    saveSelection: (entityId, { auditId, codes }) =>
+      withEntityContext(db, entityId, async (tx) => {
+        await tx
+          .delete(auditRegulations)
+          .where(
+            and(eq(auditRegulations.entityId, entityId), eq(auditRegulations.auditId, auditId)),
+          );
+        if (codes.length === 0) return;
+        await tx
+          .insert(auditRegulations)
+          .values(codes.map((code) => ({ entityId, auditId, code })));
+      }),
   };
 }

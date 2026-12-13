@@ -56,6 +56,7 @@ describe('resolveActor', () => {
       'audits:access',
       'audits:audit:create',
       'audits:audit:read',
+      'audits:audit:update',
     ]);
     expect(actor.value.modules).toEqual(['audits']);
   });

@@ -23,3 +23,27 @@ export function withDatabase(url: string, database: string): string {
   target.pathname = `/${database}`;
   return target.toString();
 }
+
+// TRUNCATE takes ACCESS EXCLUSIVE locks on every table it cascades to, and the shared corpus
+// tables are read by other test files at the same time: waiting for them can close a deadlock
+// cycle. With a lock timeout under deadlock_timeout the TRUNCATE gives up and retries instead.
+export async function ownerQueryWithoutLockWaits(
+  pool: pg.Pool,
+  statement: string,
+): Promise<pg.QueryResult> {
+  for (let attempt = 1; ; attempt++) {
+    const client = await pool.connect();
+    try {
+      await client.query('begin');
+      await client.query(`set local lock_timeout = '200ms'`);
+      const result = await client.query(statement);
+      await client.query('commit');
+      return result;
+    } catch (error) {
+      await client.query('rollback');
+      if ((error as { code?: string }).code !== '55P03' || attempt === 50) throw error;
+    } finally {
+      client.release();
+    }
+  }
+}

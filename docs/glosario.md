@@ -94,7 +94,7 @@ Identificadores técnicos de `packages/database`. Por qué y cómo se usan: `pac
 | Resolver una sesión sin contexto de entidad | `resolve_session` | Función `SECURITY DEFINER`: *hash* exacto del token → la sesión |
 | Borrar las sesiones vencidas de todas las entidades | `purge_expired_sessions` | Función `SECURITY DEFINER`: recibe la inactividad máxima y devuelve cuántas borró |
 | Borrar las claves de idempotencia viejas de todas las entidades | `purge_idempotency_keys` | Función `SECURITY DEFINER`: recibe la edad máxima y devuelve cuántas borró |
-| Tablas sin entidad | `corpus_sources`, `corpus_versions`, `corpus_version_approvals`, `corpus_chunks`, `corpus_chunk_embeddings` | Lista cerrada que vigila `verify-roles` (`entity-sweep`) |
+| Tablas sin entidad | `corpus_sources`, `corpus_versions`, `corpus_version_approvals`, `corpus_source_retirements`, `corpus_chunks`, `corpus_chunk_embeddings` | Lista cerrada que vigila `verify-roles` (`entity-sweep`) |
 | Rechazar cambios a una tabla de solo escritura | `reject_mutation` | Función de trigger genérica (`SECURITY INVOKER`) para `UPDATE`, `DELETE` y `TRUNCATE`; rechaza también al dueño |
 | Fijar la hora de una entrada de la bitácora | `stamp_occurred_at` | Función de trigger `BEFORE INSERT`: `occurred_at := now()` |
 | Clave de un objeto en el almacenamiento | `objectKey` | Con la entidad como prefijo: `entities/<entityId>/form-templates/<versionId>.docx` |
@@ -112,6 +112,12 @@ Identificadores técnicos de `packages/database`. Por qué y cómo se usan: `pac
 | Auditoría vista por un participante | `AuditView` | Id, título, tipo, papel del actor y fecha de creación |
 | Crear / ver / listar auditorías | `createAudit`, `getAudit`, `listAudits` | Casos de uso; ver y listar solo las auditorías en las que el actor participa |
 | Auditoría creada (bitácora) | `audits:audit:created` | Acción de la bitácora; el sujeto es `audit` + id |
+| Editar una auditoría | `audits:audit:update` | Capacidad CRUD; los verbos propios quedan para transiciones o riesgos distintos (`approve`) |
+| Normas elegidas de una auditoría | `AuditRegulationSelection` (tabla `audit_regulations`) | Códigos de normas nacionales, sin repetidos, ≤ 50; sin FK hacia `regulations` |
+| Normas elegidas cambiadas (bitácora) | `audits:audit:regulations_updated` | Solo si el conjunto cambió; sujeto `audit` + id |
+| Ver / elegir las normas de una auditoría | `getAuditRegulations`, `setAuditRegulations` | Casos de uso; participante + `audits:audit:read` / `audits:audit:update` |
+| Buscar fuentes de una auditoría | `searchAuditSources` | Normas elegidas + documentos de la entidad; lo usa la Fase 1 |
+| Normas vistas por Auditorías | `AuditRegulations` | Puerto del módulo (`listAvailable`, `search`); la raíz lo conecta a la fachada de `regulations` |
 | Repositorio de auditorías | `AuditRepository` | Puerto; adaptador Drizzle |
 | Bitácora vista por Auditorías | `AuditActivityLog` | Puerto del módulo; la raíz de composición lo conecta a `recordActivity` |
 | Política vista por Auditorías | `AuditAccessPolicy` | Puerto del módulo; la raíz lo conecta a la `AccessPolicy` central |
@@ -161,7 +167,6 @@ Identificadores técnicos de `packages/database`. Por qué y cómo se usan: `pac
 | Cita de una propuesta | `ProposalCitation`: `chunkId`, `quote` | `quote` es texto literal del fragmento |
 | Plan de IA de la entidad | `AiPlan`: `free`, `paid` | Elige el modelo que redacta (S0-04) |
 | Corpus normativo | `RegulatoryCorpus` | Normas nacionales del módulo `regulations`; sin `entity_id` (excepción de `CLAUDE.md`) |
-| Documento del corpus | `CorpusDocument` | Reservado para F0-13 (documentos de la entidad) |
 | Versión candidata / curador | `candidate` (estado), `Curator` | Candidata = versión sin aprobación; el curador es el operador hasta F0-12 |
 | Extractor de contenido | `ContentExtractor` | Puerto hacia el servicio de Python |
 | Recuperador de fragmentos | `ChunkRetriever.searchSimilar(vector, filters)` | Puerto de `regulations`: vigentes en `asOf`, `documentCodes` y `k`; adaptador pgvector |
@@ -192,23 +197,34 @@ Por qué y cómo se usan: `modules/regulations/README.md`.
 | Copia del original | `rawObjectKey` | `regulations/<code>/<rawSha256>.html` en el almacenamiento de objetos |
 | Fecha de consulta / de actualización del publicador | `retrievedAt`, `publisherUpdatedOn` |  |
 | Aprobación de una versión | `CorpusVersionApproval` (tabla `corpus_version_approvals`) | `effectiveFrom`, `approvedBy` (texto hasta F0-12) y `note`; inmutable, una por versión |
-| Versión vigente de una fuente en una fecha | `effectiveVersionAt` | La aprobada de mayor `effectiveFrom` ≤ `asOf` |
 | Fecha de la consulta | `asOf` | `YYYY-MM-DD`; por defecto, hoy en Colombia |
 | Texto analizado de una norma | `RegulationText` | Preámbulo, artículos con segmentos y párrafos (`literal`, `numeral`), cierre |
 | Fragmento del corpus | `CorpusChunk` (tabla `corpus_chunks`) | Por literal y por numeral; `indexable` = tiene vector y sale en la búsqueda vectorial |
 | Vector de un fragmento | tabla `corpus_chunk_embeddings` | `model` y `vector(768)` |
-| Ubicación citable | `Locator` | `article` con `article`, `literal`, `numeral`, `compiledArticle` y `compiledIn`; `section` para el preámbulo y el cierre |
+| Ubicación citable | `Locator` | `article` con `article`, `literal`, `numeral`, `compiledArticle` y `compiledIn`; `section` para el preámbulo y el cierre; `document_section` para los documentos de la entidad |
 | Cita del corpus | `CorpusCitation` | Norma, versión, ubicación, URL y texto citado; `formatCitation` la escribe |
 | Catálogo de referencias | `ReferenceCatalog` | Artículos, literales, numerales y redirecciones de las versiones vigentes |
 | Referencia explícita / su resolución | `parseReferences`, `resolveReference` |  |
-| Motivo de "sin fuente" | `NoSourceReason`: `missing_document`, `missing_article`, `missing_literal`, `missing_numeral`, `below_threshold`, `empty` |  |
+| Motivo de "sin fuente" | `NoSourceReason`: `missing_document`, `missing_article`, `missing_literal`, `missing_numeral`, `missing_section`, `retired`, `outside_selection`, `none_selected`, `below_threshold`, `empty` |  |
 | Perfil de búsqueda | `CorpusRetrievalProfile` | Id, modelo, dimensiones, umbral, `k` y fecha de calibración; cada respuesta lleva su id |
 | Modelo de *embeddings* | `EmbeddingModel` | Puerto (`embedDocuments`, `embedQuery`); error `embedding_unavailable` |
 | Descargar una fuente | `SourceFetcher` | Puerto: https, hosts permitidos, *timeout*, tope de 10 MB y `text/html` |
 | Analizador del texto publicado | `RegulationParser` | Puerto; adaptador del marcado del normograma (`avance-juridico-parser`) |
 | Almacén de originales | `RawSourceStore` | Puerto; adaptador sobre `ObjectStorage` |
 | Repositorio del corpus | `CorpusRepository` | Puerto; adaptador Drizzle |
-| Casos de uso del corpus | `addCorpusSource`, `ingestCorpusSource`, `watchCorpusSources`, `listCorpusCandidates`, `approveCorpusVersion`, `searchCorpus` | Del operador por comandos (`pnpm regulations:*`) |
+| Casos de uso del corpus | `addCorpusSource`, `ingestCorpusSource`, `watchCorpusSources`, `listCorpusCandidates`, `approveCorpusVersion`, `retireCorpusSource`, `searchCorpus` | Del operador por comandos (`pnpm regulations:*`) |
+| Retiro con fecha | `Retirement` (tablas `corpus_source_retirements`, `entity_document_retirements`) | `retiredFrom`, `retiredBy` (texto hasta F0-12) y `note`; desde esa fecha la fuente no sale en la búsqueda. Una aprobación o un registro posterior la reactiva |
+| Lo vigente en una fecha | `effectiveAt` | Último evento (aprobación, registro o retiro) ≤ `asOf`; si es un retiro, nada. Reemplaza a `effectiveVersionAt` |
+| Normas disponibles | `listAvailableRegulations` | Códigos y títulos de las fuentes nacionales vigentes en `asOf` |
+| Documento de la entidad | `EntityDocument` (tabla `entity_documents`) | Procedimiento o Estatuto de una alcaldía: código (`PR-EM-01`, `EST-AUD-INT`), título y tipo; con `entity_id` y RLS |
+| Tipo de documento de la entidad | `EntityDocumentKind`: `procedure`, `statute` |  |
+| Versión de un documento de la entidad | `EntityDocumentVersion` (tabla `entity_document_versions`) | Versión oficial, `effectiveFrom`, *hashes*, copia del PDF y páginas; inmutable, sin candidata |
+| Fragmento / vector de un documento de la entidad | tablas `entity_document_chunks`, `entity_document_chunk_embeddings` | Por sección nombrada con sus páginas |
+| Registrar / retirar un documento de la entidad | `registerEntityDocument`, `retireEntityDocument` | Del operador por comandos (`pnpm regulations:document:*`) con `--entity` |
+| Lector de la maqueta de un documento | `DocumentLayoutReader` | Puerto: PDF → `LayoutLine` (página, `top`, `x0`, texto, negrita, columna); adaptador sobre pdf.js |
+| Línea de la maqueta | `LayoutLine` | Columna `main`, `responsible` o `record` |
+| Ubicación por sección nombrada | `Locator` `document_section` | `path` (`5. CONTENIDO › Actividad 8 «…»`) y `pages` |
+| Motivos de "sin fuente" de F0-13 | `retired`, `outside_selection`, `none_selected`, `missing_section` | Retirada en `asOf`; fuera de las normas elegidas; ninguna elegida; sección que el documento no tiene |
 
 | Seudonimizar | `pseudonymize` |  |
 

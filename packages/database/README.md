@@ -102,7 +102,8 @@ dueño (`app_owner`), que salta el RLS, así que se escriben acotadas y en una m
 ## Tablas de solo escritura
 
 Una tabla que nadie debe editar ni borrar (hoy, `activity_log_entries`,
-`form_template_versions` y las cinco del corpus normativo) se crea con
+`form_template_versions`, las seis `corpus_*` del corpus normativo, retiros incluidos, y las cinco
+`entity_document*` de los documentos de la entidad) se crea con
 `entityScopedTable` (o `pgTable` si es una tabla sin entidad) y, en una migración a mano aparte, se
 cierra así:
 
@@ -121,10 +122,11 @@ Postgres no comprueba `EXECUTE` al disparar un trigger, solo al crearlo.
 ## Tablas sin entidad
 
 Toda tabla de `public` lleva `entity_id` y RLS. La única excepción es el corpus normativo nacional
-(`corpus_sources`, `corpus_versions`, `corpus_version_approvals`, `corpus_chunks` y
-`corpus_chunk_embeddings`): es común a todas las entidades, no tiene datos de ninguna y es de solo
+(`corpus_sources`, `corpus_versions`, `corpus_version_approvals`, `corpus_source_retirements`,
+`corpus_chunks` y `corpus_chunk_embeddings`): es común a todas las entidades, no tiene datos de ninguna y es de solo
 escritura. Esas tablas se crean con `pgTable`, sin política, y se consultan sin
-`withEntityContext`.
+`withEntityContext`. Los documentos propios de una entidad (sus PR-EM, su estatuto) **no** son corpus:
+van en `entity_document*`, con `entity_id` y RLS.
 
 La lista es cerrada y vive en `scripts/entity-sweep.ts`: `verify-roles` recorre el catálogo y falla
 con cualquier otra tabla sin `entity_id`. Agregar una tabla a la lista es una decisión de

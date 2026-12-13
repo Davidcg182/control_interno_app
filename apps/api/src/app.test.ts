@@ -312,7 +312,12 @@ describe('GET /api/me', () => {
     expect(actor).toEqual({
       userId: s.ana.userId,
       entityId: s.ana.entityId,
-      capabilities: ['audits:access', 'audits:audit:create', 'audits:audit:read'],
+      capabilities: [
+        'audits:access',
+        'audits:audit:create',
+        'audits:audit:read',
+        'audits:audit:update',
+      ],
       modules: ['audits'],
     });
   });

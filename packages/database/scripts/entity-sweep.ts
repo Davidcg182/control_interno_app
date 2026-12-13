@@ -5,6 +5,7 @@ import type pg from 'pg';
 export const tablesWithoutEntity = [
   'corpus_chunk_embeddings',
   'corpus_chunks',
+  'corpus_source_retirements',
   'corpus_sources',
   'corpus_version_approvals',
   'corpus_versions',

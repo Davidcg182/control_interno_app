@@ -1,4 +1,10 @@
-import { createAudit, getAudit, listAudits } from '@app/audits/application';
+import {
+  createAudit,
+  getAudit,
+  getAuditRegulations,
+  listAudits,
+  setAuditRegulations,
+} from '@app/audits/application';
 import { createInMemoryAudits } from '@app/audits/application/testing';
 import {
   type AccessPolicy,
@@ -30,12 +36,16 @@ export function inMemoryDeps(platform: InMemoryPlatform, now: () => Date) {
       record: (entry) => recordActivity({ activityLog: platform.activityLog }, entry),
     },
     policy: accessPolicy,
-  } satisfies Parameters<typeof createAudit>[0];
+    regulations: fakeAudits.regulations,
+    today: fakeAudits.today,
+  } satisfies Parameters<typeof setAuditRegulations>[0];
   const auditUseCases = {
     claimIdempotencyKey: (input) => claimIdempotencyKey({ keys: platform.idempotencyKeys }, input),
     createAudit: (input) => createAudit(auditDeps, input),
     getAudit: (input) => getAudit(auditDeps, input),
     listAudits: (input) => listAudits(auditDeps, input),
+    getAuditRegulations: (input) => getAuditRegulations(auditDeps, input),
+    setAuditRegulations: (input) => setAuditRegulations(auditDeps, input),
   } satisfies AppDeps['audits'];
   const reminderDeps = {
     reminders: platform.reminders,

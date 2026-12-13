@@ -12,6 +12,7 @@
   "dependencies": {
     "@app/ai": "workspace:*",
     "@app/database": "workspace:*",
+    "@app/documents": "workspace:*",
     "@app/kernel": "workspace:*",
     "@app/storage": "workspace:*",
     "drizzle-orm": "1.0.0-rc.6",

@@ -61,7 +61,7 @@ describe('retrieval suite', () => {
 
     await runRetrievalSuite(parsed.value, subject, { profile, asOf: '2026-12-10' });
 
-    expect(searches).toHaveLength(60);
+    expect(searches).toHaveLength(87);
     expect(searches).toEqual(parsed.value.map((q) => ({ text: q.text, asOf: '2026-12-10', k: 5 })));
   });
 

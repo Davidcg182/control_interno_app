@@ -5,7 +5,14 @@ import { actorSchema } from '@app/platform/contracts';
 import type { LightMyRequestResponse } from 'fastify';
 import { afterAll, describe, expect, it } from 'vitest';
 import { buildApp } from './app.ts';
-import { composeAudits, composePlatform, composeReminders } from './composition-root.ts';
+import {
+  auditRegulationsOf,
+  composeAudits,
+  composePlatform,
+  composeReminders,
+  composeRegulationSearch,
+  noEmbeddingModel,
+} from './composition-root.ts';
 import { createFakeIdentityProvider } from './identity/testing/fake-identity-provider.ts';
 
 const issuer = 'https://idp.test/realms/control-interno';
@@ -13,7 +20,11 @@ const publicOrigin = 'https://control-interno.test';
 const { db, close } = runtimeDatabase();
 const owner = ownerPool();
 const platform = composePlatform(db);
-const audits = composeAudits(db, platform);
+const audits = composeAudits(
+  db,
+  platform,
+  auditRegulationsOf(composeRegulationSearch(db, noEmbeddingModel)),
+);
 const identity = createFakeIdentityProvider();
 const app = buildApp({
   config: { publicOrigin, cookieSecret: 's'.repeat(32), logLevel: 'warn', trustProxy: false },
@@ -95,7 +106,12 @@ describe('API over the real composition root (two municipalities)', () => {
     expect(actorA).toEqual({
       userId: a.userId,
       entityId: a.entityId,
-      capabilities: ['audits:access', 'audits:audit:create', 'audits:audit:read'],
+      capabilities: [
+        'audits:access',
+        'audits:audit:create',
+        'audits:audit:read',
+        'audits:audit:update',
+      ],
       modules: ['audits'],
     });
     expect(actorB.entityId).toBe(b.entityId);
