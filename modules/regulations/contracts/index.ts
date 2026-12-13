@@ -79,7 +79,7 @@ export const corpusSearchHitSchema = z.object({
   citation: corpusCitationSchema,
 });
 
-// For Phase 1 and the operator route of F0-12: what a search answers.
+// For Phase 1 and the operator route of F0-16: what a search answers.
 export const corpusSearchResultSchema = z.discriminatedUnion('outcome', [
   z.object({
     outcome: z.literal('source'),

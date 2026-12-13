@@ -75,7 +75,7 @@ async function signInWithout(s: Setup, capabilities: string[]) {
       displayName: 'Consulta',
       issuer: testIssuer,
       subject: 'sub-consulta',
-      roleIds: [role.value.roleId],
+      roleId: role.value.roleId,
     },
   );
   if (!user.ok) throw new Error(user.error);

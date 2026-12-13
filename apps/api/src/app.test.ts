@@ -220,14 +220,53 @@ describe('GET /api/auth/callback', () => {
     expect(s.platform.store.sessions).toEqual([]);
   });
 
-  it('rejects a valid identity without a registered user', async () => {
+  it('rejects an identity without account or verified email', async () => {
     const s = await setup();
 
     const { done, session } = await login(s, 'sub-unknown');
 
-    expect(done.headers.location).toBe(`${publicOrigin}/?login_error=not_registered`);
+    expect(done.headers.location).toBe(`${publicOrigin}/?login_error=email_not_verified`);
     expect(session).toBeUndefined();
     expect(s.platform.store.sessions).toEqual([]);
+  });
+
+  // Otherwise the provider remembers the account and the next sign-in never asks for another one.
+  it.each([
+    ['unverified', false, 'email_not_verified'],
+    ['not invited', true, 'not_registered'],
+  ])('ends the provider session of an account that is %s', async (_case, emailVerified, error) => {
+    const s = await setup();
+    const { response, state } = await beginLogin(s);
+    const identity = { issuer: testIssuer, subject: 'sub-unknown', email: 'x@entidad.gov.co' };
+    const code = s.identity.issueCode({ ...identity, emailVerified });
+
+    const done = await callback(
+      s,
+      `code=${code}&state=${state}`,
+      cookiePair(response, '__Host-login'),
+    );
+
+    expect(done.headers.location).toBe(`${publicOrigin}/?login_error=${error}`);
+    expect(s.identity.endedSessions).toEqual(['sub-unknown']);
+  });
+
+  it('keeps the provider session of who gets in', async () => {
+    const s = await setup();
+
+    await login(s);
+
+    expect(s.identity.endedSessions).toEqual([]);
+  });
+
+  it('still refuses when the provider cannot end its session', async () => {
+    const s = await setup();
+    s.identity.control.endSessionFails = true;
+
+    const { done, session } = await login(s, 'sub-unknown');
+
+    expect(done.statusCode).toBe(302);
+    expect(done.headers.location).toBe(`${publicOrigin}/?login_error=email_not_verified`);
+    expect(session).toBeUndefined();
   });
 });
 
@@ -312,11 +351,13 @@ describe('GET /api/me', () => {
     expect(actor).toEqual({
       userId: s.ana.userId,
       entityId: s.ana.entityId,
+      displayName: 'sub-ana',
       capabilities: [
         'audits:access',
         'audits:audit:create',
         'audits:audit:read',
         'audits:audit:update',
+        'audits:participant:assign',
       ],
       modules: ['audits'],
     });

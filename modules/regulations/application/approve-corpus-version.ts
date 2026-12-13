@@ -11,7 +11,7 @@ export interface ApproveCorpusVersionInput {
 }
 
 // Only an approved version is searched, from its effective date on. The approval row is the
-// record of who approved and why until F0-12 brings the operator account and its activity log.
+// record of who approved and why until F0-16 brings the operator account and its activity log.
 export async function approveCorpusVersion(
   deps: { corpus: CorpusRepository },
   input: ApproveCorpusVersionInput,

@@ -33,7 +33,7 @@ test('an auditor creates an empty audit, lands on its detail and finds it in the
     await expect(page).toHaveURL(/\/audits\/[0-9a-f-]{36}$/);
     await expect(page.getByRole('heading', { name: title })).toBeVisible();
     await expect(page.getByText('Control Interno de Gestión')).toBeVisible();
-    await expect(page.getByText('Auditor líder')).toBeVisible();
+    await expect(page.getByRole('definition').filter({ hasText: 'Auditor líder' })).toBeVisible();
   });
 
   await test.step('go back to the list and find it there', async () => {

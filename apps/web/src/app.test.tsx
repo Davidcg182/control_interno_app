@@ -10,6 +10,7 @@ import { server } from '@/test/setup';
 const actorWith = (modules: string[]): ActorDto => ({
   userId: '00000000-0000-4000-8000-000000000001',
   entityId: '00000000-0000-4000-8000-000000000002',
+  displayName: 'Ana Prueba',
   capabilities: modules.map((module) => `${module}:access`),
   modules,
 });
@@ -69,6 +70,10 @@ describe('sign-in page', () => {
   it.each([
     ['not_registered', 'Tu cuenta no está registrada en ninguna entidad.'],
     ['failed', 'No se pudo iniciar sesión. Intenta de nuevo.'],
+    [
+      'email_not_verified',
+      'Tu correo no está verificado. Verifícalo con tu proveedor de identidad e intenta de nuevo.',
+    ],
   ])('explains the login error %s', async (loginError, message) => {
     signedOut();
     renderApp(`/?login_error=${loginError}`);
@@ -98,6 +103,23 @@ describe('module navigation', () => {
     const links = within(await moduleNav()).getAllByRole('link');
     expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       ['Auditorías', '/audits'],
+    ]);
+  });
+
+  it('shows the name of the user in the header', async () => {
+    signedInWith(['audits']);
+    renderApp('/home');
+    await moduleNav();
+    expect(within(screen.getByRole('banner')).getByText('Ana Prueba')).toBeTruthy();
+  });
+
+  it('offers Equipo only to who can access the platform module', async () => {
+    signedInWith(['audits', 'platform']);
+    renderApp('/home');
+    const links = within(await moduleNav()).getAllByRole('link');
+    expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['Auditorías', '/audits'],
+      ['Equipo', '/team'],
     ]);
   });
 

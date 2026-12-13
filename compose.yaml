@@ -17,7 +17,7 @@ services:
       timeout: 5s
       retries: 30
 
-  # Development only: the deployed provider is pending (F0-12). The realm is imported on start
+  # Development only: the deployed provider is pending (F0-15). The realm is imported on start
   # when it does not exist yet; its secrets come from .env, never from the versioned JSON.
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.2

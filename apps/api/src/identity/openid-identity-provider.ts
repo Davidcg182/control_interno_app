@@ -7,6 +7,7 @@ import {
   ClientSecretBasic,
   type Configuration,
   discovery,
+  fetchUserInfo,
   randomNonce,
   randomPKCECodeVerifier,
   randomState,
@@ -43,6 +44,23 @@ export function createOpenIdIdentityProvider(options: OpenIdOptions): IdentityPr
     return pending;
   };
 
+  // Not in the OIDC standard: Keycloak ends the whole session on a POST with its refresh token.
+  // The redirect based logout would need the ID token in a browser URL (D0-6).
+  const endSessionOf = async (config: Configuration, refreshToken: string | undefined) => {
+    const endpoint = config.serverMetadata().end_session_endpoint;
+    if (!endpoint || !refreshToken) throw new Error('The provider session cannot be ended');
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      body: new URLSearchParams({
+        client_id: clientId,
+        client_secret: clientSecret,
+        refresh_token: refreshToken,
+      }),
+      signal: AbortSignal.timeout(timeoutSeconds * 1000),
+    });
+    if (!response.ok) throw new Error(`Provider logout answered ${String(response.status)}`);
+  };
+
   return {
     beginLogin: async ({ returnTo }) => {
       const config = await configuration();
@@ -51,7 +69,7 @@ export function createOpenIdIdentityProvider(options: OpenIdOptions): IdentityPr
       const nonce = randomNonce();
       const url = buildAuthorizationUrl(config, {
         redirect_uri: redirectUri,
-        scope: 'openid',
+        scope: 'openid email',
         code_challenge: await calculatePKCECodeChallenge(codeVerifier),
         code_challenge_method: 'S256',
         state,
@@ -60,7 +78,8 @@ export function createOpenIdIdentityProvider(options: OpenIdOptions): IdentityPr
       return { url, transaction: { state, nonce, codeVerifier, returnTo } };
     },
     completeLogin: async (callbackUrl, transaction) => {
-      const tokens = await authorizationCodeGrant(await configuration(), callbackUrl, {
+      const config = await configuration();
+      const tokens = await authorizationCodeGrant(config, callbackUrl, {
         pkceCodeVerifier: transaction.codeVerifier,
         expectedState: transaction.state,
         expectedNonce: transaction.nonce,
@@ -68,7 +87,18 @@ export function createOpenIdIdentityProvider(options: OpenIdOptions): IdentityPr
       });
       const claims = tokens.claims();
       if (!claims) throw new Error('The provider returned no ID token');
-      return { issuer: claims.iss, subject: claims.sub };
+      // A provider may keep the email out of the ID token and only answer it at userinfo.
+      const source =
+        claims.email === undefined
+          ? await fetchUserInfo(config, tokens.access_token, claims.sub)
+          : claims;
+      return {
+        issuer: claims.iss,
+        subject: claims.sub,
+        email: typeof source.email === 'string' ? source.email : undefined,
+        emailVerified: source.email_verified === true,
+        endProviderSession: () => endSessionOf(config, tokens.refresh_token),
+      };
     },
     logoutUrl: async () =>
       buildEndSessionUrl(await configuration(), {

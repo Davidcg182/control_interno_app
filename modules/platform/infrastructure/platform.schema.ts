@@ -13,6 +13,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { activityOrigins } from '../domain/activity-log-entry.ts';
@@ -23,7 +24,8 @@ import { type EarlyNoticeDays, reminderSubjectTypes } from '../domain/reminder.t
 // at a user or role of entity B, even if it knows the id.
 // Why: docs/diseno/003-F0-03-plataforma-roles-capacidades.md.
 
-export const userStatus = pgEnum('user_status', ['active', 'disabled']);
+// 'invited' goes last: Postgres appends the value to the existing type.
+export const userStatus = pgEnum('user_status', ['active', 'disabled', 'invited']);
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
 
@@ -40,10 +42,13 @@ export const users = entityScopedTable(
     displayName: text('display_name').notNull(),
     email: text('email'),
     status: userStatus('status').notNull(),
+    invitationExpiresAt: timestamp('invitation_expires_at', { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [
     unique('users_id_entity_unique').on(t.id, t.entityId),
+    // Across every entity: indexes are not subject to RLS.
+    uniqueIndex('users_email_unique').on(sql`lower(${t.email})`),
     foreignKey({
       name: 'users_entity_fk',
       columns: [t.entityId],
@@ -103,6 +108,7 @@ export const userRoles = entityScopedTable(
   { userId: uuid('user_id').notNull(), roleId: uuid('role_id').notNull() },
   (t) => [
     primaryKey({ name: 'user_roles_pkey', columns: [t.userId, t.roleId] }),
+    unique('user_roles_one_per_user').on(t.entityId, t.userId),
     foreignKey({
       name: 'user_roles_user_fk',
       columns: [t.userId, t.entityId],

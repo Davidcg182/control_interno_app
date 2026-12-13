@@ -1,7 +1,7 @@
 import { auditListSchema, auditSchema } from '@app/audits/contracts';
 import { ownerPool, runtimeDatabase } from '@app/database/testing';
 import { newId } from '@app/kernel/id';
-import { actorSchema } from '@app/platform/contracts';
+import { actorSchema, teamSchema } from '@app/platform/contracts';
 import type { LightMyRequestResponse } from 'fastify';
 import { afterAll, describe, expect, it } from 'vitest';
 import { buildApp } from './app.ts';
@@ -31,6 +31,7 @@ const app = buildApp({
   identityProvider: identity.provider,
   sessions: platform,
   accessPolicy: platform.accessPolicy,
+  team: platform,
   audits,
   reminders: composeReminders(db, audits),
 });
@@ -53,7 +54,7 @@ async function plantAuditor(name: string) {
     displayName: `Auditor de ${name}`,
     issuer,
     subject,
-    roleIds: [roleId],
+    roleId,
   });
   if (!user.ok) throw new Error(user.error);
   return { entityId, userId: user.value.userId, subject };
@@ -65,11 +66,14 @@ const sessionCookieOf = (response: LightMyRequestResponse) =>
     .find((cookie) => cookie.startsWith('__Host-session='))
     ?.split(';')[0] ?? '';
 
-async function login(subject: string): Promise<string> {
+async function login(
+  subject: string,
+  claims: { email?: string; emailVerified?: boolean } = {},
+): Promise<string> {
   const start = await app.inject({ method: 'GET', url: '/api/auth/login' });
   const state = new URL(String(start.headers.location)).searchParams.get('state') ?? '';
   const loginCookie = [start.headers['set-cookie'] ?? []].flat()[0]?.split(';')[0] ?? '';
-  const code = identity.issueCode({ issuer, subject });
+  const code = identity.issueCode({ issuer, subject, ...claims });
   const done = await app.inject({
     method: 'GET',
     url: `/api/auth/callback?code=${code}&state=${state}`,
@@ -106,11 +110,13 @@ describe('API over the real composition root (two municipalities)', () => {
     expect(actorA).toEqual({
       userId: a.userId,
       entityId: a.entityId,
+      displayName: 'Auditor de Alcaldía A',
       capabilities: [
         'audits:access',
         'audits:audit:create',
         'audits:audit:read',
         'audits:audit:update',
+        'audits:participant:assign',
       ],
       modules: ['audits'],
     });
@@ -133,6 +139,41 @@ describe('API over the real composition root (two municipalities)', () => {
       { action: 'platform:session:started', subject_type: 'session' },
       { action: 'platform:session:ended', subject_type: 'session' },
     ]);
+  });
+});
+
+describe('invitations over the real composition root', () => {
+  it('lets an invited head in at the first login, who then invites, and hides the team from others', async () => {
+    const email = `${newId()}@itagui.gov.co`;
+    const tenant = await platform.inviteTenant({ entityName: 'Alcaldía C', email, name: 'Marta' });
+    if (!tenant.ok) throw new Error(tenant.error);
+
+    const cookie = await login(newId(), { email, emailVerified: true });
+    const actor = actorSchema.parse((await me(cookie)).json());
+    const team = await app.inject({ method: 'GET', url: '/api/team', headers: { cookie } });
+    const { roles } = teamSchema.parse(team.json());
+    const invited = await app.inject({
+      method: 'POST',
+      url: '/api/team/invitations',
+      headers: { cookie, origin: publicOrigin, 'idempotency-key': newId() },
+      payload: { name: 'Luis', email: `${newId()}@itagui.gov.co`, roleId: roles[1]?.id },
+    });
+    const other = await plantAuditor('Alcaldía D');
+    const stranger = await app.inject({
+      method: 'PUT',
+      url: `/api/team/members/${other.userId}/status`,
+      headers: { cookie, origin: publicOrigin },
+      payload: { status: 'disabled' },
+    });
+
+    expect([actor.entityId, actor.displayName, actor.modules]).toEqual([
+      tenant.value.entityId,
+      'Marta',
+      ['audits', 'platform'],
+    ]);
+    expect(roles.map((role) => role.name)).toEqual(['Jefe de Control', 'Auditor', 'Auxiliar']);
+    expect(invited.statusCode).toBe(201);
+    expect(stranger.statusCode).toBe(404);
   });
 });
 

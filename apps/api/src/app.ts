@@ -14,9 +14,14 @@ import {
   auditRegulationRoutes,
 } from './modules/audits/audit-regulation-routes.ts';
 import { type AuditRouteUseCases, auditRoutes } from './modules/audits/audit-routes.ts';
+import {
+  type ParticipantRouteUseCases,
+  participantRoutes,
+} from './modules/audits/participant-routes.ts';
 import { authRoutes } from './modules/platform/auth-routes.ts';
 import { meRoutes } from './modules/platform/me-routes.ts';
 import { type ReminderRouteUseCases, reminderRoutes } from './modules/platform/reminder-routes.ts';
+import { type TeamRouteUseCases, teamRoutes } from './modules/platform/team-routes.ts';
 import { correlationId, correlationIdOf } from './plugins/correlation-id.ts';
 import { problemDetails } from './plugins/problem-details.ts';
 import { security } from './plugins/security.ts';
@@ -27,8 +32,9 @@ export interface AppDeps {
   identityProvider: IdentityProvider;
   sessions: SessionUseCases;
   accessPolicy: AccessPolicy;
-  audits: AuditRouteUseCases & AuditRegulationRouteUseCases;
+  audits: AuditRouteUseCases & AuditRegulationRouteUseCases & ParticipantRouteUseCases;
   reminders: ReminderRouteUseCases;
+  team: TeamRouteUseCases;
   logStream?: Writable;
 }
 
@@ -81,8 +87,10 @@ export function buildApp(deps: AppDeps) {
     sessions: deps.sessions,
   });
   app.register(meRoutes);
+  app.register(teamRoutes, { team: deps.team });
   app.register(auditRoutes, { audits: deps.audits });
   app.register(auditRegulationRoutes, { audits: deps.audits });
+  app.register(participantRoutes, { audits: deps.audits });
   app.register(reminderRoutes, { reminders: deps.reminders });
   return app;
 }

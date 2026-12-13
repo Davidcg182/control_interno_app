@@ -1,7 +1,13 @@
-import { type AuditDto, auditListSchema, auditSchema } from '@app/audits/contracts';
+import {
+  type AuditDto,
+  auditListSchema,
+  auditParticipantsSchema,
+  auditSchema,
+} from '@app/audits/contracts';
 import { idempotencyKeyHeader } from '@app/platform/contracts';
 import { queryOptions } from '@tanstack/react-query';
-import { getJson, postJson } from './client';
+import { z } from 'zod';
+import { deleteResource, getJson, postJson, putJson } from './client';
 
 // No focus refetch: every call wakes the database, which scales to zero.
 export const auditsQueryOptions = queryOptions({
@@ -14,7 +20,7 @@ export const auditQueryOptions = (auditId: string) =>
   queryOptions({
     queryKey: ['audits', auditId],
     queryFn: () => getJson(`/api/audits/${encodeURIComponent(auditId)}`, auditSchema),
-    // Nothing edits an audit yet, so the copy seeded by the create response stays valid.
+    // Only sharing changes an audit, and it invalidates; the create response seeds this copy.
     staleTime: 5 * 60_000,
     refetchOnWindowFocus: false,
   });
@@ -25,16 +31,37 @@ export const createAudit = (title: string, idempotencyKey: string): Promise<Audi
     headers: { [idempotencyKeyHeader]: idempotencyKey },
   });
 
+export const auditParticipantsQueryOptions = (auditId: string) =>
+  queryOptions({
+    queryKey: ['audits', auditId, 'participants'],
+    queryFn: () =>
+      getJson(`/api/audits/${encodeURIComponent(auditId)}/participants`, auditParticipantsSchema),
+    refetchOnWindowFocus: false,
+  });
+
+const participantPath = (auditId: string, userId: string) =>
+  `/api/audits/${encodeURIComponent(auditId)}/participants/${encodeURIComponent(userId)}`;
+
+export const addParticipant = (auditId: string, userId: string) =>
+  putJson(participantPath(auditId, userId), z.undefined());
+
+export const removeParticipant = (auditId: string, userId: string) =>
+  deleteResource(participantPath(auditId, userId));
+
 export const auditTypeLabels: Record<AuditDto['type'], string> = {
   internal_control: 'Control Interno de Gestión',
   quality: 'Calidad',
   occupational_health_safety: 'Seguridad y Salud en el Trabajo',
 };
 
-export const auditRoleLabels: Record<AuditDto['role'], string> = {
+export const auditRoleLabels: Record<NonNullable<AuditDto['role']>, string> = {
   lead_auditor: 'Auditor líder',
   auditor: 'Auditor acompañante',
+  assistant: 'Auxiliar',
 };
+
+export const auditRoleLabel = (role: AuditDto['role']) =>
+  role === null ? 'No participas' : auditRoleLabels[role];
 
 const dateFormat = new Intl.DateTimeFormat('es-CO', { dateStyle: 'long' });
 

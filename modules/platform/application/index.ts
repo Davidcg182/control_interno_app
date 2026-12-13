@@ -6,6 +6,7 @@ export type {
 export type { DesignMismatch, DesignTag, DesignTagKind } from '../domain/form-design.ts';
 export { type FormField, type FormFieldKind, formFieldKinds } from '../domain/form-schema.ts';
 export { IdempotencyKey } from '../domain/idempotency-key.ts';
+export type { UserStatus } from '../domain/user.ts';
 export type { AccessPolicy, AccessSubject } from './access-policy.ts';
 export type { Actor } from './actor.ts';
 export {
@@ -17,6 +18,16 @@ export {
   type ReminderSubjectType,
   reminderSubjectTypes,
 } from '../domain/reminder.ts';
+export { acceptInvitation, type AcceptInvitationError } from './accept-invitation.ts';
+export { changeMemberRole } from './change-member-role.ts';
+export { inviteHead } from './invite-head.ts';
+export { inviteMember } from './invite-member.ts';
+export { inviteTenant } from './invite-tenant.ts';
+export { type ActiveMember, listActiveMembers } from './list-active-members.ts';
+export { listTeam, type TeamView } from './list-team.ts';
+export { revokeInvitation } from './revoke-invitation.ts';
+export { setMemberStatus } from './set-member-status.ts';
+export type { TeamDeps } from './team-support.ts';
 export { claimIdempotencyKey, type ClaimIdempotencyKeyInput } from './claim-idempotency-key.ts';
 export { completeReminder } from './complete-reminder.ts';
 export { createRole } from './create-role.ts';
@@ -36,11 +47,16 @@ export type {
   FormTemplateVersionView,
   IdempotencyKeyStore,
   IdentityDirectory,
+  InvitationDirectory,
   ReminderRepository,
   ReminderSubjects,
   ReminderView,
   RoleRepository,
   SessionStore,
+  TeamChange,
+  TeamMember,
+  TeamRepository,
+  TeamRole,
   TemplateSyntaxIssue,
   UserRepository,
 } from './ports.ts';

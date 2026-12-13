@@ -19,7 +19,7 @@ export async function plantActiveUser(
       displayName: subject,
       issuer: testIssuer,
       subject,
-      roleIds: [auditorRoleOf(platform, entityId)],
+      roleId: auditorRoleOf(platform, entityId),
     },
   );
   if (!result.ok) throw new Error(result.error);

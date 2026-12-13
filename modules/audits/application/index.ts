@@ -14,6 +14,13 @@ export {
   type ProposalSection,
 } from '../domain/finding-proposal.ts';
 export type { AuditActor } from './actor.ts';
+export { addAuditParticipant } from './add-audit-participant.ts';
+export {
+  type AuditParticipantsView,
+  type AuditParticipantView,
+  listAuditParticipants,
+} from './list-audit-participants.ts';
+export { removeAuditParticipant } from './remove-audit-participant.ts';
 export { createAudit, type CreateAuditInput } from './create-audit.ts';
 export { getAudit } from './get-audit.ts';
 export { getAuditRegulations } from './get-audit-regulations.ts';
@@ -28,8 +35,11 @@ export type {
   AuditAccessPolicy,
   AuditActivity,
   AuditActivityLog,
+  AuditRecord,
   AuditRegulations,
   AuditRepository,
+  AuditTeamDirectory,
+  AuditTeamMember,
   AuditView,
   AvailableRegulation,
   FindingDraftChunkKind,

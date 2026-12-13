@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { auditQueryOptions, auditRoleLabels, auditTypeLabels, formatAuditDate } from '@/api/audits';
+import { auditQueryOptions, auditRoleLabel, auditTypeLabels, formatAuditDate } from '@/api/audits';
 import { ApiProblem } from '@/api/client';
 import { useActor } from '@/api/session';
+import { AuditParticipants } from '@/components/audit-participants';
 import { NoAccess } from '@/components/no-access';
 import { ReminderDialog } from '@/components/reminder-dialog';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -51,11 +52,12 @@ function AuditDetail({ auditId }: { auditId: string }) {
         <dt className="text-muted-foreground">Tipo</dt>
         <dd>{auditTypeLabels[type]}</dd>
         <dt className="text-muted-foreground">Tu papel</dt>
-        <dd>{auditRoleLabels[role]}</dd>
+        <dd>{auditRoleLabel(role)}</dd>
         <dt className="text-muted-foreground">Creada</dt>
         <dd>{formatAuditDate(createdAt)}</dd>
       </dl>
       <ReminderDialog subject={{ subjectType: 'audit', subjectId: auditId }} />
+      <AuditParticipants auditId={auditId} />
     </article>
   );
 }

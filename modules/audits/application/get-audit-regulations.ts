@@ -1,5 +1,6 @@
 import { err, ok, type Result } from '@app/kernel/result';
 import type { AuditActor } from './actor.ts';
+import { findVisibleAudit } from './audit-access.ts';
 import type {
   AuditAccessPolicy,
   AuditRegulations,
@@ -20,7 +21,7 @@ export async function getAuditRegulations(
 > {
   const { actor, auditId } = input;
   if (!deps.policy.can(actor, 'audits:audit:read')) return err('forbidden');
-  if (!(await deps.audits.findForParticipant(actor.entityId, auditId, actor.userId))) {
+  if (!(await findVisibleAudit(deps, actor, auditId))) {
     return err('not_found');
   }
   return ok({

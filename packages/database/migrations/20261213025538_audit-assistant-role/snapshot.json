@@ -1,0 +1,24 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "eba3de67-9065-4c6d-8b3a-caf4f6613c9d",
+  "prevIds": ["ed5db000-14a0-4924-84a9-e2342e9e635d"],
+  "footprints": [
+    {
+      "statementType": "alter_enum",
+      "statementTarget": ["enum", "public", "audit_participant_role"],
+      "writes": ["s|enum|public.audit_participant_role"],
+      "reads": ["n|sch|public"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"audit_participant_role\"]",
+      "set": {
+        "values": ["lead_auditor", "auditor", "assistant"]
+      }
+    }
+  ]
+}

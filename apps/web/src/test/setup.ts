@@ -3,9 +3,13 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll } from 'vitest';
 
-// The shell asks for reminder notices on every page; a test that cares overrides this.
+// The shell asks for reminder notices on every page and the audit detail for its participants;
+// a test that cares overrides these.
 export const server = setupServer(
   http.get('/api/reminders', () => HttpResponse.json({ notices: [] })),
+  http.get('/api/audits/:auditId/participants', () =>
+    HttpResponse.json({ participants: [], canManage: false, candidates: [] }),
+  ),
 );
 
 beforeAll(() => {

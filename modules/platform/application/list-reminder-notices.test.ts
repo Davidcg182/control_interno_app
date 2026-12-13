@@ -22,7 +22,7 @@ async function setup() {
         displayName: subject,
         issuer: testIssuer,
         subject,
-        roleIds: [auditorRoleOf(platform, of.entityId)],
+        roleId: auditorRoleOf(platform, of.entityId),
       },
     );
     if (!user.ok) throw new Error(user.error);

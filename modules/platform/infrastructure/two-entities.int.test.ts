@@ -67,7 +67,7 @@ async function plantMunicipality(name: string) {
     displayName: `Auditor de ${name}`,
     issuer,
     subject,
-    roleIds: rows.map((r) => r.id),
+    roleId: rows[0]?.id ?? '',
   });
   if (!user.ok) throw new Error(user.error);
   const userId = user.value.userId;
@@ -96,11 +96,13 @@ describe('two municipalities (beta case)', () => {
         value: {
           userId: town.userId,
           entityId: town.entityId,
+          displayName: expect.stringContaining('Auditor de') as string,
           capabilities: [
             'audits:access',
             'audits:audit:create',
             'audits:audit:read',
             'audits:audit:update',
+            'audits:participant:assign',
           ],
           modules: ['audits'],
         },

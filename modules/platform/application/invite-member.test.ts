@@ -1,0 +1,189 @@
+import { newId } from '@app/kernel/id';
+import { describe, expect, it, vi } from 'vitest';
+import { disableUser } from './disable-user.ts';
+import { inviteMember } from './invite-member.ts';
+import { createTeamFixture, days } from './testing/team-fixture.ts';
+
+async function setup() {
+  const team = createTeamFixture();
+  const entityId = await team.plantTeamEntity('Itagüí');
+  const head = await team.plantMember(entityId, 'Jefe de Control', 'jefe');
+  const invite = (
+    overrides: Partial<Parameters<typeof inviteMember>[1]> & { role?: string } = {},
+  ) => {
+    const { role = 'Auditor', ...input } = overrides;
+    return inviteMember(team.deps, {
+      actor: head,
+      userId: newId(),
+      name: '  Luis Pérez ',
+      email: ' Luis.Perez@Itagui.GOV.co ',
+      roleId: team.roleIdOf(entityId, role),
+      ...input,
+    });
+  };
+  return { team, entityId, head, invite };
+}
+
+describe('inviteMember', () => {
+  it('leaves an invitation that expires in seven days and records it without personal data', async () => {
+    const { team, entityId, head, invite } = await setup();
+    const userId = newId();
+
+    const result = await invite({ userId, correlationId: 'req-0123456789' });
+
+    expect(result).toEqual({ ok: true, value: { userId } });
+    const invited = team.userOf(userId);
+    expect(invited && [invited.displayName, invited.email, invited.status]).toEqual([
+      'Luis Pérez',
+      'luis.perez@itagui.gov.co',
+      'invited',
+    ]);
+    expect(invited?.invitationExpiresAt).toEqual(new Date('2026-12-09T08:00:00Z'));
+    expect(team.platform.store.assignments).toContainEqual({
+      entityId,
+      userId,
+      roleId: team.roleIdOf(entityId, 'Auditor'),
+    });
+    expect(team.platform.store.activityEntries).toEqual([
+      {
+        id: userId,
+        entityId,
+        recordedBy: head.userId,
+        origin: 'user',
+        action: 'platform:user:invited',
+        subject: { type: 'user', id: userId },
+        correlationId: 'req-0123456789',
+        occurredAt: expect.any(Date) as Date,
+      },
+    ]);
+  });
+
+  it('completes a retry with the same user id without a second invitation', async () => {
+    const { team, invite } = await setup();
+    const userId = newId();
+    await invite({ userId });
+
+    const retried = await invite({ userId });
+
+    expect(retried).toEqual({ ok: true, value: { userId } });
+    expect(team.platform.store.users).toHaveLength(2);
+    expect(team.actions()).toEqual(['platform:user:invited']);
+  });
+
+  it('records on the retry what a failed activity log left out', async () => {
+    const { team, invite } = await setup();
+    const userId = newId();
+    const down = vi.spyOn(team.deps.activityLog, 'record').mockRejectedValue(new Error('log down'));
+    await expect(invite({ userId })).rejects.toThrow('log down');
+    down.mockRestore();
+
+    await invite({ userId });
+
+    expect(team.actions()).toEqual(['platform:user:invited']);
+  });
+
+  it('forbids an actor without platform:user:invite', async () => {
+    const { team, entityId, invite } = await setup();
+    const auditor = await team.plantMember(entityId, 'Auditor', 'ana');
+
+    expect(await invite({ actor: auditor })).toEqual({ ok: false, error: 'forbidden' });
+  });
+
+  it('refuses to hand out capabilities the actor does not have', async () => {
+    const { team, entityId, invite } = await setup();
+    const clerk = await team.plantCustomMember(entityId, 'clerk', [
+      'audits:access',
+      'audits:audit:read',
+      'platform:user:invite',
+    ]);
+
+    expect(await invite({ actor: clerk, role: 'Jefe de Control' })).toEqual({
+      ok: false,
+      error: 'cannot_grant_role',
+    });
+    expect((await invite({ actor: clerk, role: 'Auxiliar' })).ok).toBe(true);
+  });
+
+  it('does not know a role of another entity', async () => {
+    const { team, invite } = await setup();
+    const other = await team.plantTeamEntity('Envigado');
+
+    expect(await invite({ roleId: team.roleIdOf(other, 'Auditor') })).toEqual({
+      ok: false,
+      error: 'unknown_role',
+    });
+  });
+
+  it.each([
+    ['name', { name: '   ' }, 'empty_display_name'],
+    ['email', { email: 'luis' }, 'invalid_email'],
+  ])('rejects an invalid %s and saves nothing', async (_field, input, error) => {
+    const { team, invite } = await setup();
+
+    expect(await invite(input)).toEqual({ ok: false, error });
+    expect(team.platform.store.users).toHaveLength(1);
+  });
+
+  it.each(['active', 'disabled', 'invited'])(
+    'registers an email once on the platform, also when the other account is %s',
+    async (status) => {
+      const { team, invite } = await setup();
+      const other = await team.plantTeamEntity('Envigado');
+      const since = team.clock.now();
+      const taken = await team.plantMember(other, 'Auditor', 'luis.perez');
+      if (status === 'disabled') await disableUser(team.deps, taken);
+      if (status === 'invited') {
+        const head = await team.plantMember(other, 'Jefe de Control', 'jefa');
+        await invite({
+          actor: head,
+          email: 'marta@itagui.gov.co',
+          roleId: team.roleIdOf(other, 'Auditor'),
+        });
+      }
+      const email = status === 'invited' ? 'MARTA@itagui.gov.co' : 'luis.perez@itagui.gov.co';
+      team.clock.advanceMinutes(days(1));
+      const before = team.platform.store.users.length;
+
+      const result = await invite({ email });
+
+      expect(result).toEqual({
+        ok: false,
+        error: 'email_already_registered',
+        registeredSince: since,
+      });
+      expect(team.platform.store.users).toHaveLength(before);
+    },
+  );
+
+  it('releases the email of an expired invitation', async () => {
+    const { team, invite } = await setup();
+    const first = newId();
+    await invite({ userId: first });
+    team.clock.advanceMinutes(days(7));
+
+    const again = await invite();
+
+    expect(again.ok).toBe(true);
+    expect(team.userOf(first)).toBeUndefined();
+    expect(team.platform.store.assignments.filter((a) => a.userId === first)).toEqual([]);
+  });
+
+  it('allows a second head of control and rejects a third', async () => {
+    const { team, invite } = await setup();
+    const second = await invite({ role: 'Jefe de Control', email: 'b@itagui.gov.co' });
+
+    const third = await invite({ role: 'Jefe de Control', email: 'c@itagui.gov.co' });
+
+    expect(second.ok).toBe(true);
+    expect(third).toEqual({ ok: false, error: 'admin_limit_reached' });
+    expect(team.platform.store.users).toHaveLength(2);
+  });
+
+  it('frees the seat of a head whose invitation expired', async () => {
+    const { team, invite } = await setup();
+    await invite({ role: 'Jefe de Control', email: 'b@itagui.gov.co' });
+    team.clock.advanceMinutes(days(7));
+
+    expect((await invite({ role: 'Jefe de Control', email: 'c@itagui.gov.co' })).ok).toBe(true);
+  });
+});

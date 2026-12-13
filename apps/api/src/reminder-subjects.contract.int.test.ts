@@ -1,4 +1,3 @@
-import { auditsCatalog } from '@app/audits/contracts';
 import { runtimeDatabase } from '@app/database/testing';
 import { newId } from '@app/kernel/id';
 import type { Actor } from '@app/platform/application';
@@ -8,6 +7,7 @@ import {
   auditRegulationsOf,
   composeAudits,
   composePlatform,
+  defaultRoles,
   reminderSubjectsOf,
   composeRegulationSearch,
   noEmbeddingModel,
@@ -38,13 +38,13 @@ async function plantAuditor(entityId?: string): Promise<Actor> {
     displayName: 'Ana',
     issuer: 'https://idp.test/realms/control-interno',
     subject: newId(),
-    roleIds: [],
   });
   if (!user.ok) throw new Error(user.error);
   return {
     entityId: inEntity,
     userId: user.value.userId,
-    capabilities: auditsCatalog.capabilities,
+    capabilities: defaultRoles.find((role) => role.name === 'Auditor')?.capabilities ?? [],
+    displayName: 'Auditor',
     modules: ['audits'],
   };
 }

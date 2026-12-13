@@ -1,26 +1,36 @@
 import {
+  addAuditParticipant,
   createAudit,
   getAudit,
   getAuditRegulations,
+  listAuditParticipants,
   listAudits,
+  removeAuditParticipant,
   setAuditRegulations,
 } from '@app/audits/application';
 import { createInMemoryAudits } from '@app/audits/application/testing';
 import {
+  acceptInvitation,
   type AccessPolicy,
+  changeMemberRole,
   claimIdempotencyKey,
   completeReminder,
   endSession,
   getReminder,
+  inviteMember,
+  listActiveMembers,
   listReminderNotices,
+  listTeam,
   recordActivity,
   resumeSession,
+  revokeInvitation,
   scheduleReminder,
+  setMemberStatus,
   startSession,
 } from '@app/platform/application';
 import { type InMemoryPlatform, testCatalogs } from '@app/platform/application/testing';
 import type { AppDeps } from '../app.ts';
-import { entityTimeZone, reminderSubjectsOf } from '../composition-root.ts';
+import { auditTeamDirectoryOf, entityTimeZone, reminderSubjectsOf } from '../composition-root.ts';
 import { todayIn } from '../today-in.ts';
 
 // Wires the in-memory fakes the way composition-root.ts wires the adapters.
@@ -37,13 +47,20 @@ export function inMemoryDeps(platform: InMemoryPlatform, now: () => Date) {
     },
     policy: accessPolicy,
     regulations: fakeAudits.regulations,
+    team: auditTeamDirectoryOf({
+      listActiveMembers: (input) =>
+        listActiveMembers({ ...platform, catalogs: testCatalogs }, input),
+    }),
     today: fakeAudits.today,
-  } satisfies Parameters<typeof setAuditRegulations>[0];
+  } satisfies Parameters<typeof setAuditRegulations>[0] & Parameters<typeof addAuditParticipant>[0];
   const auditUseCases = {
     claimIdempotencyKey: (input) => claimIdempotencyKey({ keys: platform.idempotencyKeys }, input),
     createAudit: (input) => createAudit(auditDeps, input),
     getAudit: (input) => getAudit(auditDeps, input),
     listAudits: (input) => listAudits(auditDeps, input),
+    listAuditParticipants: (input) => listAuditParticipants(auditDeps, input),
+    addAuditParticipant: (input) => addAuditParticipant(auditDeps, input),
+    removeAuditParticipant: (input) => removeAuditParticipant(auditDeps, input),
     getAuditRegulations: (input) => getAuditRegulations(auditDeps, input),
     setAuditRegulations: (input) => setAuditRegulations(auditDeps, input),
   } satisfies AppDeps['audits'];
@@ -52,8 +69,19 @@ export function inMemoryDeps(platform: InMemoryPlatform, now: () => Date) {
     subjects: reminderSubjectsOf(auditUseCases),
     today: todayIn(entityTimeZone, now),
   };
+  const teamDeps = { ...platform, catalogs: testCatalogs, policy: accessPolicy, now };
   const deps = {
+    team: {
+      claimIdempotencyKey: (input) =>
+        claimIdempotencyKey({ keys: platform.idempotencyKeys }, input),
+      listTeam: (input) => listTeam(teamDeps, input),
+      inviteMember: (input) => inviteMember(teamDeps, input),
+      revokeInvitation: (input) => revokeInvitation(teamDeps, input),
+      changeMemberRole: (input) => changeMemberRole(teamDeps, input),
+      setMemberStatus: (input) => setMemberStatus(teamDeps, input),
+    },
     sessions: {
+      acceptInvitation: (input) => acceptInvitation(platform, input),
       startSession: (input) => startSession(sessionDeps, input),
       resumeSession: (input) => resumeSession(sessionDeps, input),
       endSession: (input) => endSession(sessionDeps, input),
@@ -66,6 +94,6 @@ export function inMemoryDeps(platform: InMemoryPlatform, now: () => Date) {
       completeReminder: (input) => completeReminder(reminderDeps, input),
       listReminderNotices: (input) => listReminderNotices(reminderDeps, input),
     },
-  } satisfies Pick<AppDeps, 'sessions' | 'accessPolicy' | 'audits' | 'reminders'>;
+  } satisfies Pick<AppDeps, 'sessions' | 'accessPolicy' | 'audits' | 'reminders' | 'team'>;
   return { deps, auditStore: fakeAudits.store };
 }

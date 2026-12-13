@@ -44,9 +44,9 @@ async function plantEntity() {
       catalogs,
     ),
   );
-  await entities.provision(entity, [role]);
+  valueOf(await entities.provision(entity, [role]));
   const user = valueOf(User.create({ id: newId(), entityId: entity.id, displayName: 'Ana' }));
-  valueOf(await users.register(user, identity(), [role.id]));
+  valueOf(await users.register(user, identity(), role.id));
   return { entityId: entity.id, roleId: role.id, userId: user.id };
 }
 
@@ -92,7 +92,7 @@ describe('Drizzle repositories of platform', () => {
       User.create({ id: newId(), entityId: b.entityId, displayName: 'Luis' }),
     );
 
-    const result = await users.register(newcomer, taken, [b.roleId]);
+    const result = await users.register(newcomer, taken, b.roleId);
 
     expect(result).toEqual({ ok: false, error: 'identity_already_linked' });
     const { rows } = await owner.query('select id from users where id = $1', [newcomer.id]);
@@ -134,8 +134,14 @@ describe('Drizzle repositories of platform', () => {
     const a = await plantEntity();
     const b = await plantEntity();
 
+    // A user without a role yet: one that had a role would hit the one-per-user rule first.
+    const roleless = valueOf(
+      User.create({ id: newId(), entityId: a.entityId, displayName: 'Eva' }),
+    );
+    valueOf(await users.register(roleless, identity(), null));
+
     const attempt = withEntityContext(db, a.entityId, (tx) =>
-      tx.insert(userRoles).values({ entityId: a.entityId, userId: a.userId, roleId: b.roleId }),
+      tx.insert(userRoles).values({ entityId: a.entityId, userId: roleless.id, roleId: b.roleId }),
     );
 
     expect(

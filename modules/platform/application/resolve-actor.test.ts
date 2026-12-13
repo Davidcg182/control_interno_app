@@ -3,7 +3,7 @@ import { createRole } from './create-role.ts';
 import { disableUser } from './disable-user.ts';
 import { registerUser } from './register-user.ts';
 import { resolveActor } from './resolve-actor.ts';
-import { auditsCatalog, testCatalogs } from './testing/catalogs.ts';
+import { auditorTemplate, auditsCatalog, testCatalogs } from './testing/catalogs.ts';
 import {
   auditorRoleOf,
   createInMemoryPlatform,
@@ -17,11 +17,17 @@ async function plantUser(
   platform: InMemoryPlatform,
   entityId: string,
   subject: string,
-  roleIds: string[],
+  roleId?: string,
 ) {
   const result = await registerUser(
     { users: platform.users, roles: platform.roles },
-    { entityId, displayName: subject, issuer, subject, roleIds },
+    {
+      entityId,
+      displayName: subject,
+      issuer,
+      subject,
+      ...(roleId === undefined ? {} : { roleId }),
+    },
   );
   if (!result.ok) throw new Error(result.error);
   return result.value.userId;
@@ -29,35 +35,23 @@ async function plantUser(
 
 const resolve = (platform: InMemoryPlatform, subject: string, catalogs = testCatalogs) =>
   resolveActor(
-    { identities: platform.identities, roles: platform.roles, catalogs },
+    { identities: platform.identities, users: platform.users, roles: platform.roles, catalogs },
     { issuer, subject },
   );
 
 describe('resolveActor', () => {
-  it('returns the user, its entity, the union of its role capabilities and its visible modules', async () => {
+  it('returns the user, its entity, its role capabilities and its visible modules', async () => {
     const platform = createInMemoryPlatform();
     const entityA = await plantEntity(platform, 'A');
-    const reader = await createRole(
-      { roles: platform.roles, catalogs: testCatalogs },
-      { entityId: entityA, name: 'Lector', capabilities: ['audits:access', 'audits:audit:read'] },
-    );
-    if (!reader.ok) throw new Error(reader.error);
-    const userId = await plantUser(platform, entityA, 'sub-ana', [
-      auditorRoleOf(platform, entityA),
-      reader.value.roleId,
-    ]);
+    const userId = await plantUser(platform, entityA, 'sub-ana', auditorRoleOf(platform, entityA));
 
     const actor = await resolve(platform, 'sub-ana');
 
     if (!actor.ok) throw new Error(actor.error);
     expect(actor.value.userId).toBe(userId);
+    expect(actor.value.displayName).toBe('sub-ana');
     expect(actor.value.entityId).toBe(entityA);
-    expect([...actor.value.capabilities].sort()).toEqual([
-      'audits:access',
-      'audits:audit:create',
-      'audits:audit:read',
-      'audits:audit:update',
-    ]);
+    expect([...actor.value.capabilities].sort()).toEqual([...auditorTemplate.capabilities].sort());
     expect(actor.value.modules).toEqual(['audits']);
   });
 
@@ -65,8 +59,8 @@ describe('resolveActor', () => {
     const platform = createInMemoryPlatform();
     const entityA = await plantEntity(platform, 'A');
     const entityB = await plantEntity(platform, 'B');
-    await plantUser(platform, entityA, 'sub-a', [auditorRoleOf(platform, entityA)]);
-    await plantUser(platform, entityB, 'sub-b', [auditorRoleOf(platform, entityB)]);
+    await plantUser(platform, entityA, 'sub-a', auditorRoleOf(platform, entityA));
+    await plantUser(platform, entityB, 'sub-b', auditorRoleOf(platform, entityB));
 
     const actorA = await resolve(platform, 'sub-a');
     const actorB = await resolve(platform, 'sub-b');
@@ -84,9 +78,7 @@ describe('resolveActor', () => {
   it('does not resolve a disabled user', async () => {
     const platform = createInMemoryPlatform();
     const entityA = await plantEntity(platform, 'A');
-    const userId = await plantUser(platform, entityA, 'sub-ana', [
-      auditorRoleOf(platform, entityA),
-    ]);
+    const userId = await plantUser(platform, entityA, 'sub-ana', auditorRoleOf(platform, entityA));
 
     const disabled = await disableUser({ users: platform.users }, { entityId: entityA, userId });
 
@@ -98,7 +90,7 @@ describe('resolveActor', () => {
     const platform = createInMemoryPlatform();
     const entityA = await plantEntity(platform, 'A');
     const entityB = await plantEntity(platform, 'B');
-    const userId = await plantUser(platform, entityA, 'sub-ana', []);
+    const userId = await plantUser(platform, entityA, 'sub-ana');
 
     const result = await disableUser({ users: platform.users }, { entityId: entityB, userId });
 
@@ -117,7 +109,7 @@ describe('resolveActor', () => {
       { entityId: entityA, name: 'Firmante', capabilities: ['audits:report:sign'] },
     );
     if (!signer.ok) throw new Error(signer.error);
-    await plantUser(platform, entityA, 'sub-ana', [signer.value.roleId]);
+    await plantUser(platform, entityA, 'sub-ana', signer.value.roleId);
 
     const actor = await resolve(platform, 'sub-ana');
 

@@ -1,0 +1,113 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "4f364011-b6e7-4f0b-b204-f76f8407d0e7",
+  "prevIds": ["a269df62-076b-433a-90e8-0fb6b4e4357b"],
+  "footprints": [
+    {
+      "statementType": "alter_enum",
+      "statementTarget": ["enum", "public", "user_status"],
+      "writes": ["s|enum|public.user_status"],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "users", "invitation_expires_at"],
+      "writes": [
+        "s|col|public.users.invitation_expires_at",
+        "n|col|public.users.invitation_expires_at",
+        "e|col|public.users.invitation_expires_at"
+      ],
+      "reads": ["n|tbl|public.users", "n|sch|public"]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": ["table", "public", "user_roles"],
+      "writes": [
+        "s|uq|public.user_roles.user_roles_one_per_user",
+        "n|uq|public.user_roles.user_roles_one_per_user",
+        "e|uq|public.user_roles.user_roles_one_per_user",
+        "n|con|public.user_roles.user_roles_one_per_user",
+        "n|rel|public.user_roles_one_per_user"
+      ],
+      "reads": [
+        "n|tbl|public.user_roles",
+        "n|sch|public",
+        "n|col|public.user_roles.entity_id",
+        "n|col|public.user_roles.user_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "users", "users_email_unique"],
+      "writes": [
+        "s|idx|public.users_email_unique",
+        "n|idx|public.users_email_unique",
+        "e|idx|public.users_email_unique",
+        "n|rel|public.users_email_unique"
+      ],
+      "reads": ["n|tbl|public.users", "n|sch|public"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "users",
+        "name": "invitation_expires_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "users",
+        "name": "users_email_unique",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "lower(\"email\")",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_roles",
+        "name": "user_roles_one_per_user",
+        "nameExplicit": true,
+        "columns": ["entity_id", "user_id"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"user_status\"]",
+      "set": {
+        "values": ["active", "disabled", "invited"]
+      }
+    }
+  ]
+}

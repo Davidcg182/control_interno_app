@@ -28,7 +28,7 @@ async function plantUser(subject: string) {
   const { entityId } = entity.value;
   const user = await registerUser(
     { users, roles: createDrizzleRoleRepository(db) },
-    { entityId, displayName: 'Ana', issuer, subject, roleIds: [] },
+    { entityId, displayName: 'Ana', issuer, subject },
   );
   if (!user.ok) throw new Error(user.error);
   return { entityId, userId: user.value.userId };

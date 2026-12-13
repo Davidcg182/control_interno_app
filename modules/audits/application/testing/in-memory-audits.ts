@@ -8,8 +8,9 @@ import type {
   AuditActivity,
   AuditActivityLog,
   AuditRegulations,
+  AuditRecord,
   AuditRepository,
-  AuditView,
+  AuditTeamDirectory,
   AvailableRegulation,
   RegulationSearchRequest,
 } from '../ports.ts';
@@ -82,10 +83,20 @@ export interface InMemoryAudits {
     participants: AuditParticipant[];
     activityEntries: AuditActivity[];
     users: { entityId: string; userId: string }[];
+    // The platform team as this module sees it.
+    members: {
+      entityId: string;
+      userId: string;
+      displayName: string;
+      canEdit: boolean;
+      active: boolean;
+    }[];
     selections: { entityId: string; auditId: string; codes: string[] }[];
   };
   regulationsStore: InMemoryAuditRegulations['store'];
   audits: AuditRepository;
+  team: AuditTeamDirectory;
+  disableMember: (userId: string) => void;
   activityLog: AuditActivityLog;
   policy: AuditAccessPolicy;
   regulations: AuditRegulations;
@@ -102,17 +113,20 @@ export function createInMemoryAudits(
     participants: [],
     activityEntries: [],
     users: [],
+    members: [],
     selections: [],
   };
 
-  const viewsOf = (entityId: string, userId: string): AuditView[] =>
-    store.participants
-      .filter((p) => p.entityId === entityId && p.userId === userId)
-      .flatMap((p) => {
-        const audit = store.audits.find((a) => a.entityId === entityId && a.id === p.auditId);
-        if (!audit) return [];
-        const { id, title, type, createdAt } = audit;
-        return [{ id, title, type, role: p.role, createdAt }];
+  const partOf = (entityId: string, auditId: string, userId: string) =>
+    store.participants.find(
+      (p) => p.entityId === entityId && p.auditId === auditId && p.userId === userId,
+    );
+  const visibleTo = (entityId: string, userId: string, includeAll: boolean): AuditRecord[] =>
+    store.audits
+      .filter((a) => a.entityId === entityId)
+      .flatMap(({ id, title, type, createdAt }) => {
+        const role = partOf(entityId, id, userId)?.role ?? null;
+        return role === null && !includeAll ? [] : [{ id, title, type, role, createdAt }];
       });
 
   const audits: AuditRepository = {
@@ -124,14 +138,33 @@ export function createInMemoryAudits(
       }
       return Promise.resolve();
     },
-    findForParticipant: (entityId, auditId, userId) =>
-      Promise.resolve(viewsOf(entityId, userId).find((v) => v.id === auditId) ?? null),
-    listForParticipant: (entityId, userId, limit) =>
+    findVisible: (entityId, auditId, userId, includeAll) =>
       Promise.resolve(
-        viewsOf(entityId, userId)
+        visibleTo(entityId, userId, includeAll).find((v) => v.id === auditId) ?? null,
+      ),
+    listVisible: (entityId, userId, includeAll, limit) =>
+      Promise.resolve(
+        visibleTo(entityId, userId, includeAll)
           .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
           .slice(0, limit),
       ),
+    listParticipants: (entityId, auditId) =>
+      Promise.resolve(
+        store.participants
+          .filter((p) => p.entityId === entityId && p.auditId === auditId)
+          .map(({ userId, role }) => ({ userId, role })),
+      ),
+    addParticipant: (participant) => {
+      const { entityId, auditId, userId } = participant;
+      if (partOf(entityId, auditId, userId)) return Promise.resolve(false);
+      store.participants.push(participant);
+      return Promise.resolve(true);
+    },
+    removeParticipant: (entityId, auditId, userId) => {
+      const found = partOf(entityId, auditId, userId);
+      store.participants = store.participants.filter((p) => p !== found);
+      return Promise.resolve(found !== undefined);
+    },
     findSelection: (entityId, auditId) =>
       Promise.resolve([
         ...(store.selections.find((s) => s.entityId === entityId && s.auditId === auditId)?.codes ??
@@ -162,8 +195,21 @@ export function createInMemoryAudits(
     can: (actor, capability) => actor.capabilities.includes(capability),
   };
 
+  const team: AuditTeamDirectory = {
+    listActive: (entityId) =>
+      Promise.resolve(
+        store.members
+          .filter((m) => m.entityId === entityId && m.active)
+          .map(({ userId, displayName, canEdit }) => ({ userId, displayName, canEdit })),
+      ),
+  };
+
   const regulations = createInMemoryAuditRegulations();
   return {
+    team,
+    disableMember: (userId) => {
+      store.members = store.members.map((m) => (m.userId === userId ? { ...m, active: false } : m));
+    },
     store,
     regulationsStore: regulations.store,
     audits,
@@ -174,18 +220,41 @@ export function createInMemoryAudits(
   };
 }
 
+const assistantCapabilities = ['audits:access', 'audits:audit:read'];
 export const auditorCapabilities = [
-  'audits:access',
+  ...assistantCapabilities,
   'audits:audit:create',
-  'audits:audit:read',
   'audits:audit:update',
+  'audits:participant:assign',
+];
+const headCapabilities = [
+  ...auditorCapabilities,
+  'audits:audit:read_all',
+  'audits:participant:assign_all',
 ];
 
-export function plantAuditor(
+function plantMember(
   audits: InMemoryAudits,
-  options: { entityId?: string } = {},
+  displayName: string,
+  capabilities: string[],
+  options: { entityId?: string },
 ): AuditActor {
   const user = { entityId: options.entityId ?? newId(), userId: newId() };
   audits.store.users.push(user);
-  return { ...user, capabilities: auditorCapabilities, modules: ['audits'] };
+  audits.store.members.push({
+    ...user,
+    displayName: `${displayName} ${String(audits.store.members.length + 1)}`,
+    canEdit: capabilities.includes('audits:audit:update'),
+    active: true,
+  });
+  return { ...user, capabilities, modules: ['audits'] };
 }
+
+export const plantAuditor = (audits: InMemoryAudits, options: { entityId?: string } = {}) =>
+  plantMember(audits, 'Auditor', auditorCapabilities, options);
+
+export const plantAssistant = (audits: InMemoryAudits, options: { entityId?: string } = {}) =>
+  plantMember(audits, 'Auxiliar', assistantCapabilities, options);
+
+export const plantHead = (audits: InMemoryAudits, options: { entityId?: string } = {}) =>
+  plantMember(audits, 'Jefe', headCapabilities, options);

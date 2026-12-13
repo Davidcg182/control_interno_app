@@ -1,18 +1,25 @@
 import {
+  addAuditParticipant,
   type AuditActivityLog,
   type AuditRegulations,
+  type AuditTeamDirectory,
   createAudit,
   getAudit,
   getAuditRegulations,
+  listAuditParticipants,
   listAudits,
+  removeAuditParticipant,
   searchAuditSources,
   setAuditRegulations,
 } from '@app/audits/application';
 import { createDrizzleAuditRepository } from '@app/audits/infrastructure';
 import { auditsCatalog } from '@app/audits/contracts';
+import { platformCatalog } from '@app/platform/contracts';
 import type { Database } from '@app/database/client';
 import {
+  acceptInvitation,
   type Actor,
+  changeMemberRole,
   claimIdempotencyKey,
   completeReminder,
   createRole,
@@ -20,8 +27,13 @@ import {
   endSession,
   getEffectiveFormTemplateVersion,
   getReminder,
+  inviteHead,
+  inviteMember,
+  inviteTenant,
   linkExternalIdentity,
+  listActiveMembers,
   listReminderNotices,
+  listTeam,
   provisionEntity,
   purgeExpiredSessions,
   purgeIdempotencyKeys,
@@ -32,8 +44,10 @@ import {
   type ReminderSubjectType,
   resolveActor,
   resumeSession,
+  revokeInvitation,
   type RoleTemplate,
   scheduleReminder,
+  setMemberStatus,
   startSession,
 } from '@app/platform/application';
 import {
@@ -46,9 +60,11 @@ import {
   createDrizzleReminderRepository,
   createDrizzleRoleRepository,
   createDrizzleSessionStore,
+  createDrizzleTeamRepository,
   createDrizzleUserRepository,
   createObjectStorageFormDesignStore,
   createPostgresIdentityDirectory,
+  createPostgresInvitationDirectory,
 } from '@app/platform/infrastructure';
 import {
   addCorpusSource,
@@ -84,10 +100,27 @@ import { todayIn } from './today-in.ts';
 
 type InputOf<T> = T extends (deps: never, input: infer I) => unknown ? I : never;
 
-export const moduleCatalogs = [auditsCatalog];
+export const moduleCatalogs = [platformCatalog, auditsCatalog];
+
+// Hierarchical: each role holds everything the one below it holds.
+const assistantCapabilities = ['audits:access', 'audits:audit:read'];
+const auditorCapabilities = [
+  ...assistantCapabilities,
+  'audits:audit:create',
+  'audits:audit:update',
+  'audits:participant:assign',
+];
+const headOfControlCapabilities = [
+  ...auditorCapabilities,
+  'audits:audit:read_all',
+  'audits:participant:assign_all',
+  ...platformCatalog.capabilities,
+];
 
 export const defaultRoles: readonly RoleTemplate[] = [
-  { name: 'Auditor', capabilities: auditsCatalog.capabilities },
+  { name: 'Jefe de Control', capabilities: headOfControlCapabilities },
+  { name: 'Auditor', capabilities: auditorCapabilities },
+  { name: 'Auxiliar', capabilities: assistantCapabilities },
 ];
 
 export function composePlatform(db: Database) {
@@ -98,8 +131,14 @@ export function composePlatform(db: Database) {
   const sessions = createDrizzleSessionStore(db);
   const activityLog = createDrizzleActivityLog(db);
   const keys = createDrizzleIdempotencyKeyStore(db);
+  const team = createDrizzleTeamRepository(db);
+  const invitations = createPostgresInvitationDirectory(db);
   const catalogs = moduleCatalogs;
-  const sessionDeps = { identities, roles, catalogs, sessions, activityLog, now: () => new Date() };
+  const now = () => new Date();
+  const accessPolicy = createCaslAccessPolicy();
+  const sessionDeps = { identities, users, roles, catalogs, sessions, activityLog, now };
+  const teamDeps = { team, roles, catalogs, invitations, activityLog, now, policy: accessPolicy };
+  const operatorDeps = { entities, roles, team, invitations, catalogs, defaultRoles, now };
 
   return {
     entityExists: (entityId: string) => entities.exists(entityId),
@@ -113,7 +152,7 @@ export function composePlatform(db: Database) {
       linkExternalIdentity({ users }, input),
     disableUser: (input: InputOf<typeof disableUser>) => disableUser({ users }, input),
     resolveActor: (input: InputOf<typeof resolveActor>) =>
-      resolveActor({ identities, roles, catalogs }, input),
+      resolveActor({ identities, users, roles, catalogs }, input),
     startSession: (input: InputOf<typeof startSession>) => startSession(sessionDeps, input),
     resumeSession: (input: InputOf<typeof resumeSession>) => resumeSession(sessionDeps, input),
     endSession: (input: InputOf<typeof endSession>) => endSession({ sessions, activityLog }, input),
@@ -123,7 +162,20 @@ export function composePlatform(db: Database) {
     claimIdempotencyKey: (input: InputOf<typeof claimIdempotencyKey>) =>
       claimIdempotencyKey({ keys }, input),
     purgeIdempotencyKeys: () => purgeIdempotencyKeys({ keys }),
-    accessPolicy: createCaslAccessPolicy(),
+    acceptInvitation: (input: InputOf<typeof acceptInvitation>) =>
+      acceptInvitation({ invitations, team, activityLog }, input),
+    listTeam: (input: InputOf<typeof listTeam>) => listTeam(teamDeps, input),
+    inviteMember: (input: InputOf<typeof inviteMember>) => inviteMember(teamDeps, input),
+    revokeInvitation: (input: InputOf<typeof revokeInvitation>) =>
+      revokeInvitation(teamDeps, input),
+    changeMemberRole: (input: InputOf<typeof changeMemberRole>) =>
+      changeMemberRole(teamDeps, input),
+    setMemberStatus: (input: InputOf<typeof setMemberStatus>) => setMemberStatus(teamDeps, input),
+    listActiveMembers: (input: InputOf<typeof listActiveMembers>) =>
+      listActiveMembers(teamDeps, input),
+    inviteTenant: (input: InputOf<typeof inviteTenant>) => inviteTenant(operatorDeps, input),
+    inviteHead: (input: InputOf<typeof inviteHead>) => inviteHead(operatorDeps, input),
+    accessPolicy,
   };
 }
 
@@ -152,12 +204,24 @@ export const auditActivityLogOf = (
   record: (entry) => platform.recordActivity(entry),
 });
 
+export const auditTeamDirectoryOf = (
+  platform: Pick<Platform, 'listActiveMembers'>,
+): AuditTeamDirectory => ({
+  listActive: async (entityId) =>
+    (await platform.listActiveMembers({ entityId })).map((member) => ({
+      userId: member.userId,
+      displayName: member.displayName,
+      canEdit: member.capabilities.includes('audits:audit:update'),
+    })),
+});
+
 export function composeAudits(db: Database, platform: Platform, regulations: AuditRegulations) {
   const deps = {
     audits: createDrizzleAuditRepository(db),
     activityLog: auditActivityLogOf(platform),
     policy: platform.accessPolicy,
     regulations,
+    team: auditTeamDirectoryOf(platform),
     today: todayIn(entityTimeZone),
   };
   return {
@@ -165,6 +229,12 @@ export function composeAudits(db: Database, platform: Platform, regulations: Aud
     createAudit: (input: InputOf<typeof createAudit>) => createAudit(deps, input),
     getAudit: (input: InputOf<typeof getAudit>) => getAudit(deps, input),
     listAudits: (input: InputOf<typeof listAudits>) => listAudits(deps, input),
+    listAuditParticipants: (input: InputOf<typeof listAuditParticipants>) =>
+      listAuditParticipants(deps, input),
+    addAuditParticipant: (input: InputOf<typeof addAuditParticipant>) =>
+      addAuditParticipant(deps, input),
+    removeAuditParticipant: (input: InputOf<typeof removeAuditParticipant>) =>
+      removeAuditParticipant(deps, input),
     getAuditRegulations: (input: InputOf<typeof getAuditRegulations>) =>
       getAuditRegulations(deps, input),
     setAuditRegulations: (input: InputOf<typeof setAuditRegulations>) =>
@@ -232,8 +302,8 @@ export function composeRegulationSearch(
   };
 }
 
-// The national corpus has no entity: its use cases take no actor until F0-12 brings the
-// operator's capabilities. Entity documents are registered by the operator for one entity.
+// The national corpus has no entity: its use cases take no actor until F0-16 brings the
+// operator's account. Entity documents are registered by the operator for one entity.
 export function composeRegulations(
   db: Database,
   objectStorage: ObjectStorage,

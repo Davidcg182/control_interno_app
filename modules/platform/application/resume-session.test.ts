@@ -34,11 +34,13 @@ describe('resumeSession', () => {
     expect(anaResumed.value.actor).toEqual({
       userId: ana.userId,
       entityId: ana.entityId,
+      displayName: 'sub-ana',
       capabilities: [
         'audits:access',
         'audits:audit:create',
         'audits:audit:read',
         'audits:audit:update',
+        'audits:participant:assign',
       ],
       modules: ['audits'],
     });

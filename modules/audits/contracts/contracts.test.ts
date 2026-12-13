@@ -3,6 +3,7 @@ import { auditParticipantRoles } from '../domain/audit-participant.ts';
 import { auditTypes } from '../domain/audit.ts';
 import { maxRegulationsPerAudit } from '../domain/audit-regulations.ts';
 import {
+  auditParticipantRoleSchema,
   auditRegulationsSchema,
   auditSchema,
   auditsCatalog,
@@ -13,7 +14,7 @@ import {
 describe('audits contracts', () => {
   it('lists the same audit types and participant roles as the domain', () => {
     expect(auditSchema.shape.type.options).toEqual([...auditTypes]);
-    expect(auditSchema.shape.role.options).toEqual([...auditParticipantRoles]);
+    expect(auditParticipantRoleSchema.options).toEqual([...auditParticipantRoles]);
   });
 
   it('trims the title before checking its length', () => {

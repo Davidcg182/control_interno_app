@@ -2,6 +2,7 @@ import { err, ok, type Result } from '@app/kernel/result';
 import { Audit } from '../domain/audit.ts';
 import { leadOf } from '../domain/audit-participant.ts';
 import type { AuditActor } from './actor.ts';
+import { findVisibleAudit, viewFor } from './audit-access.ts';
 import type { AuditAccessPolicy, AuditActivityLog, AuditRepository, AuditView } from './ports.ts';
 
 export interface CreateAuditInput {
@@ -31,7 +32,7 @@ export async function createAudit(
     subject: { type: 'audit', id: auditId },
     ...(correlationId === undefined ? {} : { correlationId }),
   });
-  const created = await deps.audits.findForParticipant(actor.entityId, auditId, actor.userId);
+  const created = await findVisibleAudit(deps, actor, auditId);
   if (!created) throw new Error('Audit vanished right after its creation');
-  return ok(created);
+  return ok(viewFor(deps.policy, actor, created));
 }

@@ -1,4 +1,5 @@
-export { auditorTemplate, testCatalogs } from './catalogs.ts';
+export { auditorTemplate, testCatalogs, testRoleTemplates } from './catalogs.ts';
+export { createTeamFixture, days, type TeamFixture } from './team-fixture.ts';
 export {
   auditorRoleOf,
   createInMemoryPlatform,

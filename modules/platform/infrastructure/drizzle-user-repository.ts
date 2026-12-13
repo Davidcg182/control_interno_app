@@ -5,10 +5,11 @@ import { and, eq } from 'drizzle-orm';
 import type { UserRepository } from '../application/index.ts';
 import type { ExternalIdentity } from '../domain/external-identity.ts';
 import { User } from '../domain/user.ts';
-import { externalIdentities, userRoles, users } from './platform.schema.ts';
+import { externalIdentities, users } from './platform.schema.ts';
 import { isUniqueViolation } from './postgres-errors.ts';
+import { insertUser } from './user-rows.ts';
 
-async function insertIdentity(
+export async function insertIdentity(
   tx: EntityTransaction,
   entityId: string,
   userId: string,
@@ -19,12 +20,11 @@ async function insertIdentity(
 }
 
 // The (issuer, subject) constraint is global; the whole transaction rolls back when it fires.
-async function unlessAlreadyLinked(
-  write: () => Promise<void>,
-): Promise<Result<void, 'identity_already_linked'>> {
+export async function unlessAlreadyLinked<T>(
+  write: () => Promise<T>,
+): Promise<Result<T, 'identity_already_linked'>> {
   try {
-    await write();
-    return ok(undefined);
+    return ok(await write());
   } catch (error) {
     if (isUniqueViolation(error, 'external_identities_issuer_subject_unique')) {
       return err('identity_already_linked');
@@ -35,19 +35,19 @@ async function unlessAlreadyLinked(
 
 export function createDrizzleUserRepository(db: Database): UserRepository {
   return {
-    register: (user, identity, roleIds) =>
-      unlessAlreadyLinked(() =>
-        withEntityContext(db, user.entityId, async (tx) => {
-          const { id, entityId, displayName, email, status } = user;
-          await tx.insert(users).values({ id, entityId, displayName, email, status });
-          await insertIdentity(tx, entityId, id, identity);
-          if (roleIds.length > 0) {
-            await tx
-              .insert(userRoles)
-              .values(roleIds.map((roleId) => ({ entityId, userId: id, roleId })));
-          }
-        }),
-      ),
+    register: async (user, identity, roleId) => {
+      try {
+        return await unlessAlreadyLinked(() =>
+          withEntityContext(db, user.entityId, async (tx) => {
+            await insertUser(tx, user, roleId);
+            await insertIdentity(tx, user.entityId, user.id, identity);
+          }),
+        );
+      } catch (error) {
+        if (isUniqueViolation(error, 'users_email_unique')) return err('email_already_registered');
+        throw error;
+      }
+    },
     linkIdentity: (entityId, userId, identity) =>
       unlessAlreadyLinked(() =>
         withEntityContext(db, entityId, (tx) => insertIdentity(tx, entityId, userId, identity)),

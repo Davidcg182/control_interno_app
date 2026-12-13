@@ -1,7 +1,7 @@
-import type { AuditDto } from '@app/audits/contracts';
+import type { AuditDto, AuditParticipantsDto } from '@app/audits/contracts';
 import type { ActorDto } from '@app/platform/contracts';
 import { createMemoryHistory } from '@tanstack/react-router';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
@@ -15,6 +15,7 @@ const signedInWith = (capabilities: string[], modules = ['audits']) => {
   const actor: ActorDto = {
     userId: '00000000-0000-4000-8000-000000000001',
     entityId: '00000000-0000-4000-8000-000000000002',
+    displayName: 'Ana Prueba',
     capabilities,
     modules,
   };
@@ -27,6 +28,7 @@ const auditOf = (overrides: Partial<AuditDto> = {}): AuditDto => ({
   type: 'internal_control',
   role: 'lead_auditor',
   createdAt: '2026-12-02T15:00:00.000Z',
+  canManageParticipants: false,
   ...overrides,
 });
 
@@ -220,5 +222,112 @@ describe('audit detail', () => {
     renderApp(`/audits/${auditOf().id}`);
 
     expect(await screen.findByText('No encontramos esta auditoría.')).toBeTruthy();
+  });
+});
+
+describe('audit participants', () => {
+  const lead = {
+    userId: '00000000-0000-4000-8000-000000000001',
+    displayName: 'Ana Líder',
+    role: 'lead_auditor',
+  } as const;
+  const helper = {
+    userId: '00000000-0000-4000-8000-000000000003',
+    displayName: null,
+    role: 'assistant',
+  } as const;
+  const candidate = {
+    userId: '00000000-0000-4000-8000-000000000004',
+    displayName: 'Luis Pérez',
+    canEdit: true,
+  };
+
+  const detailResponds = (audit: AuditDto) => {
+    server.use(http.get('/api/audits/:auditId', () => HttpResponse.json(audit)));
+  };
+
+  function participantsRespond(canManage: boolean) {
+    const sent: [string, string][] = [];
+    let participants: AuditParticipantsDto['participants'] = [lead, helper];
+    server.use(
+      http.get('/api/audits/:auditId/participants', () =>
+        HttpResponse.json({
+          participants,
+          canManage,
+          candidates: canManage ? [candidate] : [],
+        }),
+      ),
+      http.put('/api/audits/:auditId/participants/:userId', ({ params }) => {
+        sent.push(['PUT', String(params['userId'])]);
+        const { userId, displayName } = candidate;
+        participants = [...participants, { userId, displayName, role: 'auditor' }];
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.delete('/api/audits/:auditId/participants/:userId', ({ params }) => {
+        sent.push(['DELETE', String(params['userId'])]);
+        participants = participants.filter((p) => p.userId !== params['userId']);
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    return sent;
+  }
+
+  it('lists who takes part, without controls for who cannot share', async () => {
+    signedInWith(auditor);
+    detailResponds(auditOf());
+    participantsRespond(false);
+    renderApp(`/audits/${auditOf().id}`);
+
+    const list = await screen.findByRole('list', { name: 'Participantes' });
+    expect(within(list).getByText('Ana Líder')).toBeTruthy();
+    expect(within(list).getByText('Usuario deshabilitado')).toBeTruthy();
+    expect(within(list).getByText('Auxiliar')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Agregar' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Quitar/ })).toBeNull();
+  });
+
+  it('lets who can share add a candidate and remove anyone but the lead', async () => {
+    signedInWith(auditor);
+    detailResponds(auditOf({ canManageParticipants: true }));
+    const sent = participantsRespond(true);
+    const { user } = renderApp(`/audits/${auditOf().id}`);
+
+    await user.selectOptions(await screen.findByLabelText('Agregar participante'), 'Luis Pérez');
+    await user.click(screen.getByRole('button', { name: 'Agregar' }));
+    await user.click(await screen.findByRole('button', { name: 'Quitar a Luis Pérez' }));
+
+    await vi.waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Quitar a Luis Pérez' })).toBeNull();
+    });
+    expect(sent).toEqual([
+      ['PUT', candidate.userId],
+      ['DELETE', candidate.userId],
+    ]);
+    expect(screen.queryByRole('button', { name: 'Quitar a Ana Líder' })).toBeNull();
+  });
+
+  it('says so when the change fails', async () => {
+    signedInWith(auditor);
+    detailResponds(auditOf({ canManageParticipants: true }));
+    participantsRespond(true);
+    server.use(
+      http.put('/api/audits/:auditId/participants/:userId', () => problem(403, 'forbidden')),
+    );
+    const { user } = renderApp(`/audits/${auditOf().id}`);
+
+    await user.selectOptions(await screen.findByLabelText('Agregar participante'), 'Luis Pérez');
+    await user.click(screen.getByRole('button', { name: 'Agregar' }));
+
+    expect(
+      await screen.findByText('No se pudo actualizar los participantes. Intenta de nuevo.'),
+    ).toBeTruthy();
+  });
+
+  it('tells who reads without taking part', async () => {
+    signedInWith(auditor);
+    detailResponds(auditOf({ role: null }));
+    renderApp(`/audits/${auditOf().id}`);
+
+    expect(await screen.findByText('No participas')).toBeTruthy();
   });
 });

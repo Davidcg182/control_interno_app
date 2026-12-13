@@ -8,6 +8,9 @@ export const auditsCatalog = {
     'audits:audit:create',
     'audits:audit:read',
     'audits:audit:update',
+    'audits:audit:read_all',
+    'audits:participant:assign',
+    'audits:participant:assign_all',
   ],
 } as const;
 
@@ -17,7 +20,7 @@ export const auditTypeSchema = z.enum([
   'quality',
   'occupational_health_safety',
 ]);
-export const auditParticipantRoleSchema = z.enum(['lead_auditor', 'auditor']);
+export const auditParticipantRoleSchema = z.enum(['lead_auditor', 'auditor', 'assistant']);
 
 export const createAuditRequestSchema = z.object({ title: z.string().trim().min(3).max(200) });
 
@@ -25,9 +28,28 @@ export const auditSchema = z.object({
   id: z.uuid(),
   title: z.string(),
   type: auditTypeSchema,
-  role: auditParticipantRoleSchema,
+  // null: the actor reads the audit without taking part in it.
+  role: auditParticipantRoleSchema.nullable(),
   createdAt: z.iso.datetime({ offset: true }),
+  canManageParticipants: z.boolean(),
 });
+
+export const auditParticipantsSchema = z.object({
+  participants: z.array(
+    z.object({
+      userId: z.uuid(),
+      // null for a disabled participant.
+      displayName: z.string().nullable(),
+      role: auditParticipantRoleSchema,
+    }),
+  ),
+  canManage: z.boolean(),
+  candidates: z.array(
+    z.object({ userId: z.uuid(), displayName: z.string(), canEdit: z.boolean() }),
+  ),
+});
+
+export type AuditParticipantsDto = z.infer<typeof auditParticipantsSchema>;
 
 export const auditListSchema = z.object({ audits: z.array(auditSchema) });
 

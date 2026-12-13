@@ -1,8 +1,21 @@
 import { z } from 'zod';
 
+// Every capability the platform itself checks; roles may only grant what is listed here.
+export const platformCatalog = {
+  module: 'platform',
+  capabilities: [
+    'platform:access',
+    'platform:user:read',
+    'platform:user:invite',
+    'platform:user:disable',
+    'platform:role:assign',
+  ],
+} as const;
+
 export const actorSchema = z.object({
   userId: z.uuid(),
   entityId: z.uuid(),
+  displayName: z.string(),
   capabilities: z.array(z.string()),
   modules: z.array(z.string()),
 });
@@ -73,3 +86,38 @@ export const reminderNoticeSchema = reminderSchema.extend({
 export type ReminderNoticeDto = z.infer<typeof reminderNoticeSchema>;
 
 export const reminderNoticeListSchema = z.object({ notices: z.array(reminderNoticeSchema) });
+
+// Repeats the domain's values on purpose: contracts never import the domain (see contracts.test.ts).
+export const userStatusSchema = z.enum(['invited', 'active', 'disabled']);
+
+export const teamSchema = z.object({
+  members: z.array(
+    z.object({
+      userId: z.uuid(),
+      displayName: z.string(),
+      email: z.string().nullable(),
+      status: userStatusSchema,
+      invitationExpiresAt: z.iso.datetime({ offset: true }).nullable(),
+      expired: z.boolean(),
+      roleId: z.uuid().nullable(),
+      manageable: z.boolean(),
+    }),
+  ),
+  roles: z.array(z.object({ id: z.uuid(), name: z.string(), assignable: z.boolean() })),
+});
+
+export type TeamDto = z.infer<typeof teamSchema>;
+
+export const inviteMemberRequestSchema = z.object({
+  name: z.string().trim().min(1).max(200),
+  email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
+  roleId: z.uuid(),
+});
+
+export type InviteMemberRequestDto = z.input<typeof inviteMemberRequestSchema>;
+
+export const invitedMemberSchema = z.object({ userId: z.uuid() });
+
+export const changeMemberRoleRequestSchema = z.object({ roleId: z.uuid() });
+
+export const setMemberStatusRequestSchema = z.object({ status: z.enum(['active', 'disabled']) });

@@ -1,6 +1,17 @@
 import type { RoleTemplate } from '../provision-entity.ts';
 
-// Mirrors the shape of a module's contracts catalog; platform may not import the real one.
+// Mirror the shape of the contracts catalogs; platform's application may not import them.
+export const platformCatalog = {
+  module: 'platform',
+  capabilities: [
+    'platform:access',
+    'platform:user:read',
+    'platform:user:invite',
+    'platform:user:disable',
+    'platform:role:assign',
+  ],
+};
+
 export const auditsCatalog = {
   module: 'audits',
   capabilities: [
@@ -8,12 +19,34 @@ export const auditsCatalog = {
     'audits:audit:create',
     'audits:audit:read',
     'audits:audit:update',
+    'audits:audit:read_all',
+    'audits:participant:assign',
+    'audits:participant:assign_all',
   ],
 };
 
-export const testCatalogs = [auditsCatalog];
+export const testCatalogs = [platformCatalog, auditsCatalog];
+
+const assistantCapabilities = ['audits:access', 'audits:audit:read'];
+
+export const assistantTemplate: RoleTemplate = {
+  name: 'Auxiliar',
+  capabilities: assistantCapabilities,
+};
 
 export const auditorTemplate: RoleTemplate = {
   name: 'Auditor',
-  capabilities: auditsCatalog.capabilities,
+  capabilities: [
+    ...assistantCapabilities,
+    'audits:audit:create',
+    'audits:audit:update',
+    'audits:participant:assign',
+  ],
 };
+
+export const headTemplate: RoleTemplate = {
+  name: 'Jefe de Control',
+  capabilities: [...auditsCatalog.capabilities, ...platformCatalog.capabilities],
+};
+
+export const testRoleTemplates = [headTemplate, auditorTemplate, assistantTemplate];

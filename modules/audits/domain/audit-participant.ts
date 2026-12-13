@@ -1,6 +1,6 @@
 import type { Audit } from './audit.ts';
 
-export const auditParticipantRoles = ['lead_auditor', 'auditor'] as const;
+export const auditParticipantRoles = ['lead_auditor', 'auditor', 'assistant'] as const;
 export type AuditParticipantRole = (typeof auditParticipantRoles)[number];
 
 export interface AuditParticipant {
@@ -16,3 +16,13 @@ export const leadOf = (audit: Audit, userId: string): AuditParticipant => ({
   userId,
   role: 'lead_auditor',
 });
+
+// A null role is someone who reads the audit without taking part in it.
+export const canEditContent = (role: AuditParticipantRole | null): boolean =>
+  role === 'lead_auditor' || role === 'auditor';
+
+// Only the lead shares their audit; who may manage every audit needs no part in it.
+export const canManageParticipants = (
+  role: AuditParticipantRole | null,
+  granted: { assignOwn: boolean; assignAny: boolean },
+): boolean => granted.assignAny || (granted.assignOwn && role === 'lead_auditor');

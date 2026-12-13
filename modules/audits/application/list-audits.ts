@@ -1,5 +1,6 @@
 import { err, ok, type Result } from '@app/kernel/result';
 import type { AuditActor } from './actor.ts';
+import { listVisibleAudits, viewFor } from './audit-access.ts';
 import type { AuditAccessPolicy, AuditRepository, AuditView } from './ports.ts';
 
 // No pagination yet: a beta auditor has tens of audits.
@@ -11,5 +12,6 @@ export async function listAudits(
 ): Promise<Result<AuditView[], 'forbidden'>> {
   const { actor } = input;
   if (!deps.policy.can(actor, 'audits:audit:read')) return err('forbidden');
-  return ok(await deps.audits.listForParticipant(actor.entityId, actor.userId, auditListLimit));
+  const audits = await listVisibleAudits(deps, actor, auditListLimit);
+  return ok(audits.map((audit) => viewFor(deps.policy, actor, audit)));
 }

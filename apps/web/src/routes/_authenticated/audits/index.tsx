@@ -1,11 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import {
-  auditRoleLabels,
-  auditsQueryOptions,
-  auditTypeLabels,
-  formatAuditDate,
-} from '@/api/audits';
+import { auditRoleLabel, auditsQueryOptions, auditTypeLabels, formatAuditDate } from '@/api/audits';
 import { ApiProblem } from '@/api/client';
 import { useActor } from '@/api/session';
 import { NoAccess } from '@/components/no-access';
@@ -59,7 +54,7 @@ function AuditList() {
                 <CardTitle>{audit.title}</CardTitle>
                 <CardDescription className="flex flex-wrap gap-x-3">
                   <span>{auditTypeLabels[audit.type]}</span>
-                  <span>{auditRoleLabels[audit.role]}</span>
+                  <span>{auditRoleLabel(audit.role)}</span>
                   <span>{formatAuditDate(audit.createdAt)}</span>
                 </CardDescription>
               </CardHeader>

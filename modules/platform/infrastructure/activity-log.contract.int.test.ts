@@ -30,7 +30,6 @@ describeActivityLogContract('Drizzle over Postgres', () => ({
         displayName: 'Ana',
         issuer: 'https://idp.test/realms/control-interno',
         subject: newId(),
-        roleIds: [],
       },
     );
     if (!user.ok) throw new Error(user.error);

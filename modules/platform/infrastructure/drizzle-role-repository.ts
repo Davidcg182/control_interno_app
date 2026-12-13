@@ -1,6 +1,6 @@
 import { type Database, withEntityContext } from '@app/database/client';
 import { err, ok } from '@app/kernel/result';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { RoleRepository } from '../application/index.ts';
 import { roleCapabilities, roles, userRoles } from './platform.schema.ts';
 import { isUniqueViolation } from './postgres-errors.ts';
@@ -27,6 +27,28 @@ export function createDrizzleRoleRepository(db: Database): RoleRepository {
       );
       return rows.map((row) => row.id);
     },
+    list: (entityId) =>
+      withEntityContext(db, entityId, async (tx) => {
+        const rows = await tx
+          .select({ id: roles.id, name: roles.name, capability: roleCapabilities.capability })
+          .from(roles)
+          .leftJoin(
+            roleCapabilities,
+            and(
+              eq(roleCapabilities.roleId, roles.id),
+              eq(roleCapabilities.entityId, roles.entityId),
+            ),
+          )
+          .where(eq(roles.entityId, entityId))
+          .orderBy(asc(roles.name), asc(roleCapabilities.capability));
+        const byId = new Map<string, { id: string; name: string; capabilities: string[] }>();
+        for (const { id, name, capability } of rows) {
+          const role = byId.get(id) ?? { id, name, capabilities: [] };
+          if (capability !== null) role.capabilities.push(capability);
+          byId.set(id, role);
+        }
+        return [...byId.values()];
+      }),
     findIdByName: async (entityId, name) => {
       const [row] = await withEntityContext(db, entityId, (tx) =>
         tx

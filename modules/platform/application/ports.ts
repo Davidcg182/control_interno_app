@@ -18,13 +18,18 @@ import type {
 } from '../domain/reminder.ts';
 import type { Role } from '../domain/role.ts';
 import type { Session } from '../domain/session.ts';
-import type { User } from '../domain/user.ts';
+import type { User, UserStatus } from '../domain/user.ts';
 import type { Actor } from './actor.ts';
 
 // Every method that reads or writes entity data takes the entity: adapters filter by it and
 // run under its RLS context (double barrier). Only IdentityDirectory works without one.
 export interface EntityRepository {
-  provision(entity: Entity, defaultRoles: readonly Role[]): Promise<void>;
+  // Entity, roles and the first invitee in one transaction.
+  provision(
+    entity: Entity,
+    defaultRoles: readonly Role[],
+    firstInvitee?: { user: User; roleId: string },
+  ): Promise<Result<void, 'email_already_registered'>>;
   exists(entityId: string): Promise<boolean>;
 }
 
@@ -32,15 +37,62 @@ export interface RoleRepository {
   save(role: Role): Promise<Result<void, 'duplicate_role_name'>>;
   findExistingIds(entityId: string, roleIds: readonly string[]): Promise<string[]>;
   findIdByName(entityId: string, name: string): Promise<string | null>;
+  list(entityId: string): Promise<TeamRole[]>;
   capabilitiesOfUser(entityId: string, userId: string): Promise<string[]>;
+}
+
+export interface TeamRole {
+  readonly id: string;
+  readonly name: string;
+  readonly capabilities: readonly string[];
+}
+
+export interface TeamMember {
+  readonly userId: string;
+  readonly displayName: string;
+  readonly email: string | null;
+  readonly status: UserStatus;
+  readonly invitationExpiresAt: Date | null;
+  readonly roleId: string | null;
+}
+
+export type TeamChange =
+  | { kind: 'invite'; invitee: User; roleId: string }
+  | { kind: 'set_role'; userId: string; roleId: string }
+  | { kind: 'set_status'; userId: string; status: 'active' | 'disabled' }
+  | { kind: 'revoke'; userId: string }
+  | { kind: 'none' };
+
+export interface TeamRepository {
+  list(entityId: string): Promise<TeamMember[]>;
+  // decide sees the members under a per-entity lock and its change is applied in the same
+  // transaction, so two concurrent requests cannot both pass a limit. It must be pure.
+  change<E extends string>(
+    entityId: string,
+    decide: (members: readonly TeamMember[]) => Result<TeamChange, E>,
+  ): Promise<Result<TeamChange, E | 'email_already_registered'>>;
+  // invited → active, plus the external identity.
+  activate(
+    entityId: string,
+    userId: string,
+    identity: ExternalIdentity,
+  ): Promise<Result<void, 'not_pending' | 'identity_already_linked'>>;
+}
+
+// Runs without entity context: each method matches one exact, already normalized email.
+export interface InvitationDirectory {
+  findPending(email: string): Promise<{ userId: string; entityId: string } | null>;
+  releaseExpired(email: string): Promise<void>;
+  // When the account or live invitation holding the email was created.
+  registeredSince(email: string): Promise<Date | null>;
 }
 
 export interface UserRepository {
   register(
     user: User,
     identity: ExternalIdentity,
-    roleIds: readonly string[],
-  ): Promise<Result<void, 'identity_already_linked'>>;
+    roleId: string | null,
+  ): Promise<Result<void, 'identity_already_linked' | 'email_already_registered'>>;
   linkIdentity(
     entityId: string,
     userId: string,

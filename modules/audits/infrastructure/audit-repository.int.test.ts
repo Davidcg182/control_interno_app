@@ -49,7 +49,7 @@ describe('DrizzleAuditRepository', () => {
   it('finds the audit for its participant with their role and creation time', async () => {
     const { audit, userId } = await plantAudit();
 
-    const found = await repository.findForParticipant(audit.entityId, audit.id, userId);
+    const found = await repository.findVisible(audit.entityId, audit.id, userId, false);
 
     expect(found).toEqual({
       id: audit.id,
@@ -62,9 +62,11 @@ describe('DrizzleAuditRepository', () => {
 
   it('finds nothing for another user of the entity or from another entity', async () => {
     const { audit, userId } = await plantAudit();
+    const { entityId, id } = audit;
 
-    expect(await repository.findForParticipant(audit.entityId, audit.id, newId())).toBeNull();
-    expect(await repository.findForParticipant(newEntityId(), audit.id, userId)).toBeNull();
+    expect(await repository.findVisible(entityId, id, newId(), false)).toBeNull();
+    expect(await repository.findVisible(newEntityId(), id, userId, false)).toBeNull();
+    expect(await repository.findVisible(newEntityId(), id, userId, true)).toBeNull();
   });
 
   it('lists only the audits of the participant, the most recent first, up to the limit', async () => {
@@ -74,11 +76,75 @@ describe('DrizzleAuditRepository', () => {
     await plantAudit(entityId, newId(), 'Talento humano');
     const newer = await plantAudit(entityId, userId, 'Tesorería');
 
-    const listed = await repository.listForParticipant(entityId, userId, 10);
-    const limited = await repository.listForParticipant(entityId, userId, 1);
+    const listed = await repository.listVisible(entityId, userId, false, 10);
+    const limited = await repository.listVisible(entityId, userId, false, 1);
 
     expect(listed.map((a) => a.id)).toEqual([newer.audit.id, older.audit.id]);
     expect(limited.map((a) => a.id)).toEqual([newer.audit.id]);
+  });
+
+  it('reads every audit of the entity with includeAll, with the role only where they take part', async () => {
+    const entityId = newEntityId();
+    const headId = newId();
+    const own = await plantAudit(entityId, headId, 'Contratación');
+    const other = await plantAudit(entityId, newId(), 'Tesorería');
+    await plantAudit();
+
+    const listed = await repository.listVisible(entityId, headId, true, 10);
+    const found = await repository.findVisible(entityId, other.audit.id, headId, true);
+
+    expect(listed.map((a) => [a.id, a.role])).toEqual([
+      [other.audit.id, null],
+      [own.audit.id, 'lead_auditor'],
+    ]);
+    expect(found?.role).toBeNull();
+  });
+
+  it('adds a participant once, keeping the first role, and removes them', async () => {
+    const { audit, userId } = await plantAudit();
+    const { entityId, id: auditId } = audit;
+    const helper = newId();
+
+    const added = await repository.addParticipant({
+      entityId,
+      auditId,
+      userId: helper,
+      role: 'assistant',
+    });
+    const again = await repository.addParticipant({
+      entityId,
+      auditId,
+      userId: helper,
+      role: 'auditor',
+    });
+
+    expect([added, again]).toEqual([true, false]);
+    expect(await repository.listParticipants(entityId, auditId)).toEqual(
+      expect.arrayContaining([
+        { userId, role: 'lead_auditor' },
+        { userId: helper, role: 'assistant' },
+      ]),
+    );
+    expect(await repository.removeParticipant(entityId, auditId, helper)).toBe(true);
+    expect(await repository.removeParticipant(entityId, auditId, helper)).toBe(false);
+    expect(await countRows('audit_participants', auditId)).toBe(1);
+  });
+
+  it('neither lists, adds nor removes participants from another entity', async () => {
+    const { audit, userId } = await plantAudit();
+    const stranger = newEntityId();
+
+    expect(await repository.listParticipants(stranger, audit.id)).toEqual([]);
+    expect(await repository.removeParticipant(stranger, audit.id, userId)).toBe(false);
+    await expect(
+      repository.addParticipant({
+        entityId: stranger,
+        auditId: audit.id,
+        userId: newId(),
+        role: 'auditor',
+      }),
+    ).rejects.toMatchObject({ cause: { constraint: 'audit_participants_audit_fk' } });
+    expect(await countRows('audit_participants', audit.id)).toBe(1);
   });
 
   it('rejects a second lead for the same audit', async () => {

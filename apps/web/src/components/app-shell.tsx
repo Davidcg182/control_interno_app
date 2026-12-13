@@ -1,9 +1,11 @@
 import { Link, Outlet } from '@tanstack/react-router';
+import { useActor } from '@/api/session';
 import { LogoutButton } from './logout-button';
 import { ModuleNav } from './module-nav';
 import { ReminderBell } from './reminder-bell';
 
 export function AppShell() {
+  const { displayName } = useActor();
   return (
     <div className="min-h-svh">
       <header className="border-b">
@@ -13,6 +15,7 @@ export function AppShell() {
           </Link>
           <ModuleNav />
           <div className="ml-auto flex items-center gap-2">
+            <span className="text-sm text-muted-foreground">{displayName}</span>
             <ReminderBell />
             <LogoutButton />
           </div>

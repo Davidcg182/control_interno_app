@@ -27,6 +27,7 @@ const app = buildApp({
   }),
   sessions: platform,
   accessPolicy: platform.accessPolicy,
+  team: platform,
   audits,
   reminders: composeReminders(db, audits),
 });

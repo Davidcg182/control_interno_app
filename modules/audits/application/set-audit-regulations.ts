@@ -1,7 +1,9 @@
 import { newId } from '@app/kernel/id';
 import { err, ok, type Result } from '@app/kernel/result';
+import { canEditContent } from '../domain/audit-participant.ts';
 import { sameSelection, selectRegulations } from '../domain/audit-regulations.ts';
 import type { AuditActor } from './actor.ts';
+import { findVisibleAudit } from './audit-access.ts';
 import type {
   AuditAccessPolicy,
   AuditActivityLog,
@@ -34,9 +36,10 @@ export async function setAuditRegulations(
 ): Promise<SetAuditRegulationsResult> {
   const { actor, auditId, correlationId } = input;
   if (!deps.policy.can(actor, 'audits:audit:update')) return err('forbidden');
-  if (!(await deps.audits.findForParticipant(actor.entityId, auditId, actor.userId))) {
-    return err('not_found');
-  }
+  const audit = await findVisibleAudit(deps, actor, auditId);
+  if (!audit) return err('not_found');
+  // Reading an audit is not taking part in it: an assistant or the head only reads.
+  if (!canEditContent(audit.role)) return err('forbidden');
   const selection = selectRegulations(auditId, input.codes);
   if (!selection.ok) return selection;
   const available = new Set(

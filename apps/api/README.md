@@ -17,7 +17,7 @@ Adaptador HTTP (Fastify 5) del núcleo y raíz de composición. Las reglas de se
 | `src/identity/` | Puerto `IdentityProvider` (OIDC), adaptador `openid-client` y su falso en `testing/` |
 | `src/modules/<m>/` | Rutas de cada módulo; solo importan su `application` y sus `contracts` |
 | `src/testing/` | `inMemoryDeps(platform, now)`: los falsos cableados como la raíz cablea los adaptadores |
-| `scripts/` | `seed.ts` (`pnpm db:seed`), `purge-sessions.ts` (`pnpm sessions:purge`), `purge-idempotency-keys.ts` (`pnpm idempotency:purge`) `register-form-template.ts` (`pnpm form-template:register`) `regulations.ts` (`pnpm regulations:*`) y `evaluate.ts` (`pnpm evaluation:*`, el ejecutor del conjunto de evaluación de `evaluation/`) |
+| `scripts/` | `seed.ts` (`pnpm db:seed`), `purge-sessions.ts` (`pnpm sessions:purge`), `purge-idempotency-keys.ts` (`pnpm idempotency:purge`) `register-form-template.ts` (`pnpm form-template:register`) `invite-tenant.ts` (`pnpm tenant:invite`) `regulations.ts` (`pnpm regulations:*`) y `evaluate.ts` (`pnpm evaluation:*`, el ejecutor del conjunto de evaluación de `evaluation/`) |
 
 ## Plugins, en orden de registro
 
@@ -51,16 +51,38 @@ El orden importa: el 404 de `problem-details` usa el limitador que registra `sec
 | Ruta | Capacidad | Respuestas |
 |---|---|---|
 | `POST /api/audits` (`{ title }`, cabecera `Idempotency-Key`) | `audits:audit:create` | 201 `AuditDto`; el reintento con la misma clave y cuerpo devuelve la misma auditoría; 422 `idempotency_key_reused`; 400 `validation_failed` (clave ausente o no UUID, título fuera de 3 a 200) |
-| `GET /api/audits` | `audits:audit:read` | 200 `{ audits: AuditDto[] }`: las 200 más recientes en las que el actor participa |
-| `GET /api/audits/:auditId` | `audits:audit:read` | 200 `AuditDto`; 404 `not_found` si no existe, es de otra entidad o el actor no participa (sin distinguir) |
-
+| `GET /api/audits` | `audits:audit:read` | 200 `{ audits: AuditDto[] }`: las 200 más recientes en las que el actor participa (con `audits:audit:read_all`, todas las de la entidad) |
+| `GET /api/audits/:auditId` | `audits:audit:read` | 200 `AuditDto`; 404 `not_found` si no existe, es de otra entidad o el actor no la ve (sin distinguir) |
+| `GET /api/audits/:auditId/participants` | `audits:audit:read` | 200 `{ participants, canManage, candidates }` (candidatos solo para quien puede compartir); 404 como arriba |
+| `PUT` y `DELETE /api/audits/:auditId/participants/:userId` | `audits:audit:read` y ser el líder, o `audits:participant:assign_all` | 204 (repetirlo no falla); 403; 404 (auditoría o persona); 409 `lead_cannot_be_removed` |
 | `GET /api/audits/:auditId/regulations` | `audits:audit:read` | 200 `{ selected: string[], available: [{ code, title }] }`: las normas nacionales elegidas y las vigentes hoy; 404 como arriba |
-| `PUT /api/audits/:auditId/regulations` (`{ codes }`, ≤ 50, sin repetir) | `audits:audit:update` | 200 como el `GET`; 400 `unknown_regulation_codes` con la extensión `codes` (los rechazados: no existen o no están vigentes); 400 `validation_failed`; 403; 404 como arriba |
+| `PUT /api/audits/:auditId/regulations` (`{ codes }`, ≤ 50, sin repetir) | `audits:audit:update` y participar como líder o acompañante | 200 como el `GET`; 400 `unknown_regulation_codes` con la extensión `codes` (los rechazados: no existen o no están vigentes); 400 `validation_failed`; 403; 404 como arriba |
 
 La creación queda en la bitácora (`audits:audit:created`) con el `correlationId` de la solicitud; la
 elección de normas, como `audits:audit:regulations_updated`, solo si cambió (repetir el mismo `PUT` no
 escribe). La búsqueda de una auditoría (`searchAuditSources`) usa solo las normas elegidas y los documentos
 de su entidad; aún no tiene ruta (la usa el redactor de hallazgos en la Fase 1).
+
+## Equipo
+
+| Ruta | Capacidad | Respuestas |
+|---|---|---|
+| `GET /api/team` | `platform:user:read` | 200 `{ members, roles }` |
+| `POST /api/team/invitations` (`{ name, email, roleId }`, `Idempotency-Key`; 10/min) | `platform:user:invite` | 201 `{ userId }`; 409 `email_already_registered` con `registeredSince` (no nombra la otra entidad); 409 `admin_limit_reached`; 403 `cannot_grant_role`; 404 (rol ajeno); 422 `idempotency_key_reused` |
+| `DELETE /api/team/invitations/:userId` | `platform:user:invite` | 204; 403; 404 |
+| `PUT /api/team/members/:userId/role` (`{ roleId }`) | `platform:role:assign` | 204; 403; 404; 409 `last_admin_required` o `admin_limit_reached` |
+| `PUT /api/team/members/:userId/status` (`{ status }`) | `platform:user:disable` | como la anterior |
+
+## Invitar una entidad (operador)
+
+```bash
+pnpm tenant:invite --entity-name "Alcaldía de …" --email jefe@entidad.gov.co --name "<nombre>"
+pnpm tenant:invite --entity <uuid> --email otro@entidad.gov.co --name "<nombre>"   # otro Jefe
+```
+
+La primera forma crea la entidad con sus tres roles; la segunda invita otro Jefe a una existente. No
+envía correo: la persona entra al iniciar sesión con ese correo verificado. Salida 0 invitado, 1
+`Rejected: <error>`, 2 argumentos inválidos.
 
 ## Recordatorios
 
@@ -149,7 +171,10 @@ log con su `correlationId`.
 ## Sesión (BFF)
 
 `GET /api/auth/login?returnTo=/ruta` → Keycloak → `GET /api/auth/callback` → cookie
-`__Host-session` y redirección a `PUBLIC_ORIGIN` + `returnTo` (o `/?login_error=failed|not_registered`).
+`__Host-session` y redirección a `PUBLIC_ORIGIN` + `returnTo` (o `/?login_error=failed|not_registered|email_not_verified`). Una identidad sin cuenta con el
+correo verificado e invitado activa la invitación antes de abrir la sesión.
+Si el ingreso se rechaza (`not_registered`, `email_not_verified`), la API cierra además la sesión del
+proveedor (`endProviderSession`), para que el siguiente intento vuelva a pedir credenciales.
 `GET /api/me` devuelve el `ActorDto`. `POST /api/auth/logout` (con `Origin`) borra la sesión y devuelve
 `{ logoutUrl }`, la URL de cierre del proveedor a la que la web debe navegar.
 El inicio y el cierre exitosos quedan en la bitácora (`platform:session:started` y
@@ -167,6 +192,7 @@ responde 500 y no entrega la cookie.
   el adaptador de la raíz, y `src/reminder-subjects.contract.int.test.ts` el de `ReminderSubjects`
   contra `reminderSubjectsOf(composeAudits(…))`.
 - A mano: `pnpm dev:up && pnpm db:setup && pnpm db:seed`, `pnpm dev:api` y `pnpm dev:web`, y abrir
-  <http://localhost:5173> (usuario `auditor`, contraseña `KEYCLOAK_AUDITOR_PASSWORD`). El navegador
+  <http://localhost:5173> (usuarios `jefe`, `auditor`, `auxiliar` y `nuevo` —sin cuenta—, contraseña
+  `KEYCLOAK_AUDITOR_PASSWORD`). El navegador
   llega a la API por el proxy de Vite, así que `PUBLIC_ORIGIN` es `http://localhost:5173` y los
   `POST`, `PUT` y `DELETE` llevan ese `Origin`. Con curl, también por `http://localhost:5173/api/...`.

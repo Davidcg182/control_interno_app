@@ -31,6 +31,7 @@ describe('createAudit', () => {
         type: 'internal_control',
         role: 'lead_auditor',
         createdAt: expect.any(Date) as Date,
+        canManageParticipants: true,
       },
     });
     expect(audits.store.participants).toEqual([

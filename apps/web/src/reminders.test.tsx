@@ -15,6 +15,7 @@ const signedIn = () => {
   const actor: ActorDto = {
     userId: '00000000-0000-4000-8000-000000000001',
     entityId: '00000000-0000-4000-8000-000000000002',
+    displayName: 'Ana Prueba',
     capabilities: ['audits:access', 'audits:audit:create', 'audits:audit:read'],
     modules: ['audits'],
   };
@@ -27,6 +28,7 @@ const audit: AuditDto = {
   type: 'internal_control',
   role: 'lead_auditor',
   createdAt: '2026-12-02T15:00:00.000Z',
+  canManageParticipants: false,
 };
 
 const reminderOf = (overrides: Partial<ReminderDto> = {}): ReminderDto => ({

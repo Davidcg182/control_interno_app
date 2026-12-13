@@ -6,6 +6,7 @@ const actor: Actor = {
   userId: 'user-ana',
   entityId: 'entity-a',
   capabilities: ['audits:access', 'audits:audit:create', 'audits:audit:read'],
+  displayName: 'Ana',
   modules: ['audits'],
 };
 

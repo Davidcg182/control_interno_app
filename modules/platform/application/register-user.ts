@@ -5,7 +5,12 @@ import { User } from '../domain/user.ts';
 import type { RoleRepository, UserRepository } from './ports.ts';
 
 export type RegisterUserError =
-  'empty_display_name' | 'malformed_identity' | 'unknown_role' | 'identity_already_linked';
+  | 'empty_display_name'
+  | 'invalid_email'
+  | 'malformed_identity'
+  | 'unknown_role'
+  | 'identity_already_linked'
+  | 'email_already_registered';
 
 export async function registerUser(
   deps: { users: UserRepository; roles: RoleRepository },
@@ -15,18 +20,20 @@ export async function registerUser(
     email?: string;
     issuer: string;
     subject: string;
-    roleIds: readonly string[];
+    roleId?: string;
   },
 ): Promise<Result<{ userId: string }, RegisterUserError>> {
   const user = User.create({ ...input, id: newId() });
   if (!user.ok) return user;
   const identity = ExternalIdentity.create(input);
   if (!identity.ok) return identity;
-  const roleIds = [...new Set(input.roleIds)];
+  const roleId = input.roleId ?? null;
   // A role of another entity is indistinguishable from a missing one, as the RLS intends.
-  const existing = await deps.roles.findExistingIds(input.entityId, roleIds);
-  if (existing.length !== roleIds.length) return err('unknown_role');
-  const saved = await deps.users.register(user.value, identity.value, roleIds);
+  if (roleId !== null) {
+    const existing = await deps.roles.findExistingIds(input.entityId, [roleId]);
+    if (existing.length === 0) return err('unknown_role');
+  }
+  const saved = await deps.users.register(user.value, identity.value, roleId);
   if (!saved.ok) return saved;
   return ok({ userId: user.value.id });
 }

@@ -4,7 +4,7 @@ import { auditorTemplate, testCatalogs } from './testing/catalogs.ts';
 import { createInMemoryPlatform } from './testing/in-memory-platform.ts';
 
 describe('provisionEntity', () => {
-  it('creates the entity with an Auditor role holding exactly the audits catalog', async () => {
+  it('creates the entity with its default roles, holding exactly their capabilities', async () => {
     const platform = createInMemoryPlatform();
 
     const result = await provisionEntity(
@@ -20,20 +20,9 @@ describe('provisionEntity', () => {
       platform.store.roles.map((r) => ({
         entityId: r.entityId,
         name: r.name,
-        capabilities: r.capabilities.map(String).sort(),
+        capabilities: r.capabilities.map(String),
       })),
-    ).toEqual([
-      {
-        entityId: result.value.entityId,
-        name: 'Auditor',
-        capabilities: [
-          'audits:access',
-          'audits:audit:create',
-          'audits:audit:read',
-          'audits:audit:update',
-        ],
-      },
-    ]);
+    ).toEqual([{ entityId: result.value.entityId, ...auditorTemplate }]);
   });
 
   it('keeps a given entity id, so a seed can provision the same entity on every run', async () => {

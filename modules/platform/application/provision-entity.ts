@@ -20,15 +20,22 @@ export async function provisionEntity(
 ): Promise<Result<{ entityId: string }, 'empty_name'>> {
   const entity = Entity.create({ id: input.entityId ?? newId(), name: input.name });
   if (!entity.ok) return entity;
-  const roles = deps.defaultRoles.map((template) => {
-    const role = Role.create(
-      { ...template, id: newId(), entityId: entity.value.id },
-      deps.catalogs,
-    );
+  const provisioned = await deps.entities.provision(
+    entity.value,
+    defaultRolesOf(deps, entity.value.id),
+  );
+  if (!provisioned.ok) throw new Error('An entity without invitee cannot collide on an email');
+  return ok({ entityId: entity.value.id });
+}
+
+export function defaultRolesOf(
+  deps: { catalogs: readonly ModuleCatalog[]; defaultRoles: readonly RoleTemplate[] },
+  entityId: string,
+): Role[] {
+  return deps.defaultRoles.map((template) => {
+    const role = Role.create({ ...template, id: newId(), entityId }, deps.catalogs);
     // Templates come from the composition root: a bad one is a wiring bug, not a user error.
     if (!role.ok) throw new Error(`Default role ${template.name} is invalid: ${role.error}`);
     return role.value;
   });
-  await deps.entities.provision(entity.value, roles);
-  return ok({ entityId: entity.value.id });
 }

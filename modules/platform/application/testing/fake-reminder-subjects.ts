@@ -2,7 +2,7 @@ import { newId } from '@app/kernel/id';
 import type { ReminderSubject } from '../../domain/reminder.ts';
 import type { Actor } from '../actor.ts';
 import type { ReminderSubjects } from '../ports.ts';
-import { auditsCatalog } from './catalogs.ts';
+import { auditorTemplate } from './catalogs.ts';
 
 interface FakeAudit {
   entityId: string;
@@ -14,7 +14,8 @@ interface FakeAudit {
 export const auditorActor = (user: { entityId: string; userId: string }): Actor => ({
   entityId: user.entityId,
   userId: user.userId,
-  capabilities: auditsCatalog.capabilities,
+  capabilities: auditorTemplate.capabilities,
+  displayName: 'Ana',
   modules: ['audits'],
 });
 

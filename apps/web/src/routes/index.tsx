@@ -10,11 +10,16 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 const loginErrorMessages = {
   not_registered: 'Tu cuenta no está registrada en ninguna entidad.',
   failed: 'No se pudo iniciar sesión. Intenta de nuevo.',
+  email_not_verified:
+    'Tu correo no está verificado. Verifícalo con tu proveedor de identidad e intenta de nuevo.',
 } as const;
 
 // An unknown login_error is dropped, never echoed; "//host" and "/\host" would leave the origin.
 const searchSchema = z.object({
-  login_error: z.enum(['not_registered', 'failed']).optional().catch(undefined),
+  login_error: z
+    .enum(['not_registered', 'failed', 'email_not_verified'])
+    .optional()
+    .catch(undefined),
   returnTo: z
     .string()
     .regex(/^\/(?![/\\])/)

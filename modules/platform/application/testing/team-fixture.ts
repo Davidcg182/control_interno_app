@@ -1,0 +1,84 @@
+import type { AccessPolicy } from '../access-policy.ts';
+import type { Actor } from '../actor.ts';
+import { createRole } from '../create-role.ts';
+import { provisionEntity } from '../provision-entity.ts';
+import { registerUser } from '../register-user.ts';
+import { resolveActor } from '../resolve-actor.ts';
+import { testCatalogs, testRoleTemplates } from './catalogs.ts';
+import { createInMemoryPlatform } from './in-memory-platform.ts';
+import { fakeClock, testIssuer } from './sessions.ts';
+
+export type SeededRole = 'Jefe de Control' | 'Auditor' | 'Auxiliar';
+
+const policy: AccessPolicy = {
+  can: (actor, capability) => actor.capabilities.includes(capability),
+};
+
+export function createTeamFixture() {
+  const clock = fakeClock();
+  const platform = createInMemoryPlatform({ now: clock.now });
+  const deps = {
+    ...platform,
+    catalogs: testCatalogs,
+    defaultRoles: testRoleTemplates,
+    policy,
+    now: clock.now,
+  };
+
+  const plantTeamEntity = async (name: string): Promise<string> => {
+    const provisioned = await provisionEntity(deps, { name });
+    if (!provisioned.ok) throw new Error(provisioned.error);
+    return provisioned.value.entityId;
+  };
+
+  const roleIdOf = (entityId: string, name: string): string => {
+    const role = platform.store.roles.find((r) => r.entityId === entityId && r.name === name);
+    if (!role) throw new Error(`Entity ${entityId} has no role ${name}`);
+    return role.id;
+  };
+
+  const plantMember = async (entityId: string, role: string, subject: string): Promise<Actor> => {
+    const registered = await registerUser(deps, {
+      entityId,
+      displayName: subject,
+      email: `${subject}@itagui.gov.co`,
+      issuer: testIssuer,
+      subject,
+      roleId: roleIdOf(entityId, role),
+    });
+    if (!registered.ok) throw new Error(registered.error);
+    const actor = await resolveActor(deps, { issuer: testIssuer, subject });
+    if (!actor.ok) throw new Error(actor.error);
+    return actor.value;
+  };
+
+  // A role between the seeded ones, to prove the rules look at capabilities and not at names.
+  const plantCustomMember = async (
+    entityId: string,
+    subject: string,
+    capabilities: string[],
+  ): Promise<Actor> => {
+    const role = await createRole(deps, { entityId, name: subject, capabilities });
+    if (!role.ok) throw new Error(role.error);
+    return plantMember(entityId, subject, subject);
+  };
+
+  const userOf = (userId: string) => platform.store.users.find((u) => u.id === userId);
+  const actions = () => platform.store.activityEntries.map((entry) => entry.action);
+
+  return {
+    platform,
+    clock,
+    deps,
+    plantTeamEntity,
+    plantMember,
+    plantCustomMember,
+    roleIdOf,
+    userOf,
+    actions,
+  };
+}
+
+export type TeamFixture = ReturnType<typeof createTeamFixture>;
+
+export const days = (count: number) => count * 24 * 60;

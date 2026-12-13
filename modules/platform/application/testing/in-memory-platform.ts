@@ -7,20 +7,24 @@ import type { ReminderProps, ReminderSubject } from '../../domain/reminder.ts';
 import type { Role } from '../../domain/role.ts';
 import type { RoleAssignment } from '../../domain/role-assignment.ts';
 import type { Session } from '../../domain/session.ts';
-import type { User } from '../../domain/user.ts';
+import { User } from '../../domain/user.ts';
+import { isInvitationLive } from '../../domain/invitation.ts';
 import type {
   ActivityLog,
   EntityRepository,
   IdempotencyKeyStore,
   IdentityDirectory,
+  InvitationDirectory,
   ReminderRepository,
   ReminderView,
   RoleRepository,
   SessionStore,
+  TeamMember,
+  TeamRepository,
   UserRepository,
 } from '../ports.ts';
 import { provisionEntity } from '../provision-entity.ts';
-import { auditorTemplate, testCatalogs } from './catalogs.ts';
+import { testCatalogs, testRoleTemplates } from './catalogs.ts';
 
 export interface StoredIdentity {
   entityId: string;
@@ -39,6 +43,8 @@ export interface InMemoryPlatform {
     entities: Entity[];
     roles: Role[];
     users: User[];
+    // When each user row was written: the database's created_at.
+    registeredAt: Map<string, Date>;
     identities: StoredIdentity[];
     assignments: RoleAssignment[];
     sessions: StoredSession[];
@@ -50,6 +56,8 @@ export interface InMemoryPlatform {
   roles: RoleRepository;
   users: UserRepository;
   identities: IdentityDirectory;
+  team: TeamRepository;
+  invitations: InvitationDirectory;
   sessions: SessionStore;
   activityLog: ActivityLog;
   idempotencyKeys: IdempotencyKeyStore;
@@ -68,6 +76,7 @@ export function createInMemoryPlatform(
     entities: [],
     roles: [],
     users: [],
+    registeredAt: new Map(),
     identities: [],
     assignments: [],
     sessions: [],
@@ -78,11 +87,51 @@ export function createInMemoryPlatform(
   const isLinked = (issuer: string, subject: string) =>
     store.identities.some((i) => i.issuer === issuer && i.subject === subject);
 
+  const holderOf = (email: string | null) =>
+    email === null ? undefined : store.users.find((u) => u.email === email);
+  const insertUser = (user: User, roleId: string | null) => {
+    store.users.push(user);
+    store.registeredAt.set(user.id, options.now());
+    if (roleId !== null) {
+      store.assignments.push({ entityId: user.entityId, userId: user.id, roleId });
+    }
+  };
+  const removeUser = (userId: string) => {
+    store.users = store.users.filter((u) => u.id !== userId);
+    store.assignments = store.assignments.filter((a) => a.userId !== userId);
+  };
+  const replaceUser = (
+    userId: string,
+    changes: Partial<Pick<User, 'status' | 'invitationExpiresAt'>>,
+  ) => {
+    store.users = store.users.map((u) => {
+      if (u.id !== userId) return u;
+      const { id, entityId, displayName, email, status, invitationExpiresAt } = u;
+      return User.restore({
+        id,
+        entityId,
+        displayName,
+        email,
+        status,
+        invitationExpiresAt,
+        ...changes,
+      });
+    });
+  };
+  const isExpiredInvitation = (user: User) =>
+    user.status === 'invited' &&
+    user.invitationExpiresAt !== null &&
+    !isInvitationLive(user.invitationExpiresAt, options.now());
+
   const entities: EntityRepository = {
-    provision: (entity, defaultRoles) => {
+    provision: (entity, defaultRoles, firstInvitee) => {
+      if (holderOf(firstInvitee?.user.email ?? null)) {
+        return Promise.resolve(err('email_already_registered'));
+      }
       store.entities.push(entity);
       store.roles.push(...defaultRoles);
-      return Promise.resolve();
+      if (firstInvitee) insertUser(firstInvitee.user, firstInvitee.roleId);
+      return Promise.resolve(ok(undefined));
     },
     exists: (entityId) => Promise.resolve(store.entities.some((e) => e.id === entityId)),
   };
@@ -101,6 +150,12 @@ export function createInMemoryPlatform(
           .filter((r) => r.entityId === entityId && roleIds.includes(r.id))
           .map((r) => r.id),
       ),
+    list: (entityId) =>
+      Promise.resolve(
+        store.roles
+          .filter((r) => r.entityId === entityId)
+          .map((r) => ({ id: r.id, name: r.name, capabilities: r.capabilities.map(String) })),
+      ),
     findIdByName: (entityId, name) =>
       Promise.resolve(
         store.roles.find((r) => r.entityId === entityId && r.name === name)?.id ?? null,
@@ -118,16 +173,14 @@ export function createInMemoryPlatform(
   };
 
   const users: UserRepository = {
-    register: (user, identity, roleIds) => {
+    register: (user, identity, roleId) => {
+      if (holderOf(user.email)) return Promise.resolve(err('email_already_registered'));
       if (isLinked(identity.issuer, identity.subject)) {
         return Promise.resolve(err('identity_already_linked'));
       }
-      store.users.push(user);
+      insertUser(user, roleId);
       const { issuer, subject } = identity;
       store.identities.push({ entityId: user.entityId, userId: user.id, issuer, subject });
-      store.assignments.push(
-        ...roleIds.map((roleId) => ({ entityId: user.entityId, userId: user.id, roleId })),
-      );
       return Promise.resolve(ok(undefined));
     },
     linkIdentity: (entityId, userId, identity) => {
@@ -154,6 +207,74 @@ export function createInMemoryPlatform(
       const user = store.users.find((u) => u.id === identity?.userId);
       if (!identity || user?.status !== 'active') return Promise.resolve(null);
       return Promise.resolve({ userId: identity.userId, entityId: identity.entityId });
+    },
+  };
+
+  const membersOf = (entityId: string): TeamMember[] =>
+    store.users
+      .filter((u) => u.entityId === entityId)
+      .map(({ id, displayName, email, status, invitationExpiresAt }) => ({
+        userId: id,
+        displayName,
+        email,
+        status,
+        invitationExpiresAt,
+        roleId: store.assignments.find((a) => a.userId === id)?.roleId ?? null,
+      }));
+
+  const team: TeamRepository = {
+    list: (entityId) => Promise.resolve(membersOf(entityId)),
+    change: (entityId, decide) => {
+      const decided = decide(membersOf(entityId));
+      if (!decided.ok) return Promise.resolve(decided);
+      const change = decided.value;
+      if (change.kind === 'invite') {
+        if (holderOf(change.invitee.email)) {
+          return Promise.resolve(err('email_already_registered'));
+        }
+        insertUser(change.invitee, change.roleId);
+      } else if (change.kind === 'set_role') {
+        store.assignments = [
+          ...store.assignments.filter((a) => a.userId !== change.userId),
+          { entityId, userId: change.userId, roleId: change.roleId },
+        ];
+      } else if (change.kind === 'set_status') {
+        replaceUser(change.userId, { status: change.status });
+      } else if (change.kind === 'revoke') {
+        removeUser(change.userId);
+      }
+      return Promise.resolve(decided);
+    },
+    activate: (entityId, userId, identity) => {
+      const user = store.users.find((u) => u.entityId === entityId && u.id === userId);
+      if (user?.status !== 'invited' || isExpiredInvitation(user)) {
+        return Promise.resolve(err('not_pending'));
+      }
+      if (isLinked(identity.issuer, identity.subject)) {
+        return Promise.resolve(err('identity_already_linked'));
+      }
+      replaceUser(userId, { status: 'active', invitationExpiresAt: null });
+      const { issuer, subject } = identity;
+      store.identities.push({ entityId, userId, issuer, subject });
+      return Promise.resolve(ok(undefined));
+    },
+  };
+
+  const invitations: InvitationDirectory = {
+    findPending: (email) => {
+      const user = holderOf(email);
+      if (user?.status !== 'invited' || isExpiredInvitation(user)) return Promise.resolve(null);
+      return Promise.resolve({ userId: user.id, entityId: user.entityId });
+    },
+    releaseExpired: (email) => {
+      const user = holderOf(email);
+      if (user && isExpiredInvitation(user)) removeUser(user.id);
+      return Promise.resolve();
+    },
+    registeredSince: (email) => {
+      const user = holderOf(email);
+      if (!user || isExpiredInvitation(user)) return Promise.resolve(null);
+      return Promise.resolve(store.registeredAt.get(user.id) ?? null);
     },
   };
 
@@ -285,6 +406,8 @@ export function createInMemoryPlatform(
     roles,
     users,
     identities,
+    team,
+    invitations,
     sessions,
     activityLog,
     idempotencyKeys,
@@ -294,7 +417,7 @@ export function createInMemoryPlatform(
 
 export async function plantEntity(platform: InMemoryPlatform, name: string): Promise<string> {
   const result = await provisionEntity(
-    { entities: platform.entities, catalogs: testCatalogs, defaultRoles: [auditorTemplate] },
+    { entities: platform.entities, catalogs: testCatalogs, defaultRoles: testRoleTemplates },
     { name },
   );
   if (!result.ok) throw new Error(result.error);

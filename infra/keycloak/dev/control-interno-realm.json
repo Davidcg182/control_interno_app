@@ -56,6 +56,42 @@
       "credentials": [
         { "type": "password", "value": "${KEYCLOAK_AUDITOR_PASSWORD}", "temporary": false }
       ]
+    },
+    {
+      "id": "c4a7f9d3-2b8e-4f16-a053-9d6c1e7b4a32",
+      "username": "jefe",
+      "enabled": true,
+      "email": "jefe@control-interno.test",
+      "emailVerified": true,
+      "firstName": "Jefe",
+      "lastName": "de desarrollo",
+      "credentials": [
+        { "type": "password", "value": "${KEYCLOAK_AUDITOR_PASSWORD}", "temporary": false }
+      ]
+    },
+    {
+      "id": "8b1d4e2a-6c3f-4a9b-b7d5-1f0e9c8a7b21",
+      "username": "auxiliar",
+      "enabled": true,
+      "email": "auxiliar@control-interno.test",
+      "emailVerified": true,
+      "firstName": "Auxiliar",
+      "lastName": "de desarrollo",
+      "credentials": [
+        { "type": "password", "value": "${KEYCLOAK_AUDITOR_PASSWORD}", "temporary": false }
+      ]
+    },
+    {
+      "id": "5e2c9a71-4d68-43bf-8a1c-7b3f0e6d9c43",
+      "username": "nuevo",
+      "enabled": true,
+      "email": "nuevo@control-interno.test",
+      "emailVerified": true,
+      "firstName": "Persona",
+      "lastName": "sin registrar",
+      "credentials": [
+        { "type": "password", "value": "${KEYCLOAK_AUDITOR_PASSWORD}", "temporary": false }
+      ]
     }
   ]
 }

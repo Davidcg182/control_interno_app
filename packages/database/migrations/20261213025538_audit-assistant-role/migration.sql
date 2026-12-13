@@ -1,0 +1,1 @@
+ALTER TYPE "audit_participant_role" ADD VALUE 'assistant';

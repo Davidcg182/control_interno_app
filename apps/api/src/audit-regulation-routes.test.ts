@@ -84,7 +84,7 @@ async function signInAs(
   if (!role.ok) throw new Error(role.error);
   const user = await registerUser(
     { users: s.platform.users, roles: s.platform.roles },
-    { entityId, displayName: subject, issuer: testIssuer, subject, roleIds: [role.value.roleId] },
+    { entityId, displayName: subject, issuer: testIssuer, subject, roleId: role.value.roleId },
   );
   if (!user.ok) throw new Error(user.error);
   return s.signIn(subject);

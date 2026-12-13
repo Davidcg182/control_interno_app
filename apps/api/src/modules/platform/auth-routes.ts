@@ -51,8 +51,10 @@ function readTransaction(request: FastifyRequest): LoginTransaction | null {
 export const authRoutes: FastifyPluginAsyncZod<AuthRoutesOptions> = (app, options) => {
   const { publicOrigin, identityProvider, sessions } = options;
   const config = { rateLimit: authRateLimit };
-  const backHome = (reply: FastifyReply, loginError: 'failed' | 'not_registered') =>
-    reply.redirect(`${publicOrigin}/?login_error=${loginError}`);
+  const backHome = (
+    reply: FastifyReply,
+    loginError: 'failed' | 'not_registered' | 'email_not_verified',
+  ) => reply.redirect(`${publicOrigin}/?login_error=${loginError}`);
 
   app.get(
     '/api/auth/login',
@@ -84,8 +86,26 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRoutesOptions> = (app, option
         return null;
       });
     if (!identity) return backHome(reply, 'failed');
-    const started = await sessions.startSession({ ...identity, correlationId: request.id });
-    if (!started.ok) return backHome(reply, 'not_registered');
+    const { issuer, subject, endProviderSession } = identity;
+    // Otherwise the next sign-in silently reuses the refused account and never asks for another.
+    const refuse = async (loginError: 'not_registered' | 'email_not_verified') => {
+      await endProviderSession().catch((error: unknown) => {
+        request.log.warn({ err: error }, 'Provider session left open');
+      });
+      return backHome(reply, loginError);
+    };
+    const signIn = () => sessions.startSession({ issuer, subject, correlationId: request.id });
+    let started = await signIn();
+    if (!started.ok) {
+      // An identity nobody knows may be an invited person signing in for the first time.
+      const accepted = await sessions.acceptInvitation({ ...identity, correlationId: request.id });
+      if (!accepted.ok) {
+        const unverified = accepted.error === 'email_not_verified';
+        return refuse(unverified ? 'email_not_verified' : 'not_registered');
+      }
+      started = await signIn();
+    }
+    if (!started.ok) return refuse('not_registered');
     setSessionCookie(reply, started.value.token);
     return reply.redirect(`${publicOrigin}${transaction.returnTo}`);
   });

@@ -6,6 +6,8 @@ export { createDrizzleRoleRepository } from './drizzle-role-repository.ts';
 export { createDrizzleSessionStore } from './drizzle-session-store.ts';
 export { createDrizzleUserRepository } from './drizzle-user-repository.ts';
 export { createPostgresIdentityDirectory } from './postgres-identity-directory.ts';
+export { createPostgresInvitationDirectory } from './postgres-invitation-directory.ts';
+export { createDrizzleTeamRepository } from './drizzle-team-repository.ts';
 export { createDocxFormDesignInspector } from './docx-form-design-inspector.ts';
 export { createDrizzleFormTemplateRepository } from './drizzle-form-template-repository.ts';
 export { createObjectStorageFormDesignStore } from './object-storage-form-design-store.ts';

@@ -1,6 +1,6 @@
 import cookie from '@fastify/cookie';
 import type { Result } from '@app/kernel/result';
-import type { AccessPolicy, Actor } from '@app/platform/application';
+import type { AcceptInvitationError, AccessPolicy, Actor } from '@app/platform/application';
 import type { FastifyReply, FastifyRequest, preHandlerAsyncHookHandler } from 'fastify';
 import fp from 'fastify-plugin';
 import { ProblemError } from './problem-details.ts';
@@ -11,6 +11,13 @@ export interface SessionUseCases {
     subject: string;
     correlationId?: string;
   }): Promise<Result<{ token: string; actor: Actor }, 'unknown_identity'>>;
+  acceptInvitation(input: {
+    issuer: string;
+    subject: string;
+    email?: string | undefined;
+    emailVerified: boolean;
+    correlationId?: string;
+  }): Promise<Result<unknown, AcceptInvitationError>>;
   resumeSession(input: {
     token: string;
   }): Promise<Result<{ actor: Actor; sessionId: string }, 'no_session'>>;

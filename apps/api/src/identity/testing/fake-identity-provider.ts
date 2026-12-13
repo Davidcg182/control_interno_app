@@ -6,7 +6,8 @@ const random = () => randomBytes(16).toString('base64url');
 // Plays the provider in HTTP tests: codes are issued on demand and checked against the state.
 export function createFakeIdentityProvider() {
   const codes = new Map<string, VerifiedIdentity>();
-  const control = { unavailable: false };
+  const control = { unavailable: false, endSessionFails: false };
+  const endedSessions: string[] = [];
 
   const provider: IdentityProvider = {
     beginLogin: ({ returnTo }) => {
@@ -36,11 +37,21 @@ export function createFakeIdentityProvider() {
       Promise.resolve(new URL('https://idp.test/logout?client_id=control-interno-api')),
   };
 
-  const issueCode = (identity: VerifiedIdentity): string => {
+  // Without claims the provider vouches for no email, like an account that never had one.
+  const issueCode = (
+    identity: Omit<VerifiedIdentity, 'emailVerified' | 'endProviderSession'> & {
+      emailVerified?: boolean;
+    },
+  ): string => {
     const code = random();
-    codes.set(code, identity);
+    const endProviderSession = () => {
+      if (control.endSessionFails) return Promise.reject(new Error('provider unreachable'));
+      endedSessions.push(identity.subject);
+      return Promise.resolve();
+    };
+    codes.set(code, { emailVerified: false, ...identity, endProviderSession });
     return code;
   };
 
-  return { provider, control, issueCode };
+  return { provider, control, endedSessions, issueCode };
 }

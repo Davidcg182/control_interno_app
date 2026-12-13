@@ -18,7 +18,7 @@ export async function plantReminders(today = '2026-12-09') {
       displayName: 'Bea',
       issuer: testIssuer,
       subject: 'sub-bea',
-      roleIds: [auditorRoleOf(platform, ana.entityId)],
+      roleId: auditorRoleOf(platform, ana.entityId),
     },
   );
   if (!colleague.ok) throw new Error(colleague.error);

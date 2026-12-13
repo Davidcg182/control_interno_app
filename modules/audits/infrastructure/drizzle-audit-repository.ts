@@ -1,12 +1,19 @@
 import { type Database, withEntityContext } from '@app/database/client';
-import { and, desc, eq, type SQL } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, type SQL } from 'drizzle-orm';
 import type { AuditRepository } from '../application/index.ts';
 import { auditParticipants, auditRegulations, audits } from './audits.schema.ts';
 
 type Transaction = Parameters<Parameters<typeof withEntityContext>[2]>[0];
 
-// The participation join is the filter: an audit the user does not take part in is never read.
-const viewsOf = (tx: Transaction, entityId: string, userId: string, ...extra: SQL[]) =>
+// The join brings the part of the user in each audit. Without includeAll it is also the filter: an
+// audit they do not take part in is never read.
+const viewsOf = (
+  tx: Transaction,
+  entityId: string,
+  userId: string,
+  includeAll: boolean,
+  ...extra: SQL[]
+) =>
   tx
     .select({
       id: audits.id,
@@ -16,14 +23,24 @@ const viewsOf = (tx: Transaction, entityId: string, userId: string, ...extra: SQ
       createdAt: audits.createdAt,
     })
     .from(audits)
-    .innerJoin(
+    .leftJoin(
       auditParticipants,
       and(
         eq(auditParticipants.entityId, audits.entityId),
         eq(auditParticipants.auditId, audits.id),
+        eq(auditParticipants.userId, userId),
       ),
     )
-    .where(and(eq(audits.entityId, entityId), eq(auditParticipants.userId, userId), ...extra));
+    .where(
+      and(
+        eq(audits.entityId, entityId),
+        includeAll ? undefined : isNotNull(auditParticipants.userId),
+        ...extra,
+      ),
+    );
+
+const participation = (entityId: string, auditId: string) =>
+  and(eq(auditParticipants.entityId, entityId), eq(auditParticipants.auditId, auditId));
 
 export function createDrizzleAuditRepository(db: Database): AuditRepository {
   return {
@@ -42,16 +59,48 @@ export function createDrizzleAuditRepository(db: Database): AuditRepository {
             ],
           });
       }),
-    findForParticipant: async (entityId, auditId, userId) => {
+    findVisible: async (entityId, auditId, userId, includeAll) => {
       const [found] = await withEntityContext(db, entityId, (tx) =>
-        viewsOf(tx, entityId, userId, eq(audits.id, auditId)),
+        viewsOf(tx, entityId, userId, includeAll, eq(audits.id, auditId)),
       );
       return found ?? null;
     },
-    listForParticipant: (entityId, userId, limit) =>
+    listVisible: (entityId, userId, includeAll, limit) =>
       withEntityContext(db, entityId, (tx) =>
-        viewsOf(tx, entityId, userId).orderBy(desc(audits.createdAt), desc(audits.id)).limit(limit),
+        viewsOf(tx, entityId, userId, includeAll)
+          .orderBy(desc(audits.createdAt), desc(audits.id))
+          .limit(limit),
       ),
+    listParticipants: (entityId, auditId) =>
+      withEntityContext(db, entityId, (tx) =>
+        tx
+          .select({ userId: auditParticipants.userId, role: auditParticipants.role })
+          .from(auditParticipants)
+          .where(participation(entityId, auditId)),
+      ),
+    addParticipant: (participant) =>
+      withEntityContext(db, participant.entityId, async (tx) => {
+        const added = await tx
+          .insert(auditParticipants)
+          .values({ ...participant })
+          .onConflictDoNothing({
+            target: [
+              auditParticipants.entityId,
+              auditParticipants.auditId,
+              auditParticipants.userId,
+            ],
+          })
+          .returning({ userId: auditParticipants.userId });
+        return added.length > 0;
+      }),
+    removeParticipant: (entityId, auditId, userId) =>
+      withEntityContext(db, entityId, async (tx) => {
+        const removed = await tx
+          .delete(auditParticipants)
+          .where(and(participation(entityId, auditId), eq(auditParticipants.userId, userId)))
+          .returning({ userId: auditParticipants.userId });
+        return removed.length > 0;
+      }),
     findSelection: (entityId, auditId) =>
       withEntityContext(db, entityId, async (tx) =>
         (

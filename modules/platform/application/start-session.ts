@@ -3,12 +3,19 @@ import { ok, type Result } from '@app/kernel/result';
 import type { ModuleCatalog } from '../domain/module-catalog.ts';
 import { Session } from '../domain/session.ts';
 import type { Actor } from './actor.ts';
-import type { ActivityLog, IdentityDirectory, RoleRepository, SessionStore } from './ports.ts';
+import type {
+  ActivityLog,
+  IdentityDirectory,
+  RoleRepository,
+  SessionStore,
+  UserRepository,
+} from './ports.ts';
 import { recordActivity } from './record-activity.ts';
 import { resolveActor } from './resolve-actor.ts';
 
 export interface SessionDeps {
   identities: IdentityDirectory;
+  users: UserRepository;
   roles: RoleRepository;
   catalogs: readonly ModuleCatalog[];
   sessions: SessionStore;

@@ -5,21 +5,43 @@ import type { AuditRegulationSelection } from '../domain/audit-regulations.ts';
 import type { FindingProposal } from '../domain/finding-proposal.ts';
 import type { AuditActor } from './actor.ts';
 
-export interface AuditView {
+export interface AuditRecord {
   id: string;
   title: string;
   type: AuditType;
-  role: AuditParticipantRole;
+  // The part of the user asked for; null when they read it without taking part.
+  role: AuditParticipantRole | null;
   createdAt: Date;
 }
 
-// Reads are limited to the audits the user takes part in: participation is applied in the query,
-// within the entity, so another user's audit and a missing one look the same.
+export interface AuditView extends AuditRecord {
+  canManageParticipants: boolean;
+}
+
+// Reads are limited to the audits the user takes part in, or to every audit of the entity with
+// includeAll. Either way another entity's audit and a missing one look the same.
 export interface AuditRepository {
   // Audit and lead in one transaction; idempotent by audit id.
   create(audit: Audit, lead: AuditParticipant): Promise<void>;
-  findForParticipant(entityId: string, auditId: string, userId: string): Promise<AuditView | null>;
-  listForParticipant(entityId: string, userId: string, limit: number): Promise<AuditView[]>;
+  findVisible(
+    entityId: string,
+    auditId: string,
+    userId: string,
+    includeAll: boolean,
+  ): Promise<AuditRecord | null>;
+  listVisible(
+    entityId: string,
+    userId: string,
+    includeAll: boolean,
+    limit: number,
+  ): Promise<AuditRecord[]>;
+  listParticipants(
+    entityId: string,
+    auditId: string,
+  ): Promise<{ userId: string; role: AuditParticipantRole }[]>;
+  // false when the user already takes part: their role is left as it was.
+  addParticipant(participant: AuditParticipant): Promise<boolean>;
+  removeParticipant(entityId: string, auditId: string, userId: string): Promise<boolean>;
   // The chosen national norms of an audit; none chosen yet is an empty list.
   findSelection(entityId: string, auditId: string): Promise<string[]>;
   // Replaces the whole choice in one transaction.
@@ -31,7 +53,11 @@ export interface AuditActivity {
   entityId: string;
   recordedBy: string;
   origin: 'user';
-  action: 'audits:audit:created' | 'audits:audit:regulations_updated';
+  action:
+    | 'audits:audit:created'
+    | 'audits:audit:regulations_updated'
+    | 'audits:participant:added'
+    | 'audits:participant:removed';
   subject: { type: 'audit'; id: string };
   correlationId?: string;
 }
@@ -44,6 +70,17 @@ export interface AuditActivityLog {
 
 export interface AuditAccessPolicy {
   can(actor: AuditActor, capability: string): boolean;
+}
+
+export interface AuditTeamMember {
+  userId: string;
+  displayName: string;
+  canEdit: boolean;
+}
+
+// Consumer port of the platform team, as if it crossed the network: plain DTO, one call.
+export interface AuditTeamDirectory {
+  listActive(entityId: string): Promise<AuditTeamMember[]>;
 }
 
 export type FindingDraftChunkKind = 'evidence' | 'regulation' | 'procedure';

@@ -9,26 +9,33 @@ normas elegidas para ella con su búsqueda de fuentes, y el contrato del redacto
 
 | Carpeta | Qué hay |
 |---|---|
-| `domain/` | `Audit` (`Audit.create`: título recortado de 3 a 200 caracteres, tipo `internal_control` fijo en el MVP; `auditTypes`), `AuditParticipant` (`lead_auditor` o `auditor`; `leadOf`), `AuditRegulationSelection` (`selectRegulations`: sin repetidos, ordenada, ≤ 50; `sameSelection`) y los tipos de la propuesta de hallazgo (`finding-proposal.ts`: `FindingProposal`, `findingTypes`, `ProposalCitation`) |
-| `application/` | Puertos (`ports.ts`), `AuditActor` y un caso de uso por archivo: `createAudit`, `getAudit`, `listAudits`, `getAuditRegulations`, `setAuditRegulations`, `searchAuditSources`. `testing/` (publicado como `@app/audits/application/testing`) tiene el falso en memoria (`createInMemoryAudits`, `plantAuditor`) y los contratos de `AuditActivityLog` y `AuditRegulations` |
+| `domain/` | `Audit` (`Audit.create`: título recortado de 3 a 200 caracteres, tipo `internal_control` fijo en el MVP; `auditTypes`), `AuditParticipant` (`lead_auditor`, `auditor` o `assistant`; `leadOf`, `canEditContent`, `canManageParticipants`), `AuditRegulationSelection` (`selectRegulations`: sin repetidos, ordenada, ≤ 50; `sameSelection`) y los tipos de la propuesta de hallazgo (`finding-proposal.ts`: `FindingProposal`, `findingTypes`, `ProposalCitation`) |
+| `application/` | Puertos (`ports.ts`), `AuditActor` y un caso de uso por archivo: `createAudit`, `getAudit`, `listAudits`, `getAuditRegulations`, `setAuditRegulations`, `searchAuditSources`, `listAuditParticipants`, `addAuditParticipant`, `removeAuditParticipant`. `testing/` (publicado como `@app/audits/application/testing`) tiene el falso en memoria (`createInMemoryAudits`, `plantAuditor`, `plantAssistant`, `plantHead`) y los contratos de `AuditActivityLog`, `AuditRegulations` y `AuditTeamDirectory` |
 | `infrastructure/` | `audits.schema.ts` (tablas `audits`, `audit_participants` y `audit_regulations`) y `drizzle-audit-repository.ts` |
-| `contracts/` | `auditsCatalog`, `createAuditRequestSchema`, `setAuditRegulationsRequestSchema`, `auditRegulationsSchema`, `auditSchema`, `auditListSchema` y sus tipos |
+| `contracts/` | `auditsCatalog`, `createAuditRequestSchema`, `setAuditRegulationsRequestSchema`, `auditRegulationsSchema`, `auditParticipantsSchema`, `auditSchema`, `auditListSchema` y sus tipos |
 
 ## Reglas
 
 - **No importa `platform`** ni la declara como dependencia (`pnpm boundaries`). Lo que necesita de
   ella lo declara como puerto propio, y `apps/api/src/composition-root.ts` lo conecta:
   `AuditActivityLog` → `recordActivity`; `AuditAccessPolicy` → la `AccessPolicy` central;
-  `AuditRegulations` → la búsqueda de `regulations` (`auditRegulationsOf`, con DTO planos).
+  `AuditRegulations` → la búsqueda de `regulations` (`auditRegulationsOf`, con DTO planos);
+  `AuditTeamDirectory` → `listActiveMembers` (`auditTeamDirectoryOf`).
   `AuditActor` tiene la misma forma que el `Actor` de la plataforma.
 - **Sin llaves foráneas hacia `platform`**: `audits` y `audit_participants` guardan `user_id` sin
   referenciar `users`. Dentro del módulo, la FK es compuesta con `entity_id`.
-- **Participación**: ver y listar devuelven solo las auditorías en las que el actor participa; la
-  regla la aplica la consulta del repositorio (`…ForParticipant`). Una auditoría ajena, de otra
-  entidad o inexistente dan el mismo `not_found`.
+- **Visibilidad**: ver y listar devuelven las auditorías en las que el actor participa, o todas las de
+  la entidad con `audits:audit:read_all` (`findVisible`, `listVisible`; `role` es `null` donde no
+  participa). Una auditoría ajena, de otra entidad o inexistente dan el mismo `not_found`.
+- **Editar** exige la capacidad **y** un papel que edite (líder o acompañante): el asistente y quien
+  solo lee reciben `forbidden`.
+- **Compartir**: agrega y quita el líder (`audits:participant:assign`) o quien tiene
+  `audits:participant:assign_all`. El papel sale de lo que la persona puede hacer al agregarla
+  (`auditor` o `assistant`); el líder nunca se quita. Los nombres llegan por `AuditTeamDirectory`
+  (solo usuarios activos).
 - **Un solo líder** por auditoría: índice único parcial `audit_participants_one_lead_idx`.
 - **Capacidades**: `audits:audit:create`, `audits:audit:read` y `audits:audit:update` (elegir normas),
-  comprobadas en el caso de uso con `AuditAccessPolicy` (y en la ruta con `requireCapability`).
+  además de `audits:audit:read_all`, `audits:participant:assign` y `audits:participant:assign_all`, comprobadas en el caso de uso con `AuditAccessPolicy` (y en la ruta con `requireCapability`).
 - **Idempotente por id**: `createAudit` recibe el id (la API lo toma de la `Idempotency-Key`); crear
   y registrar dos veces con el mismo id deja una auditoría, un participante y una entrada de
   bitácora. Si la bitácora falla, la excepción sube y el reintento completa lo que faltó.
@@ -53,4 +60,6 @@ normas elegidas para ella con su búsqueda de fuentes, y el contrato del redacto
   `apps/api/src/audit-activity-log.contract.int.test.ts` (adaptador de la raíz sobre Postgres).
 - Contrato de `AuditRegulations`: `application/audit-regulations.contract.test.ts` (falso) y
   `apps/api/src/audit-regulations.contract.int.test.ts` (adaptador de la raíz sobre Postgres).
+- Contrato de `AuditTeamDirectory`: `application/audit-team-directory.contract.test.ts` (falso) y
+  `apps/api/src/audit-team-directory.contract.int.test.ts` (adaptador de la raíz sobre Postgres).
 - Repositorio: `infrastructure/audit-repository.int.test.ts` contra Postgres real.
