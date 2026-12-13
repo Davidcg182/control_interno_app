@@ -42,7 +42,8 @@ describe('workspace packages run without a build step', () => {
     expect(stdout.trim()).toBe('2');
   });
 
-  it('rejects an enum because the syntax is not erasable', () => {
+  // Slow by nature (it runs tsc in a child process): in a full parallel run it outgrows 5 s.
+  it('rejects an enum because the syntax is not erasable', { timeout: 15_000 }, () => {
     const tsc = join(repoRoot, 'node_modules/typescript/bin/tsc');
     const project = join(repoRoot, 'tooling/runtime/fixtures/enum/tsconfig.json');
     const result = spawnSync(process.execPath, [tsc, '--noEmit', '-p', project], {

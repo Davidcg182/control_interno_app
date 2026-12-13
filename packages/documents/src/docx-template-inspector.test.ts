@@ -129,15 +129,21 @@ describe('inspectDocxTemplate', () => {
       expect(spy).not.toHaveBeenCalled();
     });
 
-    it('rejects a zip whose declared uncompressed size exceeds the limit', () => {
-      const docx = makeDocx(['{x}'], {
-        extraFiles: { 'word/media/big.xml': 'a'.repeat(inspectionLimits.maxUncompressedBytes) },
-      });
-      const spy = openZip();
+    // Slow by nature (it compresses a file the size of the limit): in a full parallel run it
+    // outgrows 5 s.
+    it(
+      'rejects a zip whose declared uncompressed size exceeds the limit',
+      { timeout: 15_000 },
+      () => {
+        const docx = makeDocx(['{x}'], {
+          extraFiles: { 'word/media/big.xml': 'a'.repeat(inspectionLimits.maxUncompressedBytes) },
+        });
+        const spy = openZip();
 
-      expect(inspectDocxTemplate(docx)).toEqual({ ok: false, error: 'too_large' });
-      expect(spy).not.toHaveBeenCalled();
-    });
+        expect(inspectDocxTemplate(docx)).toEqual({ ok: false, error: 'too_large' });
+        expect(spy).not.toHaveBeenCalled();
+      },
+    );
 
     it('rejects a zip that inflates beyond the size its directory declares (zip bomb)', () => {
       const docx = lieAboutUncompressedSize(

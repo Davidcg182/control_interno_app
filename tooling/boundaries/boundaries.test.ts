@@ -74,7 +74,8 @@ describe('module boundaries', () => {
     expect(violations.filter((v) => v.from === from)).toEqual([]);
   });
 
-  it('finds no violations in the real repository', async () => {
+  // Slow by nature (it parses the whole repository): in a full parallel run it outgrows 5 s.
+  it('finds no violations in the real repository', { timeout: 15_000 }, async () => {
     expect(await violationsIn(repoRoot, ['modules', 'packages', 'apps', 'evaluation'])).toEqual([]);
   });
 });
