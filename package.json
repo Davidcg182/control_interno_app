@@ -29,6 +29,7 @@
     "idempotency:purge": "node --env-file-if-exists=.env apps/api/scripts/purge-idempotency-keys.ts",
     "form-template:register": "node --env-file-if-exists=.env apps/api/scripts/register-form-template.ts",
     "tenant:invite": "node --env-file-if-exists=.env apps/api/scripts/invite-tenant.ts",
+    "reminders:send": "node --env-file-if-exists=.env apps/api/scripts/send-reminders.ts",
     "regulations:source:add": "node --env-file-if-exists=.env apps/api/scripts/regulations.ts source:add",
     "regulations:ingest": "node --env-file-if-exists=.env apps/api/scripts/regulations.ts ingest",
     "regulations:watch": "node --env-file-if-exists=.env apps/api/scripts/regulations.ts watch",

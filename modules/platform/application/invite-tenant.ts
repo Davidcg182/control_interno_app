@@ -5,21 +5,22 @@ import { Entity } from '../domain/entity.ts';
 import type { ModuleCatalog } from '../domain/module-catalog.ts';
 import { adminCapability } from '../domain/team.ts';
 import { User } from '../domain/user.ts';
+import type { EmailStatus } from '../domain/email-delivery.ts';
+import { deliverInvitation, type InvitationMailDeps } from './deliver-invitation.ts';
 import { emailTaken, type EmailTaken } from './place-invitation.ts';
-import type { EntityRepository, InvitationDirectory } from './ports.ts';
+import type { InvitationDirectory } from './ports.ts';
 import { defaultRolesOf, type RoleTemplate } from './provision-entity.ts';
 
 export type InviteTenantResult =
   | Result<
-      { entityId: string; userId: string },
+      { entityId: string; userId: string; emailStatus: EmailStatus },
       'empty_name' | 'empty_display_name' | 'invalid_email'
     >
   | EmailTaken;
 
 // Operator only: how an entity enters the platform, with the invitation of its first head.
 export async function inviteTenant(
-  deps: {
-    entities: EntityRepository;
+  deps: InvitationMailDeps & {
     invitations: InvitationDirectory;
     catalogs: readonly ModuleCatalog[];
     defaultRoles: readonly RoleTemplate[];
@@ -51,5 +52,11 @@ export async function inviteTenant(
     roleId: head.id,
   });
   if (!provisioned.ok) return emailTaken(deps, address);
-  return ok({ entityId: entity.value.id, userId: invitee.value.id });
+  const ids = { entityId: entity.value.id, userId: invitee.value.id };
+  const emailStatus = await deliverInvitation(deps, {
+    ...ids,
+    deliveryId: ids.userId,
+    roleName: head.name,
+  });
+  return ok({ ...ids, emailStatus });
 }

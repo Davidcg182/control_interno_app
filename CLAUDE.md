@@ -22,7 +22,8 @@ archivos (ver "Índice de contexto").
 | Documentos | docxtemplater (.docx desde plantillas oficiales, núcleo libre; fotos como XML crudo), el FO-EM-15 (.xlsx) por edición directa de su XML, PDF con Gotenberg por conversión del .docx |
 | Extracción de evidencia | Servicio Python (`services/extractor`, uv) que toma trabajos de una cola en Postgres |
 | Pruebas | Vitest, Testcontainers (Postgres real), Playwright, pytest |
-| Identidad (desarrollo) | Keycloak en Docker Compose detrás de un puerto OIDC; el proveedor definitivo está pendiente |
+| Identidad | Puerto OIDC: Keycloak en Docker Compose para desarrollo y pruebas; ZITADEL Cloud en la beta (solo correo y contraseña, registro abierto, la app rechaza al no invitado). Ver `docs/diseno/019-F0-15-identidad-correo.md` |
+| Correo | Puerto `Mailer` con un adaptador SMTP: Mailpit en desarrollo, Brevo en la beta (sin dominio propio) |
 | Infraestructura (beta) | API, extractor y Gotenberg en Google Cloud Run (Jobs para el extractor y los trabajos programados con Cloud Scheduler); front en Cloudflare; Postgres en Neon; evidencias en Cloudflare R2; archivo del historial de cambios en BigQuery. Ver `docs/diseno/000-D0-5-infraestructura-cloud.md` |
 
 ## Skills y documentación a consultar

@@ -22,11 +22,28 @@ const userPath = (base: 'invitations' | 'members', userId: string) =>
 
 export const revokeInvitation = (userId: string) => deleteResource(userPath('invitations', userId));
 
+export const resendInvitation = (userId: string, idempotencyKey: string) =>
+  postJson(`${userPath('invitations', userId)}/resend`, invitedMemberSchema, {
+    headers: { [idempotencyKeyHeader]: idempotencyKey },
+  });
+
 export const changeMemberRole = (userId: string, roleId: string) =>
   putJson(`${userPath('members', userId)}/role`, z.undefined(), { body: { roleId } });
 
 export const setMemberStatus = (userId: string, status: 'active' | 'disabled') =>
   putJson(`${userPath('members', userId)}/status`, z.undefined(), { body: { status } });
+
+// Only what the person can act on: an older invitation without any email says nothing.
+const emailStatusLabels: Partial<Record<NonNullable<Member['emailStatus']>, string>> = {
+  pending: 'Enviando el correo…',
+  sent: 'Correo enviado',
+  failed: 'No se pudo enviar el correo',
+};
+
+export const emailStatusLabel = ({ emailStatus }: Member): string | null =>
+  emailStatus === null ? null : (emailStatusLabels[emailStatus] ?? null);
+
+type Member = TeamDto['members'][number];
 
 export function memberStateLabel({ status, expired }: TeamDto['members'][number]): string {
   if (status === 'invited') return expired ? 'Invitación vencida' : 'Invitación pendiente';

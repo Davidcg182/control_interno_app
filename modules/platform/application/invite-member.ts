@@ -4,6 +4,8 @@ import { canGrant } from '../domain/team.ts';
 import { User } from '../domain/user.ts';
 import type { Actor } from './actor.ts';
 import { type EmailTaken, placeInvitation } from './place-invitation.ts';
+import type { EmailStatus } from '../domain/email-delivery.ts';
+import { deliverInvitation } from './deliver-invitation.ts';
 import { recordActivity } from './record-activity.ts';
 import { catalogedRoles, type TeamDeps } from './team-support.ts';
 
@@ -19,7 +21,7 @@ export interface InviteMemberInput {
 
 export type InviteMemberResult =
   | Result<
-      { userId: string },
+      { userId: string; emailStatus: EmailStatus },
       | 'forbidden'
       | 'empty_display_name'
       | 'invalid_email'
@@ -67,5 +69,12 @@ export async function inviteMember(
     subject: { type: 'user', id: userId },
     ...(correlationId === undefined ? {} : { correlationId }),
   });
-  return ok({ userId });
+  // The invitation is its own first delivery: a retry finds it already claimed.
+  const emailStatus = await deliverInvitation(deps, {
+    entityId,
+    userId,
+    deliveryId: userId,
+    roleName: role.name,
+  });
+  return ok({ userId, emailStatus });
 }

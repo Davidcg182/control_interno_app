@@ -12,3 +12,6 @@ export { createDocxFormDesignInspector } from './docx-form-design-inspector.ts';
 export { createDrizzleFormTemplateRepository } from './drizzle-form-template-repository.ts';
 export { createObjectStorageFormDesignStore } from './object-storage-form-design-store.ts';
 export { createDrizzleReminderRepository } from './drizzle-reminder-repository.ts';
+export { createDrizzleEmailDeliveryRepository } from './drizzle-email-delivery-repository.ts';
+export { createPostgresReminderMailQueue } from './postgres-reminder-mail-queue.ts';
+export { createSmtpMailer, type SmtpMailerOptions, type SmtpSecurity } from './smtp-mailer.ts';

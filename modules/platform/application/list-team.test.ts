@@ -48,6 +48,32 @@ describe('listTeam', () => {
     ]);
   });
 
+  it('tells the email status of each invitation, and none for members or older invitations', async () => {
+    const { team, entityId, head, ana, invitedId } = await setup();
+    team.mailer.control.failing = 'mail_unavailable';
+    const failedId = newId();
+    await inviteMember(team.deps, {
+      actor: head,
+      userId: failedId,
+      name: 'Marta',
+      email: 'marta@itagui.gov.co',
+      roleId: team.roleIdOf(entityId, 'Auxiliar'),
+    });
+    // An invitation from before emails existed has no delivery.
+    team.platform.store.emailDeliveries = team.platform.store.emailDeliveries.filter(
+      (d) => d.userId !== invitedId,
+    );
+
+    const result = await listTeam(team.deps, { actor: head });
+
+    if (!result.ok) throw new Error(result.error);
+    const statusOf = (userId: string) =>
+      result.value.members.find((m) => m.userId === userId)?.emailStatus;
+    expect([statusOf(head.userId), statusOf(ana.userId)]).toEqual([null, null]);
+    expect(statusOf(failedId)).toBe('failed');
+    expect(statusOf(invitedId)).toBeNull();
+  });
+
   it('marks an invitation that expired', async () => {
     const { team, head, invitedId } = await setup();
     team.clock.advanceMinutes(days(7));

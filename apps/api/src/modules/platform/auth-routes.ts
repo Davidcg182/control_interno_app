@@ -2,7 +2,11 @@ import { logoutResponseSchema } from '@app/platform/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import type { IdentityProvider, LoginTransaction } from '../../identity/identity-provider.ts';
+import type {
+  IdentityProvider,
+  LoginTransaction,
+  RefusedLogin,
+} from '../../identity/identity-provider.ts';
 import { ProblemError } from '../../plugins/problem-details.ts';
 import { authRateLimit } from '../../plugins/security.ts';
 import {
@@ -88,11 +92,18 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRoutesOptions> = (app, option
     if (!identity) return backHome(reply, 'failed');
     const { issuer, subject, endProviderSession } = identity;
     // Otherwise the next sign-in silently reuses the refused account and never asks for another.
-    const refuse = async (loginError: 'not_registered' | 'email_not_verified') => {
-      await endProviderSession().catch((error: unknown) => {
+    // Without a server side logout (ZITADEL), the browser goes through the provider's logout page.
+    const refuse = async (loginError: RefusedLogin) => {
+      const ended = await endProviderSession().then(
+        () => true,
+        () => false,
+      );
+      if (ended) return backHome(reply, loginError);
+      const viaBrowser = await identityProvider.logoutUrl(loginError).catch((error: unknown) => {
         request.log.warn({ err: error }, 'Provider session left open');
+        return null;
       });
-      return backHome(reply, loginError);
+      return viaBrowser ? reply.redirect(viaBrowser.href) : backHome(reply, loginError);
     };
     const signIn = () => sessions.startSession({ issuer, subject, correlationId: request.id });
     let started = await signIn();

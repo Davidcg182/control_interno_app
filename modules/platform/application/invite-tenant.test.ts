@@ -128,3 +128,29 @@ describe('inviteHead', () => {
     });
   });
 });
+
+describe('operator invitations email the head of control', () => {
+  it('emails the first head of a new entity', async () => {
+    const team = createTeamFixture();
+
+    const result = await inviteTenant(team.deps, { entityName: 'Itagüí', ...head });
+
+    if (!result.ok) throw new Error(result.error);
+    expect(result.value.emailStatus).toBe('sent');
+    expect(team.mailer.sent.map((email) => email.to)).toEqual(['marta@itagui.gov.co']);
+    expect(team.mailer.sent[0]?.text).toContain('Jefe de Control');
+    expect(team.mailer.sent[0]?.text).not.toContain('Marta');
+  });
+
+  it('emails another head of an existing entity, and reports a failed send', async () => {
+    const team = createTeamFixture();
+    const entityId = await team.plantTeamEntity('Itagüí');
+    team.mailer.control.failing = 'mail_rejected';
+
+    const result = await inviteHead(team.deps, { entityId, ...head });
+
+    if (!result.ok) throw new Error(result.error);
+    expect(result.value.emailStatus).toBe('failed');
+    expect(team.userOf(result.value.userId)?.status).toBe('invited');
+  });
+});

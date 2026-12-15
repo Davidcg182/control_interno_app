@@ -2,10 +2,10 @@ import { describeAuditTeamDirectoryContract } from '@app/audits/application/test
 import { runtimeDatabase } from '@app/database/testing';
 import { newId } from '@app/kernel/id';
 import { afterAll } from 'vitest';
-import { auditTeamDirectoryOf, composePlatform } from './composition-root.ts';
+import { auditTeamDirectoryOf, composePlatform, noMail } from './composition-root.ts';
 
 const { db, close } = runtimeDatabase();
-const platform = composePlatform(db);
+const platform = composePlatform(db, noMail);
 
 afterAll(async () => {
   await close();

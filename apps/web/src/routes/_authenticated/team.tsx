@@ -6,8 +6,10 @@ import { ApiProblem } from '@/api/client';
 import { useActor } from '@/api/session';
 import {
   changeMemberRole,
+  emailStatusLabel,
   inviteMember,
   memberStateLabel,
+  resendInvitation,
   revokeInvitation,
   setMemberStatus,
   teamQueryOptions,
@@ -179,7 +181,10 @@ function Members({ team }: { team: TeamDto }) {
                   }}
                 />
               </td>
-              <td className="py-2 pr-4">{memberStateLabel(member)}</td>
+              <td className="py-2 pr-4">
+                {memberStateLabel(member)}
+                <EmailStatus member={member} />
+              </td>
               <td className="py-2">
                 <MemberActions
                   member={member}
@@ -235,6 +240,17 @@ function MemberRole({
   );
 }
 
+function EmailStatus({ member }: { member: Member }) {
+  const label = emailStatusLabel(member);
+  if (!label) return null;
+  const failed = member.emailStatus === 'failed';
+  return (
+    <span className={`block text-xs ${failed ? 'text-destructive' : 'text-muted-foreground'}`}>
+      {label}
+    </span>
+  );
+}
+
 function MemberActions({
   member,
   disabled,
@@ -256,15 +272,30 @@ function MemberActions({
   };
   const label = status === 'active' ? 'Deshabilitar' : 'Reactivar';
   return (
-    <Button
-      variant="outline"
-      size="sm"
-      disabled={disabled}
-      onClick={() => {
-        onAction(apply);
-      }}
-    >
-      {invited ? 'Anular invitación' : label}
-    </Button>
+    <div className="flex gap-2">
+      {invited && (
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={disabled}
+          onClick={() => {
+            // One key per click: the button stays disabled until the answer comes back.
+            onAction(() => resendInvitation(userId, crypto.randomUUID()));
+          }}
+        >
+          Reenviar
+        </Button>
+      )}
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={disabled}
+        onClick={() => {
+          onAction(apply);
+        }}
+      >
+        {invited ? 'Anular invitación' : label}
+      </Button>
+    </div>
   );
 }

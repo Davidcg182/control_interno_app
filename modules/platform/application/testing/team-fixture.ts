@@ -5,8 +5,15 @@ import { provisionEntity } from '../provision-entity.ts';
 import { registerUser } from '../register-user.ts';
 import { resolveActor } from '../resolve-actor.ts';
 import { testCatalogs, testRoleTemplates } from './catalogs.ts';
+import { createFakeMailer } from './fake-mailer.ts';
 import { createInMemoryPlatform } from './in-memory-platform.ts';
 import { fakeClock, testIssuer } from './sessions.ts';
+
+export const testMailContext = {
+  productName: 'Control Interno',
+  appUrl: 'https://control-interno.test',
+  timeZone: 'America/Bogota',
+};
 
 export type SeededRole = 'Jefe de Control' | 'Auditor' | 'Auxiliar';
 
@@ -17,8 +24,10 @@ const policy: AccessPolicy = {
 export function createTeamFixture() {
   const clock = fakeClock();
   const platform = createInMemoryPlatform({ now: clock.now });
+  const mailer = createFakeMailer();
   const deps = {
     ...platform,
+    mail: { mailer: mailer.mailer, ...testMailContext },
     catalogs: testCatalogs,
     defaultRoles: testRoleTemplates,
     policy,
@@ -68,6 +77,7 @@ export function createTeamFixture() {
 
   return {
     platform,
+    mailer,
     clock,
     deps,
     plantTeamEntity,

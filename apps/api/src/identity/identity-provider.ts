@@ -6,6 +6,8 @@ export interface LoginTransaction {
   readonly returnTo: string;
 }
 
+export type RefusedLogin = 'not_registered' | 'email_not_verified';
+
 export interface VerifiedIdentity {
   readonly issuer: string;
   readonly subject: string;
@@ -21,5 +23,6 @@ export interface VerifiedIdentity {
 export interface IdentityProvider {
   beginLogin(input: { returnTo: string }): Promise<{ url: URL; transaction: LoginTransaction }>;
   completeLogin(callbackUrl: URL, transaction: LoginTransaction): Promise<VerifiedIdentity>;
-  logoutUrl(): Promise<URL>;
+  // With refusedLogin the provider sends the browser back to the sign-in screen with that error.
+  logoutUrl(refusedLogin?: RefusedLogin): Promise<URL>;
 }

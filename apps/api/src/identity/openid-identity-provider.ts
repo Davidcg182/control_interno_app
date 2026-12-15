@@ -15,6 +15,10 @@ import {
 import type { IdentityProvider } from './identity-provider.ts';
 
 const timeoutSeconds = 5;
+// Every sign-in asks for the password again, even while the provider still has a session (a shared
+// computer, or a provider logout page closed without choosing). The API also checks auth_time, so a
+// provider that ignored prompt=login would be refused (fail closed).
+const freshSignInSeconds = 300;
 const loopbackHosts = new Set(['localhost', '127.0.0.1']);
 
 export interface OpenIdOptions {
@@ -74,6 +78,8 @@ export function createOpenIdIdentityProvider(options: OpenIdOptions): IdentityPr
         code_challenge_method: 'S256',
         state,
         nonce,
+        prompt: 'login',
+        max_age: String(freshSignInSeconds),
       });
       return { url, transaction: { state, nonce, codeVerifier, returnTo } };
     },
@@ -83,7 +89,7 @@ export function createOpenIdIdentityProvider(options: OpenIdOptions): IdentityPr
         pkceCodeVerifier: transaction.codeVerifier,
         expectedState: transaction.state,
         expectedNonce: transaction.nonce,
-        idTokenExpected: true,
+        maxAge: freshSignInSeconds,
       });
       const claims = tokens.claims();
       if (!claims) throw new Error('The provider returned no ID token');
@@ -100,10 +106,12 @@ export function createOpenIdIdentityProvider(options: OpenIdOptions): IdentityPr
         endProviderSession: () => endSessionOf(config, tokens.refresh_token),
       };
     },
-    logoutUrl: async () =>
+    logoutUrl: async (refusedLogin) =>
       buildEndSessionUrl(await configuration(), {
         client_id: clientId,
-        post_logout_redirect_uri: `${publicOrigin}/`,
+        post_logout_redirect_uri: refusedLogin
+          ? `${publicOrigin}/?login_error=${refusedLogin}`
+          : `${publicOrigin}/`,
       }),
   };
 }

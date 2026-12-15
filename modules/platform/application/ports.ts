@@ -4,6 +4,7 @@ import type {
   ActivitySubject,
   RecordedActivity,
 } from '../domain/activity-log-entry.ts';
+import type { EmailStatus, MailFailure } from '../domain/email-delivery.ts';
 import type { Entity } from '../domain/entity.ts';
 import type { ExternalIdentity } from '../domain/external-identity.ts';
 import type { DesignTag } from '../domain/form-design.ts';
@@ -13,6 +14,7 @@ import type { IdempotencyKey } from '../domain/idempotency-key.ts';
 import type {
   EarlyNoticeDays,
   Reminder,
+  ReminderNotice,
   ReminderSubject,
   ReminderSubjectType,
 } from '../domain/reminder.ts';
@@ -31,6 +33,7 @@ export interface EntityRepository {
     firstInvitee?: { user: User; roleId: string },
   ): Promise<Result<void, 'email_already_registered'>>;
   exists(entityId: string): Promise<boolean>;
+  nameOf(entityId: string): Promise<string | null>;
 }
 
 export interface RoleRepository {
@@ -61,6 +64,7 @@ export type TeamChange =
   | { kind: 'set_role'; userId: string; roleId: string }
   | { kind: 'set_status'; userId: string; status: 'active' | 'disabled' }
   | { kind: 'revoke'; userId: string }
+  | { kind: 'renew'; userId: string; expiresAt: Date }
   | { kind: 'none' };
 
 export interface TeamRepository {
@@ -193,10 +197,67 @@ export interface ReminderRepository {
   find(entityId: string, userId: string, subject: ReminderSubject): Promise<ReminderView | null>;
   remove(entityId: string, userId: string, subject: ReminderSubject): Promise<void>;
   listForUser(entityId: string, userId: string, limit: number): Promise<ReminderView[]>;
+  findById(
+    entityId: string,
+    reminderId: string,
+  ): Promise<(ReminderView & { readonly userId: string }) | null>;
 }
 
 // Consumer port towards the module that owns the subject, as if it crossed the network. null when
 // the subject does not exist or the actor may not see it: both look the same.
 export interface ReminderSubjects {
   resolve(actor: Actor, subject: ReminderSubject): Promise<{ label: string } | null>;
+}
+
+export interface OutgoingEmail {
+  readonly to: string;
+  readonly subject: string;
+  readonly text: string;
+}
+
+// Rejects nothing: every failure, timeout included, comes back as an error code.
+export interface Mailer {
+  send(email: OutgoingEmail): Promise<Result<void, MailFailure>>;
+}
+
+export type EmailDeliveryDraft =
+  | { kind: 'invitation'; id: string; entityId: string; userId: string }
+  | {
+      kind: 'reminder';
+      id: string;
+      entityId: string;
+      userId: string;
+      reminderId: string;
+      notice: ReminderNotice;
+      dueOn: string;
+    };
+
+// claimed: the caller sends and then settles. A reminder notice is keyed by (reminder, notice, due
+// date), so its id may be the one of an earlier attempt.
+export type EmailClaim =
+  { claimed: true; id: string } | { claimed: false; id: string; status: EmailStatus };
+
+export interface InvitationDelivery {
+  readonly userId: string;
+  readonly deliveryId: string;
+  readonly status: EmailStatus;
+  readonly createdAt: Date;
+}
+
+// claim inserts the delivery as pending, or takes back a failed or stale pending one; otherwise it
+// answers what exists, so two senders never send the same email.
+export interface EmailDeliveryRepository {
+  claim(draft: EmailDeliveryDraft): Promise<EmailClaim>;
+  settle(
+    entityId: string,
+    id: string,
+    outcome: { status: 'sent' } | { status: 'failed'; failureCode: MailFailure },
+  ): Promise<void>;
+  expireInvitations(entityId: string, userId: string, exceptId: string): Promise<void>;
+  latestInvitations(entityId: string): Promise<InvitationDelivery[]>;
+}
+
+// Crosses entities (scheduled command): answers only ids, the reading happens in each entity.
+export interface ReminderMailQueue {
+  listDue(today: string): Promise<{ entityId: string; reminderId: string }[]>;
 }

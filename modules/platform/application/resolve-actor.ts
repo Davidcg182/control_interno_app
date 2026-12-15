@@ -4,27 +4,38 @@ import { catalogedCapabilities, type ModuleCatalog } from '../domain/module-cata
 import type { Actor } from './actor.ts';
 import type { IdentityDirectory, RoleRepository, UserRepository } from './ports.ts';
 
-// The issuer and subject must come from an already validated token (the API does that).
-export async function resolveActor(
-  deps: {
-    identities: IdentityDirectory;
-    users: UserRepository;
-    roles: RoleRepository;
-    catalogs: readonly ModuleCatalog[];
-  },
-  input: { issuer: string; subject: string },
-): Promise<Result<Actor, 'unknown_identity'>> {
-  const found = await deps.identities.resolve(input.issuer, input.subject);
-  if (!found) return err('unknown_identity');
-  const user = await deps.users.findById(found.entityId, found.userId);
-  if (!user) return err('unknown_identity');
+type ActorDeps = {
+  users: UserRepository;
+  roles: RoleRepository;
+  catalogs: readonly ModuleCatalog[];
+};
+
+// Whatever the user's status: callers decide who may act (sign-in only resolves active users).
+export async function actorOfUser(
+  deps: ActorDeps,
+  ids: { entityId: string; userId: string },
+): Promise<Actor | null> {
+  const { entityId, userId } = ids;
+  const user = await deps.users.findById(entityId, userId);
+  if (!user) return null;
   const known = catalogedCapabilities(deps.catalogs);
-  const stored = await deps.roles.capabilitiesOfUser(found.entityId, found.userId);
+  const stored = await deps.roles.capabilitiesOfUser(entityId, userId);
   // A capability dropped from the catalog may linger in stored roles: it grants nothing.
   const capabilities = [...new Set(stored)].filter((c) => known.has(c)).sort();
   const modules = capabilities.flatMap((text) => {
     const capability = Capability.parse(text);
     return capability.ok && capability.value.isModuleAccess ? [capability.value.module] : [];
   });
-  return ok({ ...found, displayName: user.displayName, capabilities, modules });
+  return { userId, entityId, displayName: user.displayName, capabilities, modules };
+}
+
+// The issuer and subject must come from an already validated token (the API does that).
+export async function resolveActor(
+  deps: ActorDeps & { identities: IdentityDirectory },
+  input: { issuer: string; subject: string },
+): Promise<Result<Actor, 'unknown_identity'>> {
+  const found = await deps.identities.resolve(input.issuer, input.subject);
+  if (!found) return err('unknown_identity');
+  const actor = await actorOfUser(deps, found);
+  return actor ? ok(actor) : err('unknown_identity');
 }

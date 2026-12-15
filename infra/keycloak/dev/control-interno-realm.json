@@ -3,9 +3,20 @@
   "displayName": "Control Interno (desarrollo)",
   "enabled": true,
   "sslRequired": "external",
-  "registrationAllowed": false,
+  "registrationAllowed": true,
+  "registrationEmailAsUsername": true,
+  "verifyEmail": true,
   "resetPasswordAllowed": false,
   "rememberMe": false,
+  "smtpServer": {
+    "host": "mailpit",
+    "port": "1025",
+    "from": "no-reply@control-interno.test",
+    "fromDisplayName": "Control Interno (desarrollo)",
+    "auth": "false",
+    "ssl": "false",
+    "starttls": "false"
+  },
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,
   "bruteForceProtected": true,
@@ -40,7 +51,7 @@
       "webOrigins": [],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:3000/##http://localhost:5173/"
+        "post.logout.redirect.uris": "http://localhost:3000/##http://localhost:5173/##http://localhost:5173/?login_error=not_registered##http://localhost:5173/?login_error=email_not_verified"
       }
     }
   ],

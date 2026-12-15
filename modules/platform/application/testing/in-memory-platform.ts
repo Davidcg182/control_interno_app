@@ -1,9 +1,15 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { err, ok } from '@app/kernel/result';
 import type { RecordedActivity } from '../../domain/activity-log-entry.ts';
+import { type EmailStatus, isStaleClaim, type MailFailure } from '../../domain/email-delivery.ts';
 import type { Entity } from '../../domain/entity.ts';
 import type { IdempotencyKey } from '../../domain/idempotency-key.ts';
-import type { ReminderProps, ReminderSubject } from '../../domain/reminder.ts';
+import {
+  noticeFor,
+  type ReminderNotice,
+  type ReminderProps,
+  type ReminderSubject,
+} from '../../domain/reminder.ts';
 import type { Role } from '../../domain/role.ts';
 import type { RoleAssignment } from '../../domain/role-assignment.ts';
 import type { Session } from '../../domain/session.ts';
@@ -11,10 +17,13 @@ import { User } from '../../domain/user.ts';
 import { isInvitationLive } from '../../domain/invitation.ts';
 import type {
   ActivityLog,
+  EmailDeliveryDraft,
+  EmailDeliveryRepository,
   EntityRepository,
   IdempotencyKeyStore,
   IdentityDirectory,
   InvitationDirectory,
+  ReminderMailQueue,
   ReminderRepository,
   ReminderView,
   RoleRepository,
@@ -31,6 +40,18 @@ export interface StoredIdentity {
   userId: string;
   issuer: string;
   subject: string;
+}
+
+export interface StoredEmailDelivery {
+  id: string;
+  entityId: string;
+  userId: string;
+  kind: EmailDeliveryDraft['kind'];
+  status: EmailStatus;
+  reminder: { reminderId: string; notice: ReminderNotice; dueOn: string } | null;
+  failureCode: MailFailure | null;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 export interface StoredSession {
@@ -51,6 +72,7 @@ export interface InMemoryPlatform {
     activityEntries: RecordedActivity[];
     idempotencyKeys: { key: IdempotencyKey; createdAt: Date }[];
     reminders: ReminderProps[];
+    emailDeliveries: StoredEmailDelivery[];
   };
   entities: EntityRepository;
   roles: RoleRepository;
@@ -62,6 +84,8 @@ export interface InMemoryPlatform {
   activityLog: ActivityLog;
   idempotencyKeys: IdempotencyKeyStore;
   reminders: ReminderRepository;
+  emailDeliveries: EmailDeliveryRepository;
+  reminderMailQueue: ReminderMailQueue;
 }
 
 const hashOf = (token: string) => createHash('sha256').update(token).digest('hex');
@@ -83,6 +107,7 @@ export function createInMemoryPlatform(
     activityEntries: [],
     idempotencyKeys: [],
     reminders: [],
+    emailDeliveries: [],
   };
   const isLinked = (issuer: string, subject: string) =>
     store.identities.some((i) => i.issuer === issuer && i.subject === subject);
@@ -96,9 +121,11 @@ export function createInMemoryPlatform(
       store.assignments.push({ entityId: user.entityId, userId: user.id, roleId });
     }
   };
+  // Like the cascading foreign key of email_deliveries.
   const removeUser = (userId: string) => {
     store.users = store.users.filter((u) => u.id !== userId);
     store.assignments = store.assignments.filter((a) => a.userId !== userId);
+    store.emailDeliveries = store.emailDeliveries.filter((d) => d.userId !== userId);
   };
   const replaceUser = (
     userId: string,
@@ -134,6 +161,8 @@ export function createInMemoryPlatform(
       return Promise.resolve(ok(undefined));
     },
     exists: (entityId) => Promise.resolve(store.entities.some((e) => e.id === entityId)),
+    nameOf: (entityId) =>
+      Promise.resolve(store.entities.find((e) => e.id === entityId)?.name ?? null),
   };
 
   const roles: RoleRepository = {
@@ -242,6 +271,11 @@ export function createInMemoryPlatform(
         replaceUser(change.userId, { status: change.status });
       } else if (change.kind === 'revoke') {
         removeUser(change.userId);
+      } else if (change.kind === 'renew') {
+        const user = store.users.find((u) => u.entityId === entityId && u.id === change.userId);
+        if (user?.status === 'invited') {
+          replaceUser(change.userId, { invitationExpiresAt: change.expiresAt });
+        }
       }
       return Promise.resolve(decided);
     },
@@ -387,8 +421,16 @@ export function createInMemoryPlatform(
       return Promise.resolve(found ? viewOf(found) : null);
     },
     remove: (entityId, userId, subject) => {
+      const removed = store.reminders.filter(isReminderOf(entityId, userId, subject));
       store.reminders = store.reminders.filter((r) => !isReminderOf(entityId, userId, subject)(r));
+      store.emailDeliveries = store.emailDeliveries.filter(
+        (d) => !removed.some((r) => r.id === d.reminder?.reminderId),
+      );
       return Promise.resolve();
+    },
+    findById: (entityId, reminderId) => {
+      const found = store.reminders.find((r) => r.entityId === entityId && r.id === reminderId);
+      return Promise.resolve(found ? { ...viewOf(found), userId: found.userId } : null);
     },
     listForUser: (entityId, userId, limit) =>
       Promise.resolve(
@@ -400,8 +442,105 @@ export function createInMemoryPlatform(
       ),
   };
 
+  const sameKey = (draft: EmailDeliveryDraft) => (stored: StoredEmailDelivery) =>
+    stored.entityId === draft.entityId &&
+    (draft.kind === 'invitation'
+      ? stored.id === draft.id
+      : stored.reminder?.reminderId === draft.reminderId &&
+        stored.reminder.notice === draft.notice &&
+        stored.reminder.dueOn === draft.dueOn);
+
+  const emailDeliveries: EmailDeliveryRepository = {
+    claim: (draft) => {
+      const now = options.now();
+      const existing = store.emailDeliveries.find(sameKey(draft));
+      if (!existing) {
+        store.emailDeliveries.push({
+          id: draft.id,
+          entityId: draft.entityId,
+          userId: draft.userId,
+          kind: draft.kind,
+          status: 'pending',
+          reminder:
+            draft.kind === 'reminder'
+              ? { reminderId: draft.reminderId, notice: draft.notice, dueOn: draft.dueOn }
+              : null,
+          failureCode: null,
+          createdAt: now,
+          updatedAt: now,
+        });
+        return Promise.resolve({ claimed: true, id: draft.id });
+      }
+      const reclaimable =
+        existing.status === 'failed' ||
+        (existing.status === 'pending' && isStaleClaim(existing.updatedAt, now));
+      if (!reclaimable) {
+        return Promise.resolve({ claimed: false, id: existing.id, status: existing.status });
+      }
+      Object.assign(existing, { status: 'pending', failureCode: null, updatedAt: now });
+      return Promise.resolve({ claimed: true, id: existing.id });
+    },
+    settle: (entityId, id, outcome) => {
+      const found = store.emailDeliveries.find(
+        (d) => d.entityId === entityId && d.id === id && d.status === 'pending',
+      );
+      if (found) {
+        Object.assign(found, {
+          status: outcome.status,
+          failureCode: outcome.status === 'failed' ? outcome.failureCode : null,
+          updatedAt: options.now(),
+        });
+      }
+      return Promise.resolve();
+    },
+    expireInvitations: (entityId, userId, exceptId) => {
+      for (const d of store.emailDeliveries) {
+        if (
+          d.entityId === entityId &&
+          d.userId === userId &&
+          d.kind === 'invitation' &&
+          d.id !== exceptId &&
+          d.status !== 'expired'
+        ) {
+          Object.assign(d, { status: 'expired', updatedAt: options.now() });
+        }
+      }
+      return Promise.resolve();
+    },
+    latestInvitations: (entityId) => {
+      const latest = new Map<string, StoredEmailDelivery>();
+      for (const d of store.emailDeliveries) {
+        if (d.entityId !== entityId || d.kind !== 'invitation') continue;
+        const current = latest.get(d.userId);
+        if (!current || d.createdAt >= current.createdAt) latest.set(d.userId, d);
+      }
+      return Promise.resolve(
+        [...latest.values()].map((d) => ({
+          userId: d.userId,
+          deliveryId: d.id,
+          status: d.status,
+          createdAt: d.createdAt,
+        })),
+      );
+    },
+  };
+
+  const reminderMailQueue: ReminderMailQueue = {
+    listDue: (today) =>
+      Promise.resolve(
+        store.reminders
+          .filter((r) => {
+            const user = store.users.find((u) => u.id === r.userId);
+            return user?.status === 'active' && noticeFor(r, today) !== null;
+          })
+          .map((r) => ({ entityId: r.entityId, reminderId: r.id })),
+      ),
+  };
+
   return {
     store,
+    emailDeliveries,
+    reminderMailQueue,
     entities,
     roles,
     users,

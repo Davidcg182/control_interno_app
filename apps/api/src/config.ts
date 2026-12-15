@@ -144,3 +144,61 @@ export function loadRegulationsConfig(env: Record<string, string | undefined>) {
     sourceHosts: e.CORPUS_SOURCE_HOSTS,
   };
 }
+
+const mailEnvironmentSchema = z
+  .object({
+    PUBLIC_ORIGIN: origin,
+    SMTP_HOST: required,
+    SMTP_PORT: z.coerce
+      .number({ error: 'must be a port number' })
+      .int('must be a port number')
+      .min(1, 'must be a port number')
+      .max(65_535, 'must be a port number'),
+    SMTP_SECURITY: z.enum(['tls', 'starttls', 'none'], {
+      error: "must be one of 'tls', 'starttls' or 'none'",
+    }),
+    SMTP_USER: z.string().min(1).optional(),
+    SMTP_PASSWORD: z.string().min(1).optional(),
+    MAIL_FROM: z.email({ error: requiredOr('must be an email address') }),
+    SMTP_TIMEOUT_MS: z.coerce
+      .number({ error: 'must be a number of milliseconds' })
+      .int('must be a number of milliseconds')
+      .positive('must be a number of milliseconds')
+      .default(10_000),
+  })
+  .superRefine((e, context) => {
+    // Plain SMTP would carry the credentials and the messages in clear over the network.
+    if (e.SMTP_SECURITY === 'none' && !loopbackHosts.has(e.SMTP_HOST)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['SMTP_SECURITY'],
+        message: "may be 'none' only towards localhost",
+      });
+    }
+    if (e.SMTP_SECURITY !== 'none' && e.SMTP_USER === undefined) {
+      context.addIssue({ code: 'custom', path: ['SMTP_USER'], message: 'is required with TLS' });
+    }
+    if ((e.SMTP_USER === undefined) !== (e.SMTP_PASSWORD === undefined)) {
+      const path = e.SMTP_USER === undefined ? 'SMTP_USER' : 'SMTP_PASSWORD';
+      context.addIssue({ code: 'custom', path: [path], message: 'goes with the other credential' });
+    }
+  });
+
+// Read by what sends email: the server and the invitation and reminder commands. The password is
+// passed on to the SMTP adapter, never printed.
+export function loadMailConfig(env: Record<string, string | undefined>) {
+  const e = parseEnvironment(mailEnvironmentSchema, env);
+  return {
+    appUrl: e.PUBLIC_ORIGIN,
+    smtp: {
+      host: e.SMTP_HOST,
+      port: e.SMTP_PORT,
+      security: e.SMTP_SECURITY,
+      ...(e.SMTP_USER && e.SMTP_PASSWORD
+        ? { auth: { user: e.SMTP_USER, pass: e.SMTP_PASSWORD } }
+        : {}),
+      from: e.MAIL_FROM,
+      timeoutMs: e.SMTP_TIMEOUT_MS,
+    },
+  };
+}

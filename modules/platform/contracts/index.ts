@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+// The one place the product is named: the web and the emails read it from here.
+export const productName = 'Control Interno';
+
 // Every capability the platform itself checks; roles may only grant what is listed here.
 export const platformCatalog = {
   module: 'platform',
@@ -90,6 +93,11 @@ export const reminderNoticeListSchema = z.object({ notices: z.array(reminderNoti
 // Repeats the domain's values on purpose: contracts never import the domain (see contracts.test.ts).
 export const userStatusSchema = z.enum(['invited', 'active', 'disabled']);
 
+// Repeats the domain's values on purpose: contracts never import the domain (see contracts.test.ts).
+export const emailStatusSchema = z.enum(['pending', 'sent', 'failed', 'expired']);
+
+export type EmailStatusDto = z.infer<typeof emailStatusSchema>;
+
 export const teamSchema = z.object({
   members: z.array(
     z.object({
@@ -101,6 +109,8 @@ export const teamSchema = z.object({
       expired: z.boolean(),
       roleId: z.uuid().nullable(),
       manageable: z.boolean(),
+      // Of the latest invitation email; null for members and for invitations never emailed.
+      emailStatus: emailStatusSchema.nullable(),
     }),
   ),
   roles: z.array(z.object({ id: z.uuid(), name: z.string(), assignable: z.boolean() })),
@@ -116,7 +126,7 @@ export const inviteMemberRequestSchema = z.object({
 
 export type InviteMemberRequestDto = z.input<typeof inviteMemberRequestSchema>;
 
-export const invitedMemberSchema = z.object({ userId: z.uuid() });
+export const invitedMemberSchema = z.object({ userId: z.uuid(), emailStatus: emailStatusSchema });
 
 export const changeMemberRoleRequestSchema = z.object({ roleId: z.uuid() });
 

@@ -1,3 +1,4 @@
+import { productName } from '@app/platform/contracts';
 import { Link, Outlet } from '@tanstack/react-router';
 import { useActor } from '@/api/session';
 import { LogoutButton } from './logout-button';
@@ -11,7 +12,7 @@ export function AppShell() {
       <header className="border-b">
         <div className="mx-auto flex max-w-5xl items-center gap-6 px-4 py-3">
           <Link to="/home" className="font-semibold">
-            Control Interno
+            {productName}
           </Link>
           <ModuleNav />
           <div className="ml-auto flex items-center gap-2">

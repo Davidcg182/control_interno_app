@@ -7,13 +7,15 @@ import {
   composeRegulationSearch,
   composeReminders,
   noEmbeddingModel,
+  smtpMail,
 } from './composition-root.ts';
-import { loadConfig } from './config.ts';
+import { loadConfig, loadMailConfig } from './config.ts';
 import { createOpenIdIdentityProvider } from './identity/openid-identity-provider.ts';
 
 const config = loadConfig(process.env);
+const mail = smtpMail(loadMailConfig(process.env));
 const { db, close } = createDatabase(config.databaseUrl);
-const platform = composePlatform(db);
+const platform = composePlatform(db, mail);
 const audits = composeAudits(
   db,
   platform,
@@ -29,7 +31,7 @@ const app = buildApp({
   accessPolicy: platform.accessPolicy,
   team: platform,
   audits,
-  reminders: composeReminders(db, audits),
+  reminders: composeReminders(db, audits, mail),
 });
 
 // Cloud Run sends SIGTERM before stopping the instance: finish in-flight requests, then the pool.

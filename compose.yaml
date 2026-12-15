@@ -17,8 +17,9 @@ services:
       timeout: 5s
       retries: 30
 
-  # Development only: the deployed provider is pending (F0-15). The realm is imported on start
-  # when it does not exist yet; its secrets come from .env, never from the versioned JSON.
+  # Development and tests only (the beta uses ZITADEL Cloud). The realm is imported on start when
+  # it does not exist yet; its secrets come from .env, never from the versioned JSON. To reimport
+  # it: docker compose rm -sf keycloak && pnpm dev:up (drops accounts created by hand).
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.2
     command: ['start-dev', '--import-realm']
@@ -61,6 +62,19 @@ services:
       - garagedata:/var/lib/garage
     healthcheck:
       test: ['CMD', '/garage', 'json-api', 'GetClusterHealth']
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  # Catches every email in development (the beta sends through Brevo): SMTP on 1025, inbox and
+  # API on http://localhost:8025. Keycloak reaches it as mailpit:1025.
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - '127.0.0.1:1025:1025'
+      - '127.0.0.1:8025:8025'
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
       interval: 2s
       timeout: 5s
       retries: 30

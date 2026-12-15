@@ -31,7 +31,7 @@ describe('inviteMember', () => {
 
     const result = await invite({ userId, correlationId: 'req-0123456789' });
 
-    expect(result).toEqual({ ok: true, value: { userId } });
+    expect(result).toEqual({ ok: true, value: { userId, emailStatus: 'sent' } });
     const invited = team.userOf(userId);
     expect(invited && [invited.displayName, invited.email, invited.status]).toEqual([
       'Luis Pérez',
@@ -65,7 +65,7 @@ describe('inviteMember', () => {
 
     const retried = await invite({ userId });
 
-    expect(retried).toEqual({ ok: true, value: { userId } });
+    expect(retried).toEqual({ ok: true, value: { userId, emailStatus: 'sent' } });
     expect(team.platform.store.users).toHaveLength(2);
     expect(team.actions()).toEqual(['platform:user:invited']);
   });
@@ -185,5 +185,67 @@ describe('inviteMember', () => {
     team.clock.advanceMinutes(days(7));
 
     expect((await invite({ role: 'Jefe de Control', email: 'c@itagui.gov.co' })).ok).toBe(true);
+  });
+});
+
+describe('inviteMember email', () => {
+  it('emails the invitee where and how to sign up, and marks the delivery sent', async () => {
+    const { team, invite } = await setup();
+    const userId = newId();
+
+    const result = await invite({ userId });
+
+    expect(result).toEqual({ ok: true, value: { userId, emailStatus: 'sent' } });
+    expect(team.mailer.sent).toHaveLength(1);
+    const [email] = team.mailer.sent;
+    expect(email?.to).toBe('luis.perez@itagui.gov.co');
+    expect(email?.subject).toBe('Invitación a Control Interno');
+    expect(email?.text).toContain('Itagüí');
+    expect(email?.text).toContain('Auditor');
+    expect(email?.text).toContain('9 de diciembre de 2026');
+    expect(email?.text).toContain('https://control-interno.test');
+    expect(email?.text).toContain('regístrate con este mismo correo (luis.perez@itagui.gov.co)');
+    expect(email?.text).not.toContain('Luis');
+    expect(team.platform.store.emailDeliveries).toEqual([
+      expect.objectContaining({ id: userId, kind: 'invitation', status: 'sent', userId }),
+    ]);
+  });
+
+  it('keeps the invitation when the email cannot be sent, and says so', async () => {
+    const { team, invite } = await setup();
+    const userId = newId();
+    team.mailer.control.failing = 'mail_unavailable';
+
+    const result = await invite({ userId });
+
+    expect(result).toEqual({ ok: true, value: { userId, emailStatus: 'failed' } });
+    expect(team.userOf(userId)?.status).toBe('invited');
+    expect(team.platform.store.emailDeliveries).toEqual([
+      expect.objectContaining({ id: userId, status: 'failed', failureCode: 'mail_unavailable' }),
+    ]);
+  });
+
+  it('does not email twice when the same request is retried', async () => {
+    const { team, invite } = await setup();
+    const userId = newId();
+    await invite({ userId });
+
+    const retried = await invite({ userId });
+
+    expect(retried).toEqual({ ok: true, value: { userId, emailStatus: 'sent' } });
+    expect(team.mailer.sent).toHaveLength(1);
+  });
+
+  it('sends on the retry the email that failed the first time', async () => {
+    const { team, invite } = await setup();
+    const userId = newId();
+    team.mailer.control.failing = 'mail_unavailable';
+    await invite({ userId });
+    team.mailer.control.failing = null;
+
+    const retried = await invite({ userId });
+
+    expect(retried).toEqual({ ok: true, value: { userId, emailStatus: 'sent' } });
+    expect(team.mailer.sent).toHaveLength(1);
   });
 });

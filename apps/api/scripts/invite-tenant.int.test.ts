@@ -1,5 +1,6 @@
 import { ownerPool, runtimeDatabase } from '@app/database/testing';
 import { newId } from '@app/kernel/id';
+import { createFakeMailer, testMailContext } from '@app/platform/application/testing';
 import { afterAll, describe, expect, it } from 'vitest';
 import { runInviteTenant } from './invite-tenant.ts';
 
@@ -11,8 +12,18 @@ afterAll(async () => {
   await owner.end();
 });
 
+const fake = createFakeMailer();
+const mail = { mailer: fake.mailer, appUrl: testMailContext.appUrl };
 const freshEmail = () => `jefe-${newId()}@itagui.gov.co`;
-const invite = (argv: string[]) => runInviteTenant(argv, { db });
+const invite = (argv: string[]) => runInviteTenant(argv, { db, mail });
+const deliveriesOf = async (email: string) => {
+  const { rows } = await owner.query<{ status: string }>(
+    `select d.status from email_deliveries d join users u on u.id = d.user_id
+      where u.email = $1 order by d.created_at`,
+    [email],
+  );
+  return rows.map((row) => row.status);
+};
 const newTenant = (entityName: string, email: string) =>
   invite(['--entity-name', entityName, '--email', email, '--name', 'Ana Jefa']);
 
@@ -44,6 +55,31 @@ describe('pnpm tenant:invite', () => {
       head?.entity_id,
     ]);
     expect(roles.rowCount).toBe(3);
+    expect(outcome.lines).toContain('Email: sent');
+    expect(fake.sent.filter((sent) => sent.to === email)).toHaveLength(1);
+    expect(await deliveriesOf(email)).toEqual(['sent']);
+  });
+
+  it('keeps the invitation when the email fails, exits 1 and resends it with --resend', async () => {
+    const email = freshEmail();
+    fake.control.failing = 'mail_unavailable';
+    const failed = await newTenant(`Alcaldía ${newId()}`, email);
+    fake.control.failing = null;
+    const [head] = await usersOf(email);
+    const resend = (target: string) =>
+      invite(['--resend', '--entity', String(head?.entity_id), '--email', target]);
+
+    const resent = await resend(email);
+    const tooSoon = await resend(email);
+
+    expect(failed.exitCode).toBe(1);
+    expect(failed.lines).toContain('Email: failed (the invitation is kept: repeat with --resend)');
+    expect(head).toMatchObject({ status: 'invited' });
+    expect(resent.exitCode).toBe(0);
+    expect(resent.lines).toContain('Email: sent');
+    expect(await deliveriesOf(email)).toEqual(['expired', 'sent']);
+    expect(tooSoon).toEqual({ exitCode: 1, lines: ['Rejected: resend_too_soon'] });
+    expect((await resend(freshEmail())).lines).toEqual(['Rejected: not_found']);
   });
 
   it('creates nothing when the email is repeated, saying since when it is registered', async () => {
@@ -78,6 +114,7 @@ describe('pnpm tenant:invite', () => {
   it.each([
     ['neither --entity nor --entity-name', []],
     ['both of them', ['--entity', newId(), '--entity-name', 'Alcaldía']],
+    ['--resend without --entity', ['--resend', '--entity-name', 'Alcaldía']],
   ])('answers usage with %s', async (_case, target) => {
     const email = freshEmail();
 

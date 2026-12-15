@@ -17,8 +17,9 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { activityOrigins } from '../domain/activity-log-entry.ts';
+import { emailKinds, emailStatuses } from '../domain/email-delivery.ts';
 import type { FormField } from '../domain/form-schema.ts';
-import { type EarlyNoticeDays, reminderSubjectTypes } from '../domain/reminder.ts';
+import { type EarlyNoticeDays, reminderNotices, reminderSubjectTypes } from '../domain/reminder.ts';
 
 // Foreign keys skip RLS, so every reference carries entity_id: a row of entity A can never point
 // at a user or role of entity B, even if it knows the id.
@@ -251,6 +252,7 @@ export const reminders = entityScopedTable(
   },
   (t) => [
     unique('reminders_user_subject_unique').on(t.entityId, t.userId, t.subjectType, t.subjectId),
+    unique('reminders_id_entity_unique').on(t.id, t.entityId),
     index('reminders_user_due_on_idx').on(t.entityId, t.userId, t.dueOn),
     foreignKey({
       name: 'reminders_user_fk',
@@ -259,5 +261,47 @@ export const reminders = entityScopedTable(
     }),
     check('reminders_subject_label_length', sql`char_length(${t.subjectLabel}) between 1 and 200`),
     check('reminders_early_notice_days', sql`${t.earlyNoticeDays} in (1, 2)`),
+  ],
+);
+
+export const emailKind = pgEnum('email_kind', emailKinds);
+export const emailStatus = pgEnum('email_status', emailStatuses);
+export const reminderNotice = pgEnum('reminder_notice', reminderNotices);
+
+// Operational state, not a log: no address and no text. Rows go with their invitation or reminder
+// (cascade), and there is at most one per invitation sent or per notice, so no purge job.
+export const emailDeliveries = entityScopedTable(
+  'email_deliveries',
+  {
+    id: uuid('id').primaryKey(),
+    kind: emailKind('kind').notNull(),
+    status: emailStatus('status').notNull(),
+    userId: uuid('user_id').notNull(),
+    reminderId: uuid('reminder_id'),
+    notice: reminderNotice('notice'),
+    dueOn: date('due_on', { mode: 'string' }),
+    failureCode: text('failure_code'),
+    createdAt: createdAt(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    // NULLs never collide, so invitations are not bound by it.
+    unique('email_deliveries_notice_unique').on(t.entityId, t.reminderId, t.notice, t.dueOn),
+    index('email_deliveries_user_idx').on(t.entityId, t.userId, t.createdAt),
+    foreignKey({
+      name: 'email_deliveries_user_fk',
+      columns: [t.userId, t.entityId],
+      foreignColumns: [users.id, users.entityId],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'email_deliveries_reminder_fk',
+      columns: [t.reminderId, t.entityId],
+      foreignColumns: [reminders.id, reminders.entityId],
+    }).onDelete('cascade'),
+    check(
+      'email_deliveries_reminder_fields',
+      sql`(${t.kind} = 'reminder') = (${t.reminderId} is not null and ${t.notice} is not null and ${t.dueOn} is not null)
+        and (${t.kind} = 'reminder' or (${t.reminderId} is null and ${t.notice} is null and ${t.dueOn} is null))`,
+    ),
   ],
 );

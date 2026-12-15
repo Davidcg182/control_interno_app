@@ -11,10 +11,11 @@ import {
   reminderSubjectsOf,
   composeRegulationSearch,
   noEmbeddingModel,
+  noMail,
 } from './composition-root.ts';
 
 const { db, close } = runtimeDatabase();
-const platform = composePlatform(db);
+const platform = composePlatform(db, noMail);
 const audits = composeAudits(
   db,
   platform,

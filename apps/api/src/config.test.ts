@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { loadConfig, loadObjectStorageConfig, loadRegulationsConfig } from './config.ts';
+import {
+  loadConfig,
+  loadMailConfig,
+  loadObjectStorageConfig,
+  loadRegulationsConfig,
+} from './config.ts';
 
 const valid = {
   DATABASE_URL: 'postgres://app_runtime:secret@127.0.0.1:5432/control_interno',
@@ -183,5 +188,71 @@ describe('loadRegulationsConfig', () => {
         message: expect.not.stringContaining('gemini-secret-value') as string,
       }),
     );
+  });
+});
+
+describe('loadMailConfig', () => {
+  const mailpit = {
+    PUBLIC_ORIGIN: 'http://localhost:5173',
+    SMTP_HOST: '127.0.0.1',
+    SMTP_PORT: '1025',
+    SMTP_SECURITY: 'none',
+    MAIL_FROM: 'no-reply@control-interno.test',
+  };
+  const brevo = {
+    PUBLIC_ORIGIN: 'https://control-interno.example.gov.co',
+    SMTP_HOST: 'smtp-relay.brevo.com',
+    SMTP_PORT: '587',
+    SMTP_SECURITY: 'starttls',
+    SMTP_USER: 'login@smtp-brevo.com',
+    SMTP_PASSWORD: 'smtp-key-value',
+    MAIL_FROM: 'remitente@correo.test',
+  };
+
+  it('reads a local server without TLS nor credentials, with a 10 s timeout by default', () => {
+    expect(loadMailConfig(mailpit)).toEqual({
+      appUrl: 'http://localhost:5173',
+      smtp: {
+        host: '127.0.0.1',
+        port: 1025,
+        security: 'none',
+        from: 'no-reply@control-interno.test',
+        timeoutMs: 10_000,
+      },
+    });
+  });
+
+  it('reads a provider with STARTTLS, its credentials and the optional timeout', () => {
+    expect(loadMailConfig({ ...brevo, SMTP_TIMEOUT_MS: '5000' }).smtp).toEqual({
+      host: 'smtp-relay.brevo.com',
+      port: 587,
+      security: 'starttls',
+      auth: { user: 'login@smtp-brevo.com', pass: 'smtp-key-value' },
+      from: 'remitente@correo.test',
+      timeoutMs: 5000,
+    });
+  });
+
+  it.each([
+    ['plain SMTP outside this machine', { ...brevo, SMTP_SECURITY: 'none' }, 'SMTP_SECURITY'],
+    ['a provider without credentials', { ...mailpit, SMTP_SECURITY: 'tls' }, 'SMTP_USER'],
+    ['a user without password', { ...mailpit, SMTP_USER: 'login' }, 'SMTP_PASSWORD'],
+    ['an unknown security mode', { ...mailpit, SMTP_SECURITY: 'ssl' }, 'SMTP_SECURITY'],
+    ['a sender that is not an email', { ...mailpit, MAIL_FROM: 'Control Interno' }, 'MAIL_FROM'],
+    ['no host', { ...mailpit, SMTP_HOST: undefined }, 'SMTP_HOST'],
+  ])('rejects %s, naming the variable', (_case, env, variable) => {
+    expect(() => loadMailConfig(env)).toThrow(variable);
+  });
+
+  it('never echoes the SMTP password', () => {
+    let message = '';
+    try {
+      loadMailConfig({ ...brevo, SMTP_USER: undefined });
+    } catch (error) {
+      message = (error as Error).message;
+    }
+
+    expect(message).toContain('SMTP_USER');
+    expect(message).not.toContain('smtp-key-value');
   });
 });

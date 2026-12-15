@@ -1,0 +1,489 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "d35c8a57-eaf2-4a3a-ad5b-e25a13a9071c",
+  "prevIds": ["ba9cf848-be7f-41c0-885e-4d5f2e0de382"],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": ["enum", "public", "email_kind"],
+      "writes": [
+        "s|enum|public.email_kind",
+        "n|enum|public.email_kind",
+        "e|enum|public.email_kind",
+        "n|type|public.email_kind"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": ["enum", "public", "email_status"],
+      "writes": [
+        "s|enum|public.email_status",
+        "n|enum|public.email_status",
+        "e|enum|public.email_status",
+        "n|type|public.email_status"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": ["enum", "public", "reminder_notice"],
+      "writes": [
+        "s|enum|public.reminder_notice",
+        "n|enum|public.reminder_notice",
+        "e|enum|public.reminder_notice",
+        "n|type|public.reminder_notice"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "email_deliveries"],
+      "writes": [
+        "s|tbl|public.email_deliveries",
+        "n|tbl|public.email_deliveries",
+        "e|tbl|public.email_deliveries",
+        "n|rel|public.email_deliveries",
+        "n|type|public.email_deliveries",
+        "n|rel|public.email_deliveries_pkey",
+        "n|rel|public.email_deliveries_notice_unique"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.email_kind",
+        "n|enum|public.email_status",
+        "n|enum|public.reminder_notice"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": ["table", "public", "reminders"],
+      "writes": [
+        "s|uq|public.reminders.reminders_id_entity_unique",
+        "n|uq|public.reminders.reminders_id_entity_unique",
+        "e|uq|public.reminders.reminders_id_entity_unique",
+        "n|con|public.reminders.reminders_id_entity_unique",
+        "n|rel|public.reminders_id_entity_unique"
+      ],
+      "reads": [
+        "n|tbl|public.reminders",
+        "n|sch|public",
+        "n|col|public.reminders.id",
+        "n|col|public.reminders.entity_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "email_deliveries", "email_deliveries_user_idx"],
+      "writes": [
+        "s|idx|public.email_deliveries_user_idx",
+        "n|idx|public.email_deliveries_user_idx",
+        "e|idx|public.email_deliveries_user_idx",
+        "n|rel|public.email_deliveries_user_idx"
+      ],
+      "reads": [
+        "n|tbl|public.email_deliveries",
+        "n|sch|public",
+        "n|col|public.email_deliveries.entity_id",
+        "n|col|public.email_deliveries.user_id",
+        "n|col|public.email_deliveries.created_at"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "email_deliveries"],
+      "writes": [
+        "s|fk|public.email_deliveries.email_deliveries_user_fk",
+        "n|fk|public.email_deliveries.email_deliveries_user_fk",
+        "e|fk|public.email_deliveries.email_deliveries_user_fk",
+        "n|con|public.email_deliveries.email_deliveries_user_fk"
+      ],
+      "reads": [
+        "n|tbl|public.email_deliveries",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.email_deliveries.user_id",
+        "n|col|public.email_deliveries.entity_id",
+        "n|col|public.users.id",
+        "n|col|public.users.entity_id",
+        "e|uniqueness|public.users.entity_id.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "email_deliveries"],
+      "writes": [
+        "s|fk|public.email_deliveries.email_deliveries_reminder_fk",
+        "n|fk|public.email_deliveries.email_deliveries_reminder_fk",
+        "e|fk|public.email_deliveries.email_deliveries_reminder_fk",
+        "n|con|public.email_deliveries.email_deliveries_reminder_fk"
+      ],
+      "reads": [
+        "n|tbl|public.email_deliveries",
+        "n|sch|public",
+        "n|tbl|public.reminders",
+        "n|sch|public",
+        "n|col|public.email_deliveries.reminder_id",
+        "n|col|public.email_deliveries.entity_id",
+        "n|col|public.reminders.id",
+        "n|col|public.reminders.entity_id",
+        "e|uniqueness|public.reminders.entity_id.id"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": ["table", "public", "email_deliveries"],
+      "writes": [
+        "s|pol|public.email_deliveries.entity_isolation",
+        "n|pol|public.email_deliveries.entity_isolation",
+        "e|pol|public.email_deliveries.entity_isolation"
+      ],
+      "reads": ["n|tbl|public.email_deliveries", "n|sch|public", "e|rls|public.email_deliveries"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "email_deliveries",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "email_kind",
+        "values": ["invitation", "reminder"],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "email_status",
+        "values": ["pending", "sent", "failed", "expired"],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "reminder_notice",
+        "values": ["upcoming", "due_today", "overdue"],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_deliveries",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_deliveries",
+        "name": "kind",
+        "type": "email_kind",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_deliveries",
+        "name": "status",
+        "type": "email_status",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_deliveries",
+        "name": "user_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_deliveries",
+        "name": "reminder_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_deliveries",
+        "name": "notice",
+        "type": "reminder_notice",
+        "typeSchema": "public",
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_deliveries",
+        "name": "due_on",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_deliveries",
+        "name": "failure_code",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_deliveries",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_deliveries",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_deliveries",
+        "name": "entity_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_deliveries",
+        "name": "email_deliveries_user_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "entity_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_deliveries",
+        "name": "email_deliveries_user_fk",
+        "nameExplicit": true,
+        "columns": ["user_id", "entity_id"],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": ["id", "entity_id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_deliveries",
+        "name": "email_deliveries_reminder_fk",
+        "nameExplicit": true,
+        "columns": ["reminder_id", "entity_id"],
+        "schemaTo": "public",
+        "tableTo": "reminders",
+        "columnsTo": ["id", "entity_id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_deliveries",
+        "name": "email_deliveries_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_deliveries",
+        "name": "email_deliveries_notice_unique",
+        "nameExplicit": true,
+        "columns": ["entity_id", "reminder_id", "notice", "due_on"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reminders",
+        "name": "reminders_id_entity_unique",
+        "nameExplicit": true,
+        "columns": ["id", "entity_id"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_deliveries",
+        "name": "email_deliveries_reminder_fields",
+        "value": "(\"kind\" = 'reminder') = (\"reminder_id\" is not null and \"notice\" is not null and \"due_on\" is not null)\n        and (\"kind\" = 'reminder' or (\"reminder_id\" is null and \"notice\" is null and \"due_on\" is null))",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_deliveries",
+        "name": "entity_isolation",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": ["public"],
+        "using": "entity_id = nullif(current_setting('app.entity_id', true), '')::uuid",
+        "withCheck": "entity_id = nullif(current_setting('app.entity_id', true), '')::uuid",
+        "entityType": "policies"
+      }
+    }
+  ]
+}

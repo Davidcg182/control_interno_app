@@ -4,26 +4,22 @@ import { EmailAddress } from '../domain/email-address.ts';
 import type { ModuleCatalog } from '../domain/module-catalog.ts';
 import { adminCapability } from '../domain/team.ts';
 import { User } from '../domain/user.ts';
+import type { EmailStatus } from '../domain/email-delivery.ts';
+import { deliverInvitation, type InvitationMailDeps } from './deliver-invitation.ts';
 import { type EmailTaken, placeInvitation } from './place-invitation.ts';
-import type {
-  EntityRepository,
-  InvitationDirectory,
-  RoleRepository,
-  TeamRepository,
-} from './ports.ts';
+import type { InvitationDirectory, RoleRepository, TeamRepository } from './ports.ts';
 import { catalogedRoles } from './team-support.ts';
 
 export type InviteHeadResult =
   | Result<
-      { entityId: string; userId: string },
+      { entityId: string; userId: string; emailStatus: EmailStatus },
       'unknown_entity' | 'empty_display_name' | 'invalid_email' | 'admin_limit_reached'
     >
   | EmailTaken;
 
 // Operator only: another head of control for an entity that already exists (the only one left).
 export async function inviteHead(
-  deps: {
-    entities: EntityRepository;
+  deps: InvitationMailDeps & {
     roles: RoleRepository;
     team: TeamRepository;
     invitations: InvitationDirectory;
@@ -54,5 +50,12 @@ export async function inviteHead(
     roles,
   });
   if (!placed.ok) return placed;
-  return ok({ entityId, userId: invitee.value.id });
+  const userId = invitee.value.id;
+  const emailStatus = await deliverInvitation(deps, {
+    entityId,
+    userId,
+    deliveryId: userId,
+    roleName: head.name,
+  });
+  return ok({ entityId, userId, emailStatus });
 }

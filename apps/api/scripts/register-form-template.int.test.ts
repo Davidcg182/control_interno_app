@@ -6,7 +6,7 @@ import { newEntityId, ownerPool, runtimeDatabase } from '@app/database/testing';
 import { makeDocx } from '@app/documents/testing';
 import { testObjectStorage } from '@app/storage/testing';
 import { afterAll, describe, expect, it } from 'vitest';
-import { composePlatform } from '../src/composition-root.ts';
+import { composePlatform, noMail } from '../src/composition-root.ts';
 import { runRegisterFormTemplate } from './register-form-template.ts';
 
 const { db, close } = runtimeDatabase();
@@ -28,7 +28,10 @@ const schema = {
 
 async function prepare(paragraphs: string[]) {
   const entityId = newEntityId();
-  const provisioned = await composePlatform(db).provisionEntity({ name: 'Alcaldía', entityId });
+  const provisioned = await composePlatform(db, noMail).provisionEntity({
+    name: 'Alcaldía',
+    entityId,
+  });
   if (!provisioned.ok) throw new Error(provisioned.error);
   const dir = await mkdtemp(join(tmpdir(), 'form-template-'));
   const design = makeDocx(paragraphs);

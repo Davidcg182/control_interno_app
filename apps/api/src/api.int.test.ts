@@ -12,6 +12,7 @@ import {
   composeReminders,
   composeRegulationSearch,
   noEmbeddingModel,
+  noMail,
 } from './composition-root.ts';
 import { createFakeIdentityProvider } from './identity/testing/fake-identity-provider.ts';
 
@@ -19,7 +20,7 @@ const issuer = 'https://idp.test/realms/control-interno';
 const publicOrigin = 'https://control-interno.test';
 const { db, close } = runtimeDatabase();
 const owner = ownerPool();
-const platform = composePlatform(db);
+const platform = composePlatform(db, noMail);
 const audits = composeAudits(
   db,
   platform,
@@ -33,7 +34,7 @@ const app = buildApp({
   accessPolicy: platform.accessPolicy,
   team: platform,
   audits,
-  reminders: composeReminders(db, audits),
+  reminders: composeReminders(db, audits, noMail),
 });
 
 afterAll(async () => {

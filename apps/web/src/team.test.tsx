@@ -33,6 +33,7 @@ const member = (
   expired: false,
   roleId: id(2),
   manageable: true,
+  emailStatus: null,
   ...overrides,
 });
 const team: TeamDto = {
@@ -40,11 +41,16 @@ const team: TeamDto = {
   members: [
     member(3, { roleId: id(1) }),
     member(4),
-    member(5, { status: 'invited', invitationExpiresAt: '2026-12-19T10:00:00.000Z' }),
+    member(5, {
+      status: 'invited',
+      invitationExpiresAt: '2026-12-19T10:00:00.000Z',
+      emailStatus: 'sent',
+    }),
     member(6, {
       status: 'invited',
       invitationExpiresAt: '2026-12-01T10:00:00.000Z',
       expired: true,
+      emailStatus: 'failed',
     }),
     member(7, { status: 'disabled' }),
   ],
@@ -141,7 +147,7 @@ describe('team page', () => {
     server.use(
       http.post('/api/team/invitations', async ({ request }) => {
         sent.push([request.headers.get('idempotency-key'), await request.json()]);
-        return HttpResponse.json({ userId: id(8) }, { status: 201 });
+        return HttpResponse.json({ userId: id(8), emailStatus: 'sent' }, { status: 201 });
       }),
     );
     const { user } = renderApp();
@@ -212,6 +218,70 @@ describe('team page', () => {
     await vi.waitFor(() => {
       expect(sent).toEqual([[method, path, body]]);
     });
+  });
+
+  it('tells whether each invitation email went out and offers to resend it', async () => {
+    signedInWith(headCapabilities);
+    teamResponds();
+    renderApp();
+
+    const sent = await rowOf('Persona 5');
+    const failed = await rowOf('Persona 6');
+    expect(sent.getByText('Correo enviado')).toBeTruthy();
+    expect(sent.getByRole('button', { name: 'Reenviar' })).toBeTruthy();
+    expect(failed.getByText('No se pudo enviar el correo')).toBeTruthy();
+    expect(failed.getByRole('button', { name: 'Reenviar' })).toBeTruthy();
+    expect((await rowOf('Persona 4')).queryByRole('button', { name: 'Reenviar' })).toBeNull();
+  });
+
+  it('offers to resend an invitation from before emails existed, without an email status', async () => {
+    signedInWith(headCapabilities);
+    teamResponds({ roles, members: [member(5, { status: 'invited' })] });
+    renderApp();
+
+    const row = await rowOf('Persona 5');
+    expect(row.getByRole('button', { name: 'Reenviar' })).toBeTruthy();
+    expect(row.queryByText('Correo enviado')).toBeNull();
+    expect(row.queryByText('No se pudo enviar el correo')).toBeNull();
+  });
+
+  it('resends with an Idempotency-Key and refreshes the list', async () => {
+    signedInWith(headCapabilities);
+    const listed = teamResponds();
+    const sent: [string, string | null][] = [];
+    server.use(
+      http.post('/api/team/invitations/:userId/resend', ({ request }) => {
+        sent.push([new URL(request.url).pathname, request.headers.get('idempotency-key')]);
+        return HttpResponse.json({ userId: id(6), emailStatus: 'sent' }, { status: 201 });
+      }),
+    );
+    const { user } = renderApp();
+
+    await user.click((await rowOf('Persona 6')).getByRole('button', { name: 'Reenviar' }));
+
+    await vi.waitFor(() => {
+      expect(listed).toHaveBeenCalledTimes(2);
+    });
+    expect(sent).toEqual([
+      [`/api/team/invitations/${id(6)}/resend`, expect.stringMatching(uuidPattern) as string],
+    ]);
+  });
+
+  it('explains that an invitation was emailed less than a minute ago', async () => {
+    signedInWith(headCapabilities);
+    teamResponds();
+    server.use(
+      http.post('/api/team/invitations/:userId/resend', () => problem(429, 'resend_too_soon')),
+    );
+    const { user } = renderApp();
+
+    await user.click((await rowOf('Persona 5')).getByRole('button', { name: 'Reenviar' }));
+
+    expect(
+      await screen.findByText(
+        'La invitación se envió hace menos de un minuto. Espera para reenviarla.',
+      ),
+    ).toBeTruthy();
   });
 
   it('changes a role and explains why the last head cannot lose theirs', async () => {

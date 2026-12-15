@@ -70,5 +70,13 @@ export function createDrizzleReminderRepository(db: Database): ReminderRepositor
           .orderBy(asc(reminders.dueOn))
           .limit(limit),
       ),
+    findById: (entityId, reminderId) =>
+      withEntityContext(db, entityId, async (tx) => {
+        const [found] = await tx
+          .select({ ...view, userId: reminders.userId })
+          .from(reminders)
+          .where(and(eq(reminders.entityId, entityId), eq(reminders.id, reminderId)));
+        return found ?? null;
+      }),
   };
 }

@@ -2,6 +2,7 @@ import type { Result } from '@app/kernel/result';
 import { catalogedCapabilities, type ModuleCatalog } from '../domain/module-catalog.ts';
 import type { AdminCandidate } from '../domain/team.ts';
 import type { AccessPolicy } from './access-policy.ts';
+import type { InvitationMailDeps } from './deliver-invitation.ts';
 import type {
   ActivityLog,
   InvitationDirectory,
@@ -12,7 +13,7 @@ import type {
   TeamRole,
 } from './ports.ts';
 
-export interface TeamDeps {
+export interface TeamDeps extends InvitationMailDeps {
   team: TeamRepository;
   roles: RoleRepository;
   catalogs: readonly ModuleCatalog[];

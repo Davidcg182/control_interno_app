@@ -14,6 +14,9 @@ import {
   revokeInvitation,
 } from '../application/index.ts';
 import { testCatalogs, testRoleTemplates } from '../application/testing/catalogs.ts';
+import { createFakeMailer } from '../application/testing/fake-mailer.ts';
+import { testMailContext } from '../application/testing/team-fixture.ts';
+import { createDrizzleEmailDeliveryRepository } from './drizzle-email-delivery-repository.ts';
 import { createDrizzleActivityLog } from './drizzle-activity-log.ts';
 import { createDrizzleEntityRepository } from './drizzle-entity-repository.ts';
 import { createDrizzleRoleRepository } from './drizzle-role-repository.ts';
@@ -35,6 +38,8 @@ const deps = {
   team: createDrizzleTeamRepository(db),
   invitations: createPostgresInvitationDirectory(db),
   activityLog: createDrizzleActivityLog(db),
+  emailDeliveries: createDrizzleEmailDeliveryRepository(db),
+  mail: { mailer: createFakeMailer().mailer, ...testMailContext },
   catalogs: testCatalogs,
   defaultRoles: testRoleTemplates,
   policy,

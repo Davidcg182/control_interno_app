@@ -7,6 +7,14 @@ export type { DesignMismatch, DesignTag, DesignTagKind } from '../domain/form-de
 export { type FormField, type FormFieldKind, formFieldKinds } from '../domain/form-schema.ts';
 export { IdempotencyKey } from '../domain/idempotency-key.ts';
 export type { UserStatus } from '../domain/user.ts';
+export {
+  emailKinds,
+  type EmailKind,
+  emailStatuses,
+  type EmailStatus,
+  type MailFailure,
+  staleClaimMinutes,
+} from '../domain/email-delivery.ts';
 export type { AccessPolicy, AccessSubject } from './access-policy.ts';
 export type { Actor } from './actor.ts';
 export {
@@ -40,6 +48,9 @@ export { listReminderNotices, type ReminderNoticeView } from './list-reminder-no
 export type {
   ActivityLog,
   DesignInspection,
+  EmailClaim,
+  EmailDeliveryDraft,
+  EmailDeliveryRepository,
   EntityRepository,
   FormDesignInspector,
   FormDesignStore,
@@ -47,7 +58,11 @@ export type {
   FormTemplateVersionView,
   IdempotencyKeyStore,
   IdentityDirectory,
+  InvitationDelivery,
   InvitationDirectory,
+  Mailer,
+  OutgoingEmail,
+  ReminderMailQueue,
   ReminderRepository,
   ReminderSubjects,
   ReminderView,
@@ -71,7 +86,11 @@ export {
   type RegisterFormTemplateVersionResult,
 } from './register-form-template-version.ts';
 export { registerUser, type RegisterUserError } from './register-user.ts';
-export { resolveActor } from './resolve-actor.ts';
+export { actorOfUser, resolveActor } from './resolve-actor.ts';
 export { resumeSession } from './resume-session.ts';
 export { type ReminderDeps, scheduleReminder } from './schedule-reminder.ts';
 export { startSession, type SessionDeps } from './start-session.ts';
+export { deliverInvitation, type InvitationMailDeps } from './deliver-invitation.ts';
+export type { MailContext } from './email-messages.ts';
+export { resendHeadInvitation, resendInvitation } from './resend-invitation.ts';
+export { type ReminderEmailDeps, sendReminderEmails } from './send-reminder-emails.ts';

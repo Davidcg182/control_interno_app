@@ -258,15 +258,36 @@ describe('GET /api/auth/callback', () => {
     expect(s.identity.endedSessions).toEqual([]);
   });
 
-  it('still refuses when the provider cannot end its session', async () => {
+  // ZITADEL hands out no refresh token without offline_access: the browser goes through its logout.
+  it('sends the browser through the provider logout when the session cannot be ended server side', async () => {
     const s = await setup();
     s.identity.control.endSessionFails = true;
 
     const { done, session } = await login(s, 'sub-unknown');
 
     expect(done.statusCode).toBe(302);
-    expect(done.headers.location).toBe(`${publicOrigin}/?login_error=email_not_verified`);
+    expect(done.headers.location).toBe(
+      'https://idp.test/logout?client_id=control-interno-api&login_error=email_not_verified',
+    );
     expect(session).toBeUndefined();
+    expect(s.platform.store.sessions).toEqual([]);
+  });
+
+  it('still refuses when the provider is unreachable for both ways of signing out', async () => {
+    const s = await setup();
+    const { response, state } = await beginLogin(s);
+    const code = s.identity.issueCode({ issuer: testIssuer, subject: 'sub-unknown' });
+    s.identity.control.endSessionFails = true;
+    s.identity.control.unavailable = true;
+
+    const done = await callback(
+      s,
+      `code=${code}&state=${state}`,
+      cookiePair(response, '__Host-login'),
+    );
+
+    expect(done.statusCode).toBe(302);
+    expect(done.headers.location).toBe(`${publicOrigin}/?login_error=email_not_verified`);
   });
 });
 

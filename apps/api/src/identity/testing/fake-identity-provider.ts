@@ -33,8 +33,12 @@ export function createFakeIdentityProvider() {
       }
       return Promise.resolve(identity);
     },
-    logoutUrl: () =>
-      Promise.resolve(new URL('https://idp.test/logout?client_id=control-interno-api')),
+    logoutUrl: (refusedLogin) => {
+      if (control.unavailable) return Promise.reject(new Error('provider unreachable'));
+      const url = new URL('https://idp.test/logout?client_id=control-interno-api');
+      if (refusedLogin) url.searchParams.set('login_error', refusedLogin);
+      return Promise.resolve(url);
+    },
   };
 
   // Without claims the provider vouches for no email, like an account that never had one.

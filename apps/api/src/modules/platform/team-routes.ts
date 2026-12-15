@@ -4,6 +4,7 @@ import type {
   claimIdempotencyKey,
   inviteMember,
   listTeam,
+  resendInvitation,
   revokeInvitation,
   setMemberStatus,
 } from '@app/platform/application';
@@ -15,6 +16,7 @@ import {
   setMemberStatusRequestSchema,
   teamSchema,
 } from '@app/platform/contracts';
+import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { ProblemError } from '../../plugins/problem-details.ts';
@@ -26,6 +28,7 @@ export interface TeamRouteUseCases {
   claimIdempotencyKey: UseCase<typeof claimIdempotencyKey>;
   listTeam: UseCase<typeof listTeam>;
   inviteMember: UseCase<typeof inviteMember>;
+  resendInvitation: UseCase<typeof resendInvitation>;
   revokeInvitation: UseCase<typeof revokeInvitation>;
   changeMemberRole: UseCase<typeof changeMemberRole>;
   setMemberStatus: UseCase<typeof setMemberStatus>;
@@ -40,6 +43,7 @@ const problems = {
   unknown_role: [404, 'No such role'],
   last_admin_required: [409, 'The entity needs at least one active head of control'],
   admin_limit_reached: [409, 'The entity has at most two heads of control'],
+  resend_too_soon: [429, 'Wait a minute before sending this invitation again'],
   empty_display_name: [400, 'The name is required'],
   invalid_email: [400, 'The email is not valid'],
 } as const;
@@ -52,8 +56,27 @@ function problemOf(error: keyof typeof problems): ProblemError {
 }
 
 const userParams = z.object({ userId: z.uuid() });
+const idempotencyHeaders = z.looseObject({ [idempotencyKeyHeader]: z.uuid() });
 
 export const teamRoutes: FastifyPluginAsyncZod<{ team: TeamRouteUseCases }> = (app, { team }) => {
+  // The id a retry of the same request reuses, so it sends no second email.
+  const claimResourceId = async (request: FastifyRequest, operation: string, input: unknown) => {
+    const actor = actorOf(request);
+    const claimed = await team.claimIdempotencyKey({
+      entityId: actor.entityId,
+      userId: actor.userId,
+      key: idempotencyHeaders.parse(request.headers)[idempotencyKeyHeader],
+      operation,
+      requestHash: createHash('sha256').update(JSON.stringify(input)).digest('hex'),
+    });
+    if (claimed.ok) return claimed.value.resourceId;
+    throw new ProblemError(
+      422,
+      'idempotency_key_reused',
+      'This Idempotency-Key was already used for another request',
+    );
+  };
+
   app.get(
     '/api/team',
     {
@@ -79,31 +102,16 @@ export const teamRoutes: FastifyPluginAsyncZod<{ team: TeamRouteUseCases }> = (a
       config: { rateLimit: inviteRateLimit },
       preValidation: app.requireCapability('platform:user:invite'),
       schema: {
-        headers: z.looseObject({ [idempotencyKeyHeader]: z.uuid() }),
+        headers: idempotencyHeaders,
         body: inviteMemberRequestSchema,
         response: { 201: invitedMemberSchema },
       },
     },
     async (request, reply) => {
-      const actor = actorOf(request);
-      const requestHash = createHash('sha256').update(JSON.stringify(request.body)).digest('hex');
-      const claimed = await team.claimIdempotencyKey({
-        entityId: actor.entityId,
-        userId: actor.userId,
-        key: request.headers[idempotencyKeyHeader],
-        operation: 'platform:user:invite',
-        requestHash,
-      });
-      if (!claimed.ok) {
-        throw new ProblemError(
-          422,
-          'idempotency_key_reused',
-          'This Idempotency-Key was already used for another request',
-        );
-      }
+      const userId = await claimResourceId(request, 'platform:user:invite', request.body);
       const invited = await team.inviteMember({
-        actor,
-        userId: claimed.value.resourceId,
+        actor: actorOf(request),
+        userId,
         ...request.body,
         correlationId: request.id,
       });
@@ -115,6 +123,31 @@ export const teamRoutes: FastifyPluginAsyncZod<{ team: TeamRouteUseCases }> = (a
         });
       }
       throw problemOf(invited.error);
+    },
+  );
+
+  app.post(
+    '/api/team/invitations/:userId/resend',
+    {
+      config: { rateLimit: inviteRateLimit },
+      preValidation: app.requireCapability('platform:user:invite'),
+      schema: {
+        params: userParams,
+        headers: idempotencyHeaders,
+        response: { 201: invitedMemberSchema },
+      },
+    },
+    async (request, reply) => {
+      const { userId } = request.params;
+      const deliveryId = await claimResourceId(request, 'platform:invitation:resend', { userId });
+      const resent = await team.resendInvitation({
+        actor: actorOf(request),
+        userId,
+        deliveryId,
+        correlationId: request.id,
+      });
+      if (!resent.ok) throw problemOf(resent.error);
+      return reply.code(201).send(resent.value);
     },
   );
 

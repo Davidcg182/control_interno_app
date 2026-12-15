@@ -3,11 +3,11 @@ import { describeAuditActivityLogContract } from '@app/audits/application/testin
 import { ownerPool, runtimeDatabase } from '@app/database/testing';
 import { newId } from '@app/kernel/id';
 import { afterAll } from 'vitest';
-import { auditActivityLogOf, composePlatform } from './composition-root.ts';
+import { auditActivityLogOf, composePlatform, noMail } from './composition-root.ts';
 
 const { db, close } = runtimeDatabase();
 const owner = ownerPool();
-const platform = composePlatform(db);
+const platform = composePlatform(db, noMail);
 
 afterAll(async () => {
   await close();

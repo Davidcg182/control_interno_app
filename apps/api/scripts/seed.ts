@@ -1,5 +1,5 @@
 import { createDatabase, type Database } from '@app/database/client';
-import { composePlatform } from '../src/composition-root.ts';
+import { composePlatform, noMail } from '../src/composition-root.ts';
 
 // A fixed id makes the seed idempotent without listing entities, which app_runtime cannot do.
 export const developmentEntityId = '00000000-0000-7000-8000-000000000001';
@@ -34,7 +34,7 @@ export async function seedDevelopment(
   db: Database,
   issuer: string,
 ): Promise<{ entity: Outcome; users: Outcome[] }> {
-  const platform = composePlatform(db);
+  const platform = composePlatform(db, noMail);
   const entity = await seedEntity(platform);
   const users: Outcome[] = [];
   for (const { username, displayName, role, subject } of developmentUsers) {

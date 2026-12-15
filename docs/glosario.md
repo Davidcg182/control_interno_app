@@ -85,6 +85,18 @@ Los valores de enumeraciones van en `snake_case`; los tipos y clases en `PascalC
 | Proveedor de identidad | `IdentityProvider` | Puerto de `apps/api` (OIDC); adaptador con `openid-client` |
 | Transacción de inicio de sesión | `LoginTransaction` | `state`, `nonce`, verificador PKCE y `returnTo`, en una cookie firmada de 10 min |
 | Invitación | `Invitation` (un `User` con estado `invited` e `invitationExpiresAt`) | Nombre + correo + rol; vence a los 7 días y se vincula a (emisor, sujeto) en el primer inicio de sesión con el correo verificado |
+| Nombre del producto | `productName` | Constante de `@app/platform/contracts`; la usan la web y los correos |
+| Enviar correo | `Mailer` (`send`), errores `mail_unavailable`, `mail_rejected` | Puerto; un adaptador SMTP (`smtp-mailer.ts`): Mailpit en desarrollo, Brevo en la beta |
+| Envío de correo | `EmailDelivery` (tabla `email_deliveries`) | Estado de un correo, sin dirección ni texto. Uno por invitación enviada o por aviso de un recordatorio |
+| Tipo de envío | `EmailKind`: `invitation`, `reminder` | Enum `email_kind` |
+| Estado del envío | `EmailStatus`: `pending`, `sent`, `failed`, `expired` | Enum `email_status`. `expired`: un reenvío lo reemplazó. En la API, `emailStatus` |
+| Reclamar / cerrar un envío | `EmailDeliveryRepository` (`claim`, `settle`) | Reclamar evita mandar dos veces el mismo correo; un `failed` o un `pending` de más de 10 min se reclaman otra vez |
+| Entregar una invitación | `deliverInvitation` | Reclama, envía y cierra el envío de una invitación; su fallo no deshace la invitación |
+| Reenviar una invitación | `resendInvitation`, `resendHeadInvitation`; error `resend_too_soon`; evento `platform:invitation:resent` | Renueva los 7 días y deja `expired` el envío anterior; no antes de 60 s (`resendCooldownSeconds`) de un envío no fallido |
+| Renovar una invitación | `TeamChange` `renew` | Nuevo vencimiento de un `User` `invited` |
+| Cola de avisos por correo | `ReminderMailQueue` (`listDue`), función `list_due_reminders` | Cruza entidades: solo devuelve (entidad, recordatorio) con aviso de usuarios activos |
+| Enviar avisos por correo | `sendReminderEmails` (`pnpm reminders:send`) | Un correo por aviso (`upcoming`, `due_today`, `overdue`) y fecha; devuelve `sent`, `failed`, `skipped` |
+| Actor de un usuario | `actorOfUser` | Arma el `Actor` desde el usuario y sus roles (lo comparten `resolveActor` y los avisos por correo) |
 
 ## Datos y aislamiento
 
@@ -257,6 +269,9 @@ Identificadores técnicos de `apps/api`. Cómo se usan: `apps/api/README.md`.
 | Exigir una capacidad en una ruta | `requireCapability(capability)` | Decorador de Fastify: `preHandler` que exige sesión (401) y la capacidad (403 `forbidden`) |
 | Avisos de recordatorios | `GET /api/reminders` | Avisos activos del actor (`notices`) |
 | Recordatorio de un objeto | `GET`, `PUT`, `DELETE` `/api/reminders/:subjectType/:subjectId` | Ver, programar (o reprogramar) y marcar como hecho |
+| Reenviar una invitación | `POST /api/team/invitations/:userId/resend` | Con `Idempotency-Key`; 429 `resend_too_soon` |
+| Configuración del correo | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY` (`tls`, `starttls`, `none`), `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`, `SMTP_TIMEOUT_MS` | `loadMailConfig`; `none` solo hacia *loopback* |
+| Sin correo | `noMailer` | `Mailer` que siempre responde `mail_unavailable`, para lo que no envía (falla cerrado) |
 
 ## Web
 

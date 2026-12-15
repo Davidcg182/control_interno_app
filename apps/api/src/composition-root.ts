@@ -14,7 +14,7 @@ import {
 } from '@app/audits/application';
 import { createDrizzleAuditRepository } from '@app/audits/infrastructure';
 import { auditsCatalog } from '@app/audits/contracts';
-import { platformCatalog } from '@app/platform/contracts';
+import { platformCatalog, productName } from '@app/platform/contracts';
 import type { Database } from '@app/database/client';
 import {
   acceptInvitation,
@@ -34,6 +34,7 @@ import {
   listActiveMembers,
   listReminderNotices,
   listTeam,
+  type Mailer,
   provisionEntity,
   purgeExpiredSessions,
   purgeIdempotencyKeys,
@@ -42,11 +43,14 @@ import {
   registerUser,
   type ReminderSubjects,
   type ReminderSubjectType,
+  resendHeadInvitation,
+  resendInvitation,
   resolveActor,
   resumeSession,
   revokeInvitation,
   type RoleTemplate,
   scheduleReminder,
+  sendReminderEmails,
   setMemberStatus,
   startSession,
 } from '@app/platform/application';
@@ -54,6 +58,7 @@ import {
   createCaslAccessPolicy,
   createDrizzleActivityLog,
   createDocxFormDesignInspector,
+  createDrizzleEmailDeliveryRepository,
   createDrizzleEntityRepository,
   createDrizzleFormTemplateRepository,
   createDrizzleIdempotencyKeyStore,
@@ -65,6 +70,9 @@ import {
   createObjectStorageFormDesignStore,
   createPostgresIdentityDirectory,
   createPostgresInvitationDirectory,
+  createPostgresReminderMailQueue,
+  createSmtpMailer,
+  type SmtpMailerOptions,
 } from '@app/platform/infrastructure';
 import {
   addCorpusSource,
@@ -125,7 +133,28 @@ export const defaultRoles: readonly RoleTemplate[] = [
   { name: 'Auxiliar', capabilities: assistantCapabilities },
 ];
 
-export function composePlatform(db: Database) {
+export interface MailSetup {
+  mailer: Mailer;
+  // Where the emails send people: PUBLIC_ORIGIN.
+  appUrl: string;
+}
+
+// For what never emails (seeds, purges, tests of other things): every send fails closed.
+export const noMailer: Mailer = { send: () => Promise.resolve(err('mail_unavailable')) };
+export const noMail: MailSetup = { mailer: noMailer, appUrl: 'about:blank' };
+
+export const smtpMail = (config: { appUrl: string; smtp: SmtpMailerOptions }): MailSetup => ({
+  mailer: createSmtpMailer(config.smtp),
+  appUrl: config.appUrl,
+});
+
+const mailContextOf = (setup: MailSetup) => ({
+  ...setup,
+  productName,
+  timeZone: entityTimeZone,
+});
+
+export function composePlatform(db: Database, mailSetup: MailSetup) {
   const entities = createDrizzleEntityRepository(db);
   const roles = createDrizzleRoleRepository(db);
   const users = createDrizzleUserRepository(db);
@@ -135,12 +164,24 @@ export function composePlatform(db: Database) {
   const keys = createDrizzleIdempotencyKeyStore(db);
   const team = createDrizzleTeamRepository(db);
   const invitations = createPostgresInvitationDirectory(db);
+  const emailDeliveries = createDrizzleEmailDeliveryRepository(db);
+  const mail = mailContextOf(mailSetup);
   const catalogs = moduleCatalogs;
   const now = () => new Date();
   const accessPolicy = createCaslAccessPolicy();
   const sessionDeps = { identities, users, roles, catalogs, sessions, activityLog, now };
-  const teamDeps = { team, roles, catalogs, invitations, activityLog, now, policy: accessPolicy };
-  const operatorDeps = { entities, roles, team, invitations, catalogs, defaultRoles, now };
+  const mailDeps = { users, entities, emailDeliveries, mail };
+  const teamDeps = {
+    ...mailDeps,
+    team,
+    roles,
+    catalogs,
+    invitations,
+    activityLog,
+    now,
+    policy: accessPolicy,
+  };
+  const operatorDeps = { ...mailDeps, roles, team, invitations, catalogs, defaultRoles, now };
 
   return {
     entityExists: (entityId: string) => entities.exists(entityId),
@@ -177,6 +218,10 @@ export function composePlatform(db: Database) {
       listActiveMembers(teamDeps, input),
     inviteTenant: (input: InputOf<typeof inviteTenant>) => inviteTenant(operatorDeps, input),
     inviteHead: (input: InputOf<typeof inviteHead>) => inviteHead(operatorDeps, input),
+    resendInvitation: (input: InputOf<typeof resendInvitation>) =>
+      resendInvitation(teamDeps, input),
+    resendHeadInvitation: (input: InputOf<typeof resendHeadInvitation>) =>
+      resendHeadInvitation(operatorDeps, input),
     accessPolicy,
   };
 }
@@ -265,11 +310,25 @@ export const reminderSubjectsOf = (audits: Pick<Audits, 'getAudit'>): ReminderSu
 // The entities are Colombian public bodies: a due date is a day in Colombia.
 export const entityTimeZone = 'America/Bogota';
 
-export function composeReminders(db: Database, audits: Pick<Audits, 'getAudit'>) {
+export function composeReminders(
+  db: Database,
+  audits: Pick<Audits, 'getAudit'>,
+  mailSetup: MailSetup,
+  today: () => string = todayIn(entityTimeZone),
+) {
   const deps = {
     reminders: createDrizzleReminderRepository(db),
     subjects: reminderSubjectsOf(audits),
-    today: todayIn(entityTimeZone),
+    today,
+  };
+  const emailDeps = {
+    ...deps,
+    reminderMailQueue: createPostgresReminderMailQueue(db),
+    users: createDrizzleUserRepository(db),
+    roles: createDrizzleRoleRepository(db),
+    catalogs: moduleCatalogs,
+    emailDeliveries: createDrizzleEmailDeliveryRepository(db),
+    mail: mailContextOf(mailSetup),
   };
   return {
     scheduleReminder: (input: InputOf<typeof scheduleReminder>) => scheduleReminder(deps, input),
@@ -277,6 +336,7 @@ export function composeReminders(db: Database, audits: Pick<Audits, 'getAudit'>)
     completeReminder: (input: InputOf<typeof completeReminder>) => completeReminder(deps, input),
     listReminderNotices: (input: InputOf<typeof listReminderNotices>) =>
       listReminderNotices(deps, input),
+    sendReminderEmails: () => sendReminderEmails(emailDeps),
   };
 }
 

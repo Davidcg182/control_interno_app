@@ -7,9 +7,9 @@ porqué: `docs/diseno/003-F0-03-plataforma-roles-capacidades.md`.
 
 | Carpeta | Qué hay |
 |---|---|
-| `domain/` | `Capability` (formato y comodines de CASL prohibidos), `Entity`, `User` (`UserStatus`), `EmailAddress`, la invitación (`invitationExpiry`, `isInvitationLive`), las reglas del equipo (`team.ts`: `canGrant`, `checkAdminLimits`), `ExternalIdentity`, `Role` (valida contra los catálogos), `RoleAssignment`, `ModuleCatalog`, `Session` (`sessionPolicy`), `ActivityLogEntry`, `IdempotencyKey`, `FormSchema`, `FormTemplateVersion`, `matchDesignToSchema`, `Reminder` (`noticeFor`) y fechas de calendario (`calendar-date.ts`: `isCalendarDate`, `addDays`, `compareDates`) |
-| `application/` | Puertos (`ports.ts`, `access-policy.ts`), `Actor` y un caso de uso por archivo. `testing/` (publicado como `@app/platform/application/testing`) tiene el falso en memoria, que respeta la entidad como el RLS, y ayudas para sesiones (`fakeClock`, `plantActiveUser`). `testing/activity-log-contract.ts` es la prueba de contrato del puerto `ActivityLog`, y `testing/reminder-subjects-contract.ts` la de `ReminderSubjects` (con su falso, `createFakeReminderSubjects`) |
-| `infrastructure/` | `platform.schema.ts` (once tablas), `drizzle-team-repository.ts`, `postgres-invitation-directory.ts`, `drizzle-reminder-repository.ts`, repositorios Drizzle, `drizzle-session-store.ts`, `drizzle-activity-log.ts`, `drizzle-idempotency-key-store.ts`, `postgres-identity-directory.ts`, `casl-access-policy.ts` y los adaptadores de plantillas sobre `@app/documents` y `@app/storage` |
+| `domain/` | `Capability` (formato y comodines de CASL prohibidos), `Entity`, `User` (`UserStatus`), `EmailAddress`, la invitación (`invitationExpiry`, `isInvitationLive`), el envío de correo (`email-delivery.ts`: `EmailStatus`, `canResend`, `isStaleClaim`), las reglas del equipo (`team.ts`: `canGrant`, `checkAdminLimits`), `ExternalIdentity`, `Role` (valida contra los catálogos), `RoleAssignment`, `ModuleCatalog`, `Session` (`sessionPolicy`), `ActivityLogEntry`, `IdempotencyKey`, `FormSchema`, `FormTemplateVersion`, `matchDesignToSchema`, `Reminder` (`noticeFor`) y fechas de calendario (`calendar-date.ts`: `isCalendarDate`, `addDays`, `compareDates`) |
+| `application/` | Puertos (`ports.ts`, `access-policy.ts`), `Actor` y un caso de uso por archivo. `testing/` (publicado como `@app/platform/application/testing`) tiene el falso en memoria, que respeta la entidad como el RLS, ayudas para sesiones (`fakeClock`, `plantActiveUser`) y el correo falso (`createFakeMailer`, `testMailContext`). `testing/activity-log-contract.ts` es la prueba de contrato del puerto `ActivityLog`, y `testing/reminder-subjects-contract.ts` la de `ReminderSubjects` (con su falso, `createFakeReminderSubjects`) |
+| `infrastructure/` | `platform.schema.ts` (doce tablas), `smtp-mailer.ts` (el único adaptador de `Mailer`), `drizzle-email-delivery-repository.ts`, `postgres-reminder-mail-queue.ts`, `drizzle-team-repository.ts`, `postgres-invitation-directory.ts`, `drizzle-reminder-repository.ts`, repositorios Drizzle, `drizzle-session-store.ts`, `drizzle-activity-log.ts`, `drizzle-idempotency-key-store.ts`, `postgres-identity-directory.ts`, `casl-access-policy.ts` y los adaptadores de plantillas sobre `@app/documents` y `@app/storage` |
 | `contracts/` | `platformCatalog`, los esquemas del equipo (`teamSchema`, `inviteMemberRequestSchema`…), `actorSchema` (Zod) y `ActorDto` inferido de él, `logoutResponseSchema`, `idempotencyKeyHeader` (`'idempotency-key'`), `formSchemaInputSchema` (forma del esquema de una plantilla) y los de recordatorios (`reminderSubjectParamsSchema`, `scheduleReminderRequestSchema`, `reminderSchema`, `reminderNoticeListSchema`) |
 
 `application/` no importa paquetes npm (regla `application-no-npm`): CASL y Drizzle solo viven en
@@ -42,6 +42,33 @@ persona. El porqué: `docs/diseno/017-F0-12-invitaciones-roles-equipo.md`.
 - **Límites**: entre 1 y 2 Jefes (activos más invitaciones vivas para el máximo). `TeamRepository.change`
   decide bajo un candado por entidad, así dos cambios simultáneos no los rompen.
 - **Rango**: nadie invita, asigna ni modifica un rol con capacidades que no tiene.
+
+## Correo
+
+Puerto `Mailer` con un solo adaptador SMTP (`nodemailer`, *timeouts* explícitos): Mailpit en desarrollo,
+Brevo en la beta; cambiar de proveedor es configuración. El porqué:
+`docs/diseno/019-F0-15-identidad-correo.md`.
+
+- **Texto plano y fijo** (`email-messages.ts`): ni el nombre del invitado ni nada que escriba quien
+  invita llega al mensaje. `productName`, la dirección de la app y la zona horaria entran como
+  `MailContext` desde la raíz de composición (`application` no importa `contracts`).
+- **Envío** (`email_deliveries`): estado de cada correo, sin dirección ni texto. `claim` inserta
+  `pending` o reclama uno `failed` o `pending` de más de 10 min; si no, responde el estado que hay, así
+  que un reintento o dos procesos a la vez no mandan dos correos. Las filas se van en cascada con su
+  invitación o su recordatorio.
+- **Invitación**: `inviteMember`, `inviteTenant` e `inviteHead` guardan la invitación y luego la
+  entregan (`deliverInvitation`, id del envío = id del usuario). El fallo del correo nunca la deshace:
+  la respuesta trae `emailStatus` (`sent` o `failed`) y `listTeam` lo muestra por invitado (`null` en
+  invitaciones anteriores a F0-15).
+- **Reenvío** (`resendInvitation`, `resendHeadInvitation` del operador): renueva los 7 días bajo el
+  candado del equipo (respeta el máximo de Jefes), deja `expired` los envíos anteriores y manda uno
+  nuevo. No antes de 60 s de un envío que no falló (`resend_too_soon`). Bitácora
+  `platform:invitation:resent`.
+- **Avisos de recordatorios** (`sendReminderEmails`, `pnpm reminders:send`): `list_due_reminders`
+  (`SECURITY DEFINER`, solo ids de usuarios activos) cruza entidades; lo demás se lee en cada entidad.
+  Un correo por (recordatorio, aviso, fecha): repetirlo no duplica y reintenta los fallidos;
+  reprogramar da avisos nuevos. No recibe correo quien está deshabilitado, no tiene correo o ya no ve
+  el objeto (`ReminderSubjects` decide otra vez, con el `Actor` de `actorOfUser`).
 
 ## Sesiones
 

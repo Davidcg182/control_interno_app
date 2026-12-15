@@ -23,7 +23,7 @@ async function setup() {
   const app = buildApp({
     config: { publicOrigin, cookieSecret: 's'.repeat(32), logLevel: 'info', trustProxy: false },
     identityProvider: identity.provider,
-    ...inMemoryDeps(team.platform, team.clock.now).deps,
+    ...inMemoryDeps(team.platform, team.clock.now, team.mailer.mailer).deps,
     logStream: new Writable({
       write(chunk: Buffer, _encoding, done) {
         logs.push(chunk.toString());
@@ -119,6 +119,7 @@ describe('GET /api/team', () => {
       ['Luis Pérez', 'invited'],
     ]);
     expect(body.roles.map((r) => r.name)).toEqual(['Jefe de Control', 'Auditor', 'Auxiliar']);
+    expect(body.members.map((m) => m.emailStatus)).toEqual([null, null, 'sent']);
   });
 
   it('answers 401 without a session and 403 without the capability', async () => {
@@ -144,7 +145,9 @@ describe('POST /api/team/invitations', () => {
     const retried = await s.invite({}, { key });
 
     expect(created.statusCode).toBe(201);
+    expect(created.json()).toEqual({ userId: userIdOf(created), emailStatus: 'sent' });
     expect(retried.json()).toEqual(created.json());
+    expect(s.team.mailer.sent).toHaveLength(1);
     expect(s.team.platform.store.users).toHaveLength(3);
     expect(problem(await s.invite({ name: 'Otro' }, { key }))).toEqual([
       422,
@@ -229,6 +232,81 @@ describe('POST /api/team/invitations', () => {
     }
 
     expect(problem(await s.invite({ email: 'once@itagui.gov.co' }))).toEqual([429, 'rate_limited']);
+  });
+});
+
+describe('POST /api/team/invitations/:userId/resend', () => {
+  const resend = (s: Setup, userId: string, options: { key?: string; cookie?: string } = {}) =>
+    s.send('POST', `/api/team/invitations/${userId}/resend`, {
+      ...(options.cookie === undefined ? {} : { cookie: options.cookie }),
+      headers: { 'idempotency-key': options.key ?? newId() },
+    });
+
+  it('keeps an invitation whose email failed, shows it and resends it once per key', async () => {
+    const s = await setup();
+    s.team.mailer.control.failing = 'mail_unavailable';
+    const created = await s.invite();
+    const userId = userIdOf(created);
+    s.team.mailer.control.failing = null;
+    const key = newId();
+
+    const failedTeam = teamSchema.parse((await s.send('GET', '/api/team')).json());
+    const resent = await resend(s, userId, { key });
+    const retried = await resend(s, userId, { key });
+
+    expect(created.json()).toEqual({ userId, emailStatus: 'failed' });
+    expect(failedTeam.members.find((m) => m.userId === userId)?.emailStatus).toBe('failed');
+    expect(resent.statusCode).toBe(201);
+    expect(resent.json()).toEqual({ userId, emailStatus: 'sent' });
+    expect(retried.json()).toEqual(resent.json());
+    expect(s.team.mailer.sent).toHaveLength(1);
+  });
+
+  it('answers 429 before 60 seconds of an email that went out', async () => {
+    const s = await setup();
+    const userId = userIdOf(await s.invite());
+
+    expect(problem(await resend(s, userId))).toEqual([429, 'resend_too_soon']);
+    s.team.clock.advanceMinutes(1);
+    expect((await resend(s, userId)).statusCode).toBe(201);
+  });
+
+  it('answers 403 without the capability, 404 to a member or an unknown id', async () => {
+    const s = await setup();
+    const userId = userIdOf(await s.invite());
+    s.team.clock.advanceMinutes(1);
+
+    expect(problem(await resend(s, userId, { cookie: s.anaCookie }))).toEqual([403, 'forbidden']);
+    expect(problem(await resend(s, s.ana.userId))).toEqual([404, 'not_found']);
+    expect(problem(await resend(s, newId()))).toEqual([404, 'not_found']);
+  });
+
+  it('requires the Idempotency-Key and the own origin', async () => {
+    const s = await setup();
+    const userId = userIdOf(await s.invite());
+    const url = `/api/team/invitations/${userId}/resend`;
+
+    expect(problem(await s.send('POST', url))).toEqual([400, 'validation_failed']);
+    expect(
+      problem(
+        await s.app.inject({
+          method: 'POST',
+          url,
+          headers: { cookie: await s.signIn('jefe'), 'idempotency-key': newId() },
+        }),
+      ),
+    ).toEqual([403, 'forbidden_origin']);
+  });
+
+  it('keeps addresses and email texts out of the logs', async () => {
+    const s = await setup();
+    const userId = userIdOf(await s.invite());
+    s.team.clock.advanceMinutes(1);
+    await resend(s, userId);
+
+    const logs = s.logs.join('');
+    expect(logs).not.toContain('luis@itagui.gov.co');
+    expect(logs).not.toContain('Invitación');
   });
 });
 

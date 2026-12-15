@@ -1,3 +1,4 @@
+import { productName } from '@app/platform/contracts';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { z } from 'zod';
 import { isUnauthorized } from '@/api/client';
@@ -49,7 +50,7 @@ function SignInPage() {
     <main className="flex min-h-svh items-center justify-center p-4">
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <CardTitle>Control Interno</CardTitle>
+          <CardTitle>{productName}</CardTitle>
           <CardDescription>Plataforma de gestión de control interno</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">

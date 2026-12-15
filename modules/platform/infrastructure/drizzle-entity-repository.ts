@@ -30,5 +30,13 @@ export function createDrizzleEntityRepository(db: Database): EntityRepository {
           .where(eq(entities.entityId, entityId));
         return rows.length > 0;
       }),
+    nameOf: (entityId) =>
+      withEntityContext(db, entityId, async (tx) => {
+        const [row] = await tx
+          .select({ name: entities.name })
+          .from(entities)
+          .where(eq(entities.entityId, entityId));
+        return row?.name ?? null;
+      }),
   };
 }

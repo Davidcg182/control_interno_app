@@ -38,6 +38,11 @@ async function apply(tx: EntityTransaction, entityId: string, change: TeamChange
     await tx.insert(userRoles).values({ entityId, userId: change.userId, roleId: change.roleId });
   } else if (change.kind === 'set_status') {
     await tx.update(users).set({ status: change.status }).where(theUser(entityId, change.userId));
+  } else if (change.kind === 'renew') {
+    await tx
+      .update(users)
+      .set({ invitationExpiresAt: change.expiresAt })
+      .where(and(theUser(entityId, change.userId), eq(users.status, 'invited')));
   } else if (change.kind === 'revoke') {
     await tx
       .delete(userRoles)

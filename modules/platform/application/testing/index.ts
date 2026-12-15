@@ -1,5 +1,5 @@
 export { auditorTemplate, testCatalogs, testRoleTemplates } from './catalogs.ts';
-export { createTeamFixture, days, type TeamFixture } from './team-fixture.ts';
+export { createTeamFixture, days, type TeamFixture, testMailContext } from './team-fixture.ts';
 export {
   auditorRoleOf,
   createInMemoryPlatform,
@@ -17,3 +17,4 @@ export {
   describeReminderSubjectsContract,
   type ReminderSubjectsContractSetup,
 } from './reminder-subjects-contract.ts';
+export { createFakeMailer, type FakeMailer } from './fake-mailer.ts';

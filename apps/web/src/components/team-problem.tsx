@@ -7,6 +7,7 @@ const messages: Record<string, string> = {
   last_admin_required: 'Debe haber al menos un jefe de control.',
   cannot_grant_role: 'No puedes asignar un rol con permisos que no tienes.',
   validation_failed: 'Revisa el nombre, el correo y el rol.',
+  resend_too_soon: 'La invitación se envió hace menos de un minuto. Espera para reenviarla.',
 };
 
 const dateFormat = new Intl.DateTimeFormat('es-CO', { dateStyle: 'long' });

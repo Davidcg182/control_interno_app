@@ -21,20 +21,31 @@ import {
   listActiveMembers,
   listReminderNotices,
   listTeam,
+  type Mailer,
   recordActivity,
+  resendInvitation,
   resumeSession,
   revokeInvitation,
   scheduleReminder,
   setMemberStatus,
   startSession,
 } from '@app/platform/application';
-import { type InMemoryPlatform, testCatalogs } from '@app/platform/application/testing';
+import {
+  createFakeMailer,
+  type InMemoryPlatform,
+  testCatalogs,
+  testMailContext,
+} from '@app/platform/application/testing';
 import type { AppDeps } from '../app.ts';
 import { auditTeamDirectoryOf, entityTimeZone, reminderSubjectsOf } from '../composition-root.ts';
 import { todayIn } from '../today-in.ts';
 
 // Wires the in-memory fakes the way composition-root.ts wires the adapters.
-export function inMemoryDeps(platform: InMemoryPlatform, now: () => Date) {
+export function inMemoryDeps(
+  platform: InMemoryPlatform,
+  now: () => Date,
+  mailer: Mailer = createFakeMailer().mailer,
+) {
   const sessionDeps = { ...platform, catalogs: testCatalogs, now };
   const accessPolicy: AccessPolicy = {
     can: (actor, capability) => actor.capabilities.includes(capability),
@@ -69,13 +80,20 @@ export function inMemoryDeps(platform: InMemoryPlatform, now: () => Date) {
     subjects: reminderSubjectsOf(auditUseCases),
     today: todayIn(entityTimeZone, now),
   };
-  const teamDeps = { ...platform, catalogs: testCatalogs, policy: accessPolicy, now };
+  const teamDeps = {
+    ...platform,
+    catalogs: testCatalogs,
+    policy: accessPolicy,
+    mail: { mailer, ...testMailContext },
+    now,
+  };
   const deps = {
     team: {
       claimIdempotencyKey: (input) =>
         claimIdempotencyKey({ keys: platform.idempotencyKeys }, input),
       listTeam: (input) => listTeam(teamDeps, input),
       inviteMember: (input) => inviteMember(teamDeps, input),
+      resendInvitation: (input) => resendInvitation(teamDeps, input),
       revokeInvitation: (input) => revokeInvitation(teamDeps, input),
       changeMemberRole: (input) => changeMemberRole(teamDeps, input),
       setMemberStatus: (input) => setMemberStatus(teamDeps, input),

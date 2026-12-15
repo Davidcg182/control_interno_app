@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { emailStatuses } from '../domain/email-delivery.ts';
 import { formFieldKinds } from '../domain/form-schema.ts';
 import {
   earlyNoticeDayOptions,
@@ -7,6 +8,7 @@ import {
 } from '../domain/reminder.ts';
 import {
   earlyNoticeDaysSchema,
+  emailStatusSchema,
   formFieldKindSchema,
   formSchemaInputSchema,
   reminderNoticeSchema,
@@ -15,6 +17,10 @@ import {
 } from './index.ts';
 
 describe('platform contracts', () => {
+  it('lists the same email statuses as the domain', () => {
+    expect(emailStatusSchema.options).toEqual([...emailStatuses]);
+  });
+
   it('lists the same form field kinds as the domain', () => {
     expect(formFieldKindSchema.options).toEqual([...formFieldKinds]);
   });
