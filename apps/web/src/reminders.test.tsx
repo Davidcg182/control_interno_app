@@ -147,15 +147,15 @@ describe('reminder dialog', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Programar recordatorio' }));
     const dialog = await screen.findByRole('dialog');
-    await user.type(within(dialog).getByLabelText('Fecha'), '2026-12-15');
+    await user.type(within(dialog).getByLabelText('Fecha'), '2099-12-15');
     await user.click(within(dialog).getByLabelText('2 días antes'));
     await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
 
     expect(
-      await screen.findByRole('button', { name: 'Recordatorio: vence el 15 de diciembre de 2026' }),
+      await screen.findByRole('button', { name: 'Recordatorio: vence el 15 de diciembre de 2099' }),
     ).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(sent).toEqual([{ dueOn: '2026-12-15', earlyNoticeDays: 2 }]);
+    expect(sent).toEqual([{ dueOn: '2099-12-15', earlyNoticeDays: 2 }]);
   });
 
   it('explains the error when the API rejects the date', async () => {
@@ -166,7 +166,7 @@ describe('reminder dialog', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Programar recordatorio' }));
     const dialog = await screen.findByRole('dialog');
-    await user.type(within(dialog).getByLabelText('Fecha'), '2026-12-15');
+    await user.type(within(dialog).getByLabelText('Fecha'), '2099-12-15');
     await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
 
     expect(await within(dialog).findByText('La fecha debe ser posterior a hoy.')).toBeTruthy();
