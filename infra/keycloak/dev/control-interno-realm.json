@@ -45,13 +45,13 @@
       "frontchannelLogout": true,
       "fullScopeAllowed": false,
       "redirectUris": [
-        "http://localhost:3000/api/auth/callback",
+        "http://localhost:3100/api/auth/callback",
         "http://localhost:5173/api/auth/callback"
       ],
       "webOrigins": [],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:3000/##http://localhost:5173/##http://localhost:5173/?login_error=not_registered##http://localhost:5173/?login_error=email_not_verified"
+        "post.logout.redirect.uris": "http://localhost:3100/##http://localhost:5173/##http://localhost:5173/?login_error=not_registered##http://localhost:5173/?login_error=email_not_verified"
       }
     }
   ],

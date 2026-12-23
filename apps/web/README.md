@@ -72,7 +72,7 @@ Las tres rutas de `/audits` pintan "Sin acceso" si `audits` no está en `actor.m
 ## Desarrollo
 
 `pnpm dev:web` (desde la raíz) sirve `http://localhost:5173` y reenvía `/api/*` a la API
-(`127.0.0.1:3000`) sin `changeOrigin`, para que el `Origin` del navegador llegue intacto a la
+(`127.0.0.1:3100`) sin `changeOrigin`, para que el `Origin` del navegador llegue intacto a la
 verificación CSRF. `PUBLIC_ORIGIN` debe ser `http://localhost:5173`. Componentes nuevos de shadcn:
 `pnpm dlx shadcn@4.23.1 add <componente>` dentro de `apps/web`.
 

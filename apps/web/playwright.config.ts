@@ -16,7 +16,7 @@ export default defineConfig({
     {
       command: 'pnpm dev:api',
       cwd: '../..',
-      url: 'http://127.0.0.1:3000/health',
+      url: 'http://127.0.0.1:3100/health',
       reuseExistingServer: true,
     },
     { command: 'pnpm dev', url: webOrigin, reuseExistingServer: true },

@@ -34,7 +34,7 @@ const environmentSchema = z.object({
     .int('must be a port number')
     .min(1, 'must be a port number')
     .max(65_535, 'must be a port number')
-    .default(3000),
+    .default(3100),
   LOG_LEVEL: z
     .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace'], {
       error: 'must be one of fatal, error, warn, info, debug, trace',

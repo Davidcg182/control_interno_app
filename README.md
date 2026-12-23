@@ -22,7 +22,7 @@ cp .env.example .env    # y cambia las contraseñas y secretos de ejemplo
 pnpm dev:up             # Postgres 18 + pgvector (127.0.0.1:5432) y Keycloak (127.0.0.1:8080)
 pnpm db:setup           # rol de aplicación, migraciones y verificación de roles
 pnpm db:seed            # entidad de desarrollo con el rol "Auditor" y el usuario ficticio auditor
-pnpm dev:api            # API en http://localhost:3000, se reinicia al guardar
+pnpm dev:api            # API en http://localhost:3100, se reinicia al guardar
 pnpm dev:web            # web en http://localhost:5173; reenvía /api/* a la API
 ```
 

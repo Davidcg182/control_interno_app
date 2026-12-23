@@ -23,6 +23,6 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     // No changeOrigin: the API checks the browser's Origin header for CSRF and must see it intact.
-    proxy: { '/api': { target: 'http://127.0.0.1:3000' } },
+    proxy: { '/api': { target: 'http://127.0.0.1:3100' } },
   },
 });

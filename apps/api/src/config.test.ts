@@ -27,7 +27,7 @@ describe('loadConfig', () => {
       publicOrigin: valid.PUBLIC_ORIGIN,
       cookieSecret: valid.COOKIE_SECRET,
       host: '127.0.0.1',
-      port: 3000,
+      port: 3100,
       logLevel: 'info',
       trustProxy: false,
     });
