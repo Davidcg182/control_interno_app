@@ -4,9 +4,10 @@ import { createRole } from '../create-role.ts';
 import { provisionEntity } from '../provision-entity.ts';
 import { registerUser } from '../register-user.ts';
 import { resolveActor } from '../resolve-actor.ts';
-import { testCatalogs, testRoleTemplates } from './catalogs.ts';
+import { operatorTemplate, testCatalogs, testRoleTemplates } from './catalogs.ts';
 import { createFakeMailer } from './fake-mailer.ts';
 import { createInMemoryPlatform } from './in-memory-platform.ts';
+import { plantOperator } from './operator-fixture.ts';
 import { fakeClock, testIssuer } from './sessions.ts';
 
 export const testMailContext = {
@@ -30,6 +31,7 @@ export function createTeamFixture() {
     mail: { mailer: mailer.mailer, ...testMailContext },
     catalogs: testCatalogs,
     defaultRoles: testRoleTemplates,
+    operatorRole: operatorTemplate,
     policy,
     now: clock.now,
   };
@@ -83,6 +85,7 @@ export function createTeamFixture() {
     plantTeamEntity,
     plantMember,
     plantCustomMember,
+    plantOperator: () => plantOperator(deps, 'operador'),
     roleIdOf,
     userOf,
     actions,

@@ -1,6 +1,11 @@
 import { ownerPool, runtimeDatabase } from '@app/database/testing';
 import { afterAll, describe, expect, it } from 'vitest';
-import { developmentEntityId, developmentUsers, seedDevelopment } from './seed.ts';
+import {
+  developmentEntityId,
+  developmentOperator,
+  developmentUsers,
+  seedDevelopment,
+} from './seed.ts';
 
 const issuer = 'http://localhost:8080/realms/control-interno';
 const { db, close } = runtimeDatabase();
@@ -61,5 +66,23 @@ describe('development seed', () => {
         role,
       })),
     );
+  });
+
+  it('registers the operator in the internal entity, apart from the development one', async () => {
+    await seedDevelopment(db, issuer);
+    const second = await seedDevelopment(db, issuer);
+
+    expect(second.operator).toBe('already_present');
+    const { rows } = await owner.query(
+      `select e.name, u.status, i.issuer, r.name as role
+         from users u
+         join entities e on e.entity_id = u.entity_id
+         join external_identities i on i.user_id = u.id
+         join user_roles ur on ur.user_id = u.id
+         join roles r on r.id = ur.role_id
+        where i.subject = $1`,
+      [developmentOperator.subject],
+    );
+    expect(rows).toEqual([{ name: 'Plataforma', status: 'active', issuer, role: 'Operador' }]);
   });
 });

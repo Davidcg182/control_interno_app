@@ -1,4 +1,4 @@
-export { auditorTemplate, testCatalogs, testRoleTemplates } from './catalogs.ts';
+export { auditorTemplate, operatorTemplate, testCatalogs, testRoleTemplates } from './catalogs.ts';
 export { createTeamFixture, days, type TeamFixture, testMailContext } from './team-fixture.ts';
 export {
   auditorRoleOf,
@@ -18,3 +18,4 @@ export {
   type ReminderSubjectsContractSetup,
 } from './reminder-subjects-contract.ts';
 export { createFakeMailer, type FakeMailer } from './fake-mailer.ts';
+export { plantOperator } from './operator-fixture.ts';

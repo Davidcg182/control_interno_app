@@ -1,5 +1,6 @@
 import { newId } from '@app/kernel/id';
 import { describe, expect, it } from 'vitest';
+import { operatorEntityId } from '../domain/operator.ts';
 import { inviteMember } from './invite-member.ts';
 import { resendHeadInvitation, resendInvitation } from './resend-invitation.ts';
 import { createTeamFixture, days } from './testing/team-fixture.ts';
@@ -143,33 +144,82 @@ describe('resendInvitation', () => {
 });
 
 describe('resendHeadInvitation', () => {
-  it('lets the operator resend the invitation of a head of control by email', async () => {
-    const { team, entityId, invite } = await setup();
+  const setupHead = async () => {
+    const base = await setup();
+    const operator = await base.team.plantOperator();
+    const resendHead = (
+      userId: string,
+      overrides: Partial<Parameters<typeof resendHeadInvitation>[1]> = {},
+    ) =>
+      resendHeadInvitation(base.team.deps, {
+        actor: operator,
+        entityId: base.entityId,
+        userId,
+        deliveryId: newId(),
+        ...overrides,
+      });
+    return { ...base, operator, resendHead };
+  };
+
+  it('renews the invitation, emails it again and records it in the internal entity', async () => {
+    const { team, operator, invite, resendHead, deliveriesOf } = await setupHead();
     const userId = await invite('Jefe de Control', 'marta@itagui.gov.co');
     team.clock.advanceMinutes(1);
+    const deliveryId = newId();
 
-    const result = await resendHeadInvitation(team.deps, {
-      entityId,
-      email: ' MARTA@itagui.gov.co ',
-    });
+    const result = await resendHead(userId, { deliveryId, correlationId: 'req-0123456789' });
 
     expect(result).toEqual({ ok: true, value: { userId, emailStatus: 'sent' } });
-    expect(team.mailer.sent.map((email) => email.to)).toEqual([
-      'marta@itagui.gov.co',
-      'marta@itagui.gov.co',
+    expect(deliveriesOf(userId)).toEqual([
+      [userId, 'expired'],
+      [deliveryId, 'sent'],
     ]);
+    expect(team.platform.store.activityEntries.at(-1)).toMatchObject({
+      id: deliveryId,
+      entityId: operatorEntityId,
+      recordedBy: operator.userId,
+      action: 'operator:invitation:resent',
+      subject: { type: 'user', id: userId },
+      correlationId: 'req-0123456789',
+    });
   });
 
-  it('only resends a pending head of control of that entity', async () => {
-    const { team, entityId, invite } = await setup();
-    await invite('Auditor', 'luis@itagui.gov.co');
+  it('repeats a request without a second email, and waits 60 seconds for another one', async () => {
+    const { team, invite, resendHead } = await setupHead();
+    const userId = await invite('Jefe de Control', 'marta@itagui.gov.co');
+    expect(await resendHead(userId)).toEqual({ ok: false, error: 'resend_too_soon' });
+    team.clock.advanceMinutes(1);
+    const deliveryId = newId();
+    const first = await resendHead(userId, { deliveryId });
+
+    expect(await resendHead(userId, { deliveryId })).toEqual(first);
+    expect(team.mailer.sent).toHaveLength(2);
+  });
+
+  it('only reaches a pending head of control', async () => {
+    const { team, head, invite, resendHead } = await setupHead();
+    const auditorId = await invite('Auditor', 'luis@itagui.gov.co');
     team.clock.advanceMinutes(1);
 
-    expect(
-      await resendHeadInvitation(team.deps, { entityId, email: 'luis@itagui.gov.co' }),
-    ).toEqual({ ok: false, error: 'not_found' });
-    expect(
-      await resendHeadInvitation(team.deps, { entityId: newId(), email: 'luis@itagui.gov.co' }),
-    ).toEqual({ ok: false, error: 'not_found' });
+    expect(await resendHead(auditorId)).toEqual({ ok: false, error: 'not_found' });
+    expect(await resendHead(head.userId)).toEqual({ ok: false, error: 'not_found' });
+    expect(team.mailer.sent).toHaveLength(1);
+  });
+
+  it.each([
+    ['does not exist', newId()],
+    ['is the internal one', operatorEntityId],
+  ])('does not know an entity that %s', async (_case, entityId) => {
+    const { invite, resendHead } = await setupHead();
+    const userId = await invite('Jefe de Control', 'marta@itagui.gov.co');
+
+    expect(await resendHead(userId, { entityId })).toEqual({ ok: false, error: 'unknown_entity' });
+  });
+
+  it('forbids a head of control', async () => {
+    const { head, invite, resendHead } = await setupHead();
+    const userId = await invite('Jefe de Control', 'marta@itagui.gov.co');
+
+    expect(await resendHead(userId, { actor: head })).toEqual({ ok: false, error: 'forbidden' });
   });
 });

@@ -18,6 +18,7 @@ export function createDrizzleEntityRepository(db: Database): EntityRepository {
         });
         return ok(undefined);
       } catch (error) {
+        if (isUniqueViolation(error, 'entities_pkey')) return err('already_provisioned');
         if (isUniqueViolation(error, 'users_email_unique')) return err('email_already_registered');
         throw error;
       }

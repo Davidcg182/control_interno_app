@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
+import { Route as AuthenticatedEntitiesRouteImport } from './routes/_authenticated/entities'
 import { Route as AuthenticatedHomeRouteImport } from './routes/_authenticated/home'
 import { Route as AuthenticatedTeamRouteImport } from './routes/_authenticated/team'
 import { Route as AuthenticatedAuditsIndexRouteImport } from './routes/_authenticated/audits/index'
@@ -25,6 +26,11 @@ const IndexRoute = IndexRouteImport.update({
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
   id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedEntitiesRoute = AuthenticatedEntitiesRouteImport.update({
+  id: '/entities',
+  path: '/entities',
+  getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedHomeRoute = AuthenticatedHomeRouteImport.update({
   id: '/home',
@@ -56,6 +62,7 @@ const AuthenticatedAuditsNewRoute = AuthenticatedAuditsNewRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/entities': typeof AuthenticatedEntitiesRoute
   '/home': typeof AuthenticatedHomeRoute
   '/team': typeof AuthenticatedTeamRoute
   '/audits/$auditId': typeof AuthenticatedAuditsAuditIdRoute
@@ -64,6 +71,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/entities': typeof AuthenticatedEntitiesRoute
   '/home': typeof AuthenticatedHomeRoute
   '/team': typeof AuthenticatedTeamRoute
   '/audits/$auditId': typeof AuthenticatedAuditsAuditIdRoute
@@ -74,6 +82,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteWithChildren
+  '/_authenticated/entities': typeof AuthenticatedEntitiesRoute
   '/_authenticated/home': typeof AuthenticatedHomeRoute
   '/_authenticated/team': typeof AuthenticatedTeamRoute
   '/_authenticated/audits/$auditId': typeof AuthenticatedAuditsAuditIdRoute
@@ -83,13 +92,27 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/home' | '/team' | '/audits/$auditId' | '/audits/new' | '/audits/'
+    | '/'
+    | '/entities'
+    | '/home'
+    | '/team'
+    | '/audits/$auditId'
+    | '/audits/new'
+    | '/audits/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/home' | '/team' | '/audits/$auditId' | '/audits/new' | '/audits'
+  to:
+    | '/'
+    | '/entities'
+    | '/home'
+    | '/team'
+    | '/audits/$auditId'
+    | '/audits/new'
+    | '/audits'
   id:
     | '__root__'
     | '/'
     | '/_authenticated'
+    | '/_authenticated/entities'
     | '/_authenticated/home'
     | '/_authenticated/team'
     | '/_authenticated/audits/$auditId'
@@ -117,6 +140,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/'
       preLoaderRoute: typeof AuthenticatedRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/entities': {
+      id: '/_authenticated/entities'
+      path: '/entities'
+      fullPath: '/entities'
+      preLoaderRoute: typeof AuthenticatedEntitiesRouteImport
+      parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/home': {
       id: '/_authenticated/home'
@@ -157,6 +187,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedRouteChildren {
+  AuthenticatedEntitiesRoute: typeof AuthenticatedEntitiesRoute
   AuthenticatedHomeRoute: typeof AuthenticatedHomeRoute
   AuthenticatedTeamRoute: typeof AuthenticatedTeamRoute
   AuthenticatedAuditsAuditIdRoute: typeof AuthenticatedAuditsAuditIdRoute
@@ -165,6 +196,7 @@ interface AuthenticatedRouteChildren {
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
+  AuthenticatedEntitiesRoute: AuthenticatedEntitiesRoute,
   AuthenticatedHomeRoute: AuthenticatedHomeRoute,
   AuthenticatedTeamRoute: AuthenticatedTeamRoute,
   AuthenticatedAuditsAuditIdRoute: AuthenticatedAuditsAuditIdRoute,

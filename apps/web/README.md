@@ -27,11 +27,13 @@ las reglas de seguridad: `docs/diseno/000-D0-6-seguridad-base.md`.
 | `src/api/client.ts` | `getJson` / `postJson` / `putJson(path, schema, { body?, headers? })` y `deleteResource(path)` (espera 204) del mismo origen (cuerpo JSON con `content-type: application/json`) y `ApiProblem` (`status`, `code`, `correlationId` de la cabecera `x-correlation-id` y `extensions`, los demás miembros del problema) |
 | `src/api/audits.ts` | `auditsQueryOptions`, `auditQueryOptions(id)` (sin consultas al enfocar la ventana), `createAudit(title, idempotencyKey)`, los participantes (`auditParticipantsQueryOptions`, `addParticipant`, `removeParticipant`) y las etiquetas en español del tipo y del papel |
 | `src/api/team.ts` | `teamQueryOptions`, `inviteMember`, `revokeInvitation`, `changeMemberRole`, `setMemberStatus` y `memberStateLabel` |
+| `src/api/entities.ts` | `entitiesQueryOptions`, `inviteEntity`, `inviteHead`, `resendHeadInvitation`, `revokeHeadInvitation` (operador) |
+| `src/api/use-attempt-key.ts` | `useAttemptKey()`: la misma `Idempotency-Key` al reintentar los mismos datos, otra si cambian |
 | `src/api/reminders.ts` | `reminderNoticesQueryOptions` (clave `['reminders']`, sin consultas en bucle ni al enfocar), `reminderQueryOptions(subject)` (un 404 es `null`), `scheduleReminder`, `completeReminder`, `formatDueOn` (en UTC, para que la fecha no se corra un día) y `noticeText` |
 | `src/api/session.ts` | `meQueryOptions` (`GET /api/me`, sin consultas en bucle ni al enfocar la ventana), `useActor()` y `logout()` |
 | `src/routes/` | Rutas por archivo; el plugin genera `src/routeTree.gen.ts` (versionado, fuera de ESLint y Prettier) |
 | `src/modules/registry.ts` | `moduleRegistry`: clave del módulo → etiqueta, ícono y ruta |
-| `src/components/` | Marco (`AppShell`, `ModuleNav`, `ReminderBell`, `LogoutButton`), `ReminderDialog`, `AuditParticipants`, `TeamProblem`, `NoAccess`, `SessionError`; `ui/` son los de shadcn |
+| `src/components/` | Marco (`AppShell`, `ModuleNav`, `ReminderBell`, `LogoutButton`), `ReminderDialog`, `AuditParticipants`, `TeamProblem`, `InvitationEmailStatus`, `NoAccess`, `SessionError`; `ui/` son los de shadcn |
 | `e2e/` | Playwright contra Keycloak, Postgres, API y Vite reales (`pnpm e2e`) |
 
 ## Rutas
@@ -45,6 +47,7 @@ las reglas de seguridad: `docs/diseno/000-D0-6-seguridad-base.md`.
 | `/audits/new` | Campo "Título" y "Crear auditoría". Cada intento lleva una `Idempotency-Key` (`crypto.randomUUID()`): "Reintentar" reenvía la misma clave; otro título, otra. Al crear, siembra el detalle en la caché, descarta la lista (para no mostrar una copia sin la auditoría nueva) y navega al detalle |
 | `/audits/$auditId` | Título, tipo, papel del actor y fecha; un 404 muestra "No encontramos esta auditoría.". Botón "Programar recordatorio" o "Recordatorio: vence el …", que abre `ReminderDialog`; lista de participantes y, para quien puede compartir, agregar y quitar. Quien solo lee ve "No participas" |
 | `/team` | "Equipo": invitar (con la pista del correo oficial), miembros e invitaciones, cambiar rol, anular, deshabilitar y reactivar. Cada control sale solo con su capacidad; "Sin acceso" sin el módulo `platform` |
+| `/entities` | "Entidades" (operador): invitar una entidad con su primer Jefe; por entidad, sus Jefes con el estado de la invitación y del correo, invitar otro Jefe, reenviar y anular. "Sin acceso" sin el módulo `operator` |
 
 Las tres rutas de `/audits` pintan "Sin acceso" si `audits` no está en `actor.modules`.
 
@@ -75,13 +78,13 @@ verificación CSRF. `PUBLIC_ORIGIN` debe ser `http://localhost:5173`. Componente
 
 ## Probar
 
-- `src/app.test.tsx`, `src/audits.test.tsx`, `src/reminders.test.tsx` y `src/team.test.tsx` (proyecto `web` de Vitest, jsdom): monta el router real con
+- `src/app.test.tsx`, `src/audits.test.tsx`, `src/reminders.test.tsx`, `src/team.test.tsx` y `src/entities.test.tsx` (proyecto `web` de Vitest, jsdom): monta el router real con
   `createMemoryHistory` y responde la API con MSW (`src/test/setup.ts`, `server.use(...)` en cada
   prueba; `GET /api/reminders` responde `{ notices: [] }` por defecto). Se prueba lo que el usuario ve y la solicitud que salió, no los componentes internos.
 - `pnpm e2e`: el recorrido de sesión (`e2e/session.spec.ts`) el de crear una auditoría vacía
   (`e2e/audits.spec.ts`, criterio de salida de la Fase 0) y el de programar un recordatorio y marcarlo
   como hecho desde la campana (`e2e/reminders.spec.ts`) y el del equipo: invitar, compartir y
-  no registrado (`e2e/team.spec.ts`), con Keycloak real. Antes: `pnpm dev:up && pnpm db:setup &&
+  no registrado (`e2e/team.spec.ts`) y el del operador (`e2e/operator.spec.ts`), con Keycloak real. Antes: `pnpm dev:up && pnpm db:setup &&
   pnpm db:seed` y, una vez, `pnpm --filter @app/web exec playwright install chromium`. Levanta la
   API y Vite si no están arriba. Lee `KEYCLOAK_AUDITOR_PASSWORD` del `.env`. No corre en
   `pnpm check` ni en la integración continua (necesita Keycloak).

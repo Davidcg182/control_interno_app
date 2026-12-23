@@ -1,11 +1,10 @@
-import { newId } from '@app/kernel/id';
 import { err, ok, type Result } from '@app/kernel/result';
 import { canResend, type EmailStatus } from '../domain/email-delivery.ts';
-import { EmailAddress } from '../domain/email-address.ts';
 import { invitationExpiry } from '../domain/invitation.ts';
-import { adminCapability, canGrant, checkAdminLimits } from '../domain/team.ts';
+import { canGrant, checkAdminLimits } from '../domain/team.ts';
 import type { Actor } from './actor.ts';
 import { deliverInvitation } from './deliver-invitation.ts';
+import { isOperableEntity, pendingHeadIn, recordOperatorActivity } from './operator-support.ts';
 import type { TeamMember, TeamRole } from './ports.ts';
 import { recordActivity } from './record-activity.ts';
 import {
@@ -16,7 +15,7 @@ import {
   type TeamDeps,
 } from './team-support.ts';
 
-type ResendDeps = Omit<TeamDeps, 'policy' | 'activityLog' | 'invitations'>;
+export type ResendDeps = Omit<TeamDeps, 'policy' | 'activityLog' | 'invitations'>;
 
 export type ResendResult = Result<
   { userId: string; emailStatus: EmailStatus },
@@ -44,7 +43,7 @@ async function renew(deps: ResendDeps, entityId: string, userId: string, roles: 
 
 // There is one live invitation per person: resending renews it and replaces its earlier emails.
 // A retried request (same delivery id) only reports what its first attempt left.
-async function resend(
+export async function resend(
   deps: ResendDeps,
   input: { entityId: string; member: TeamMember; roles: TeamRole[]; deliveryId: string },
   record: () => Promise<void>,
@@ -91,21 +90,30 @@ export async function resendInvitation(
   );
 }
 
-// Operator only (pnpm tenant:invite --resend): the pending head of control with that email.
+// The operator's way in: only a pending head of control, in an entity that is not their own.
 export async function resendHeadInvitation(
-  deps: ResendDeps,
-  input: { entityId: string; email: string },
-): Promise<ResendResult | Result<never, 'invalid_email'>> {
-  const { entityId } = input;
-  const email = EmailAddress.parse(input.email);
-  if (!email.ok) return email;
+  deps: TeamDeps,
+  input: {
+    actor: Actor;
+    entityId: string;
+    userId: string;
+    deliveryId: string;
+    correlationId?: string;
+  },
+): Promise<ResendResult | Result<never, 'forbidden' | 'unknown_entity'>> {
+  const { actor, entityId, userId, deliveryId, correlationId } = input;
+  if (!deps.policy.can(actor, 'operator:head:invite')) return err('forbidden');
+  if (!(await isOperableEntity(deps, entityId))) return err('unknown_entity');
   const roles = await catalogedRoles(deps, entityId);
-  const member = (await deps.team.list(entityId)).find(
-    (m) =>
-      m.email === email.value.value &&
-      m.status === 'invited' &&
-      capabilitiesOfRole(roles, m.roleId).includes(adminCapability),
-  );
+  const member = pendingHeadIn(await deps.team.list(entityId), roles, userId);
   if (!member) return err('not_found');
-  return resend(deps, { entityId, member, roles, deliveryId: newId() }, () => Promise.resolve());
+  return resend(deps, { entityId, member, roles, deliveryId }, () =>
+    recordOperatorActivity(deps, {
+      id: deliveryId,
+      actor,
+      action: 'operator:invitation:resent',
+      subject: { type: 'user', id: userId },
+      correlationId,
+    }),
+  );
 }

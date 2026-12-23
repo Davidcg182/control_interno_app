@@ -17,14 +17,19 @@ import {
   completeReminder,
   endSession,
   getReminder,
+  inviteHead,
   inviteMember,
+  inviteTenant,
   listActiveMembers,
+  listEntities,
   listReminderNotices,
   listTeam,
   type Mailer,
   recordActivity,
+  resendHeadInvitation,
   resendInvitation,
   resumeSession,
+  revokeHeadInvitation,
   revokeInvitation,
   scheduleReminder,
   setMemberStatus,
@@ -35,6 +40,7 @@ import {
   type InMemoryPlatform,
   testCatalogs,
   testMailContext,
+  testRoleTemplates,
 } from '@app/platform/application/testing';
 import type { AppDeps } from '../app.ts';
 import { auditTeamDirectoryOf, entityTimeZone, reminderSubjectsOf } from '../composition-root.ts';
@@ -87,7 +93,17 @@ export function inMemoryDeps(
     mail: { mailer, ...testMailContext },
     now,
   };
+  const operatorDeps = { ...teamDeps, defaultRoles: testRoleTemplates };
   const deps = {
+    operator: {
+      claimIdempotencyKey: (input) =>
+        claimIdempotencyKey({ keys: platform.idempotencyKeys }, input),
+      listEntities: (input) => listEntities(teamDeps, input),
+      inviteTenant: (input) => inviteTenant(operatorDeps, input),
+      inviteHead: (input) => inviteHead(teamDeps, input),
+      resendHeadInvitation: (input) => resendHeadInvitation(teamDeps, input),
+      revokeHeadInvitation: (input) => revokeHeadInvitation(teamDeps, input),
+    },
     team: {
       claimIdempotencyKey: (input) =>
         claimIdempotencyKey({ keys: platform.idempotencyKeys }, input),
@@ -112,6 +128,9 @@ export function inMemoryDeps(
       completeReminder: (input) => completeReminder(reminderDeps, input),
       listReminderNotices: (input) => listReminderNotices(reminderDeps, input),
     },
-  } satisfies Pick<AppDeps, 'sessions' | 'accessPolicy' | 'audits' | 'reminders' | 'team'>;
+  } satisfies Pick<
+    AppDeps,
+    'sessions' | 'accessPolicy' | 'audits' | 'reminders' | 'team' | 'operator'
+  >;
   return { deps, auditStore: fakeAudits.store };
 }

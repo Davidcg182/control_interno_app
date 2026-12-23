@@ -65,3 +65,5 @@ Con el despliegue, **antes de entregar la Fase 1**:
   `<meta>` de CSP no sirve: no admite `frame-ancestors`.
 - `/api/*` servido bajo el mismo dominio que la web (como el proxy de Vite en desarrollo), para
   conservar la cookie `SameSite=Strict` y el chequeo de `Origin` sin CORS.
+- Segundo factor del operador (F0-16): hoy entra solo con contraseña. Con él, comprobar cómo informa
+  ZITADEL el segundo factor en el ID token (`amr`).

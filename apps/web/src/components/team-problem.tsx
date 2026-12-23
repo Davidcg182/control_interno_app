@@ -6,7 +6,7 @@ const messages: Record<string, string> = {
   admin_limit_reached: 'Una entidad tiene como máximo dos jefes de control.',
   last_admin_required: 'Debe haber al menos un jefe de control.',
   cannot_grant_role: 'No puedes asignar un rol con permisos que no tienes.',
-  validation_failed: 'Revisa el nombre, el correo y el rol.',
+  validation_failed: 'Revisa los datos del formulario.',
   resend_too_soon: 'La invitación se envió hace menos de un minuto. Espera para reenviarla.',
 };
 

@@ -174,7 +174,7 @@ describe('team page', () => {
     ],
     ['admin_limit_reached', {}, 'Una entidad tiene como máximo dos jefes de control.'],
     ['cannot_grant_role', {}, 'No puedes asignar un rol con permisos que no tienes.'],
-    ['validation_failed', {}, 'Revisa el nombre, el correo y el rol.'],
+    ['validation_failed', {}, 'Revisa los datos del formulario.'],
     ['internal_error', {}, 'No se pudo completar la acción. Intenta de nuevo.'],
   ])('explains %s when inviting', async (code, extensions, message) => {
     signedInWith(headCapabilities);

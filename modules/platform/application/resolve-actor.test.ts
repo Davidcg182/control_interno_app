@@ -1,5 +1,8 @@
+import { newId } from '@app/kernel/id';
 import { describe, expect, it } from 'vitest';
+import { operatorEntityId } from '../domain/operator.ts';
 import { createRole } from './create-role.ts';
+import { provisionEntity } from './provision-entity.ts';
 import { disableUser } from './disable-user.ts';
 import { registerUser } from './register-user.ts';
 import { resolveActor } from './resolve-actor.ts';
@@ -116,5 +119,33 @@ describe('resolveActor', () => {
     if (!actor.ok) throw new Error(actor.error);
     expect(actor.value.capabilities).toEqual([]);
     expect(actor.value.modules).toEqual([]);
+  });
+
+  it.each([
+    ['nothing outside the internal entity', newId(), [], []],
+    [
+      'its capabilities in the internal entity',
+      operatorEntityId,
+      ['operator:access'],
+      ['operator'],
+    ],
+  ])('grants an operator role %s', async (_case, entityId, capabilities, modules) => {
+    const platform = createInMemoryPlatform();
+    await provisionEntity(
+      { entities: platform.entities, catalogs: testCatalogs, defaultRoles: [] },
+      { name: 'Entidad', entityId },
+    );
+    const role = await createRole(
+      { roles: platform.roles, catalogs: testCatalogs },
+      { entityId, name: 'Operador', capabilities: ['operator:access'] },
+    );
+    if (!role.ok) throw new Error(role.error);
+    await plantUser(platform, entityId, 'sub-olga', role.value.roleId);
+
+    const actor = await resolve(platform, 'sub-olga');
+
+    if (!actor.ok) throw new Error(actor.error);
+    expect(actor.value.capabilities).toEqual(capabilities);
+    expect(actor.value.modules).toEqual(modules);
   });
 });

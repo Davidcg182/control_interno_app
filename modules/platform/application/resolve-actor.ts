@@ -1,6 +1,7 @@
 import { err, ok, type Result } from '@app/kernel/result';
 import { Capability } from '../domain/capability.ts';
 import { catalogedCapabilities, type ModuleCatalog } from '../domain/module-catalog.ts';
+import { isCapabilityAllowedIn } from '../domain/operator.ts';
 import type { Actor } from './actor.ts';
 import type { IdentityDirectory, RoleRepository, UserRepository } from './ports.ts';
 
@@ -21,7 +22,9 @@ export async function actorOfUser(
   const known = catalogedCapabilities(deps.catalogs);
   const stored = await deps.roles.capabilitiesOfUser(entityId, userId);
   // A capability dropped from the catalog may linger in stored roles: it grants nothing.
-  const capabilities = [...new Set(stored)].filter((c) => known.has(c)).sort();
+  const capabilities = [...new Set(stored)]
+    .filter((c) => known.has(c) && isCapabilityAllowedIn(entityId, c))
+    .sort();
   const modules = capabilities.flatMap((text) => {
     const capability = Capability.parse(text);
     return capability.ok && capability.value.isModuleAccess ? [capability.value.module] : [];

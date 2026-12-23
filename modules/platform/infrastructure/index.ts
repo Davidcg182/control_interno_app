@@ -5,6 +5,7 @@ export { createDrizzleIdempotencyKeyStore } from './drizzle-idempotency-key-stor
 export { createDrizzleRoleRepository } from './drizzle-role-repository.ts';
 export { createDrizzleSessionStore } from './drizzle-session-store.ts';
 export { createDrizzleUserRepository } from './drizzle-user-repository.ts';
+export { createPostgresEntityDirectory } from './postgres-entity-directory.ts';
 export { createPostgresIdentityDirectory } from './postgres-identity-directory.ts';
 export { createPostgresInvitationDirectory } from './postgres-invitation-directory.ts';
 export { createDrizzleTeamRepository } from './drizzle-team-repository.ts';

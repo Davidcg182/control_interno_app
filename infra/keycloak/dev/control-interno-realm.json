@@ -93,6 +93,18 @@
       ]
     },
     {
+      "id": "2d7e6b84-91af-4c35-8e02-6a4b9f1c3d58",
+      "username": "operador",
+      "enabled": true,
+      "email": "operador@control-interno.test",
+      "emailVerified": true,
+      "firstName": "Operador",
+      "lastName": "de desarrollo",
+      "credentials": [
+        { "type": "password", "value": "${KEYCLOAK_AUDITOR_PASSWORD}", "temporary": false }
+      ]
+    },
+    {
       "id": "5e2c9a71-4d68-43bf-8a1c-7b3f0e6d9c43",
       "username": "nuevo",
       "enabled": true,

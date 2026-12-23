@@ -23,15 +23,37 @@ import type { Session } from '../domain/session.ts';
 import type { User, UserStatus } from '../domain/user.ts';
 import type { Actor } from './actor.ts';
 
+export interface EntityHead {
+  readonly userId: string;
+  readonly displayName: string;
+  readonly email: string | null;
+  readonly status: UserStatus;
+  readonly invitationExpiresAt: Date | null;
+  // Of the latest invitation email; null when none was ever sent.
+  readonly emailStatus: EmailStatus | null;
+}
+
+export interface EntityOverview {
+  readonly entityId: string;
+  readonly name: string;
+  readonly createdAt: Date;
+  readonly heads: readonly EntityHead[];
+}
+
+// The operator's view across entities: the 200 most recent, and of their people only the heads.
+export interface EntityDirectory {
+  list(headCapability: string): Promise<EntityOverview[]>;
+}
+
 // Every method that reads or writes entity data takes the entity: adapters filter by it and
 // run under its RLS context (double barrier). Only IdentityDirectory works without one.
 export interface EntityRepository {
-  // Entity, roles and the first invitee in one transaction.
+  // Entity, roles and the first invitee in one transaction, or nothing at all.
   provision(
     entity: Entity,
     defaultRoles: readonly Role[],
     firstInvitee?: { user: User; roleId: string },
-  ): Promise<Result<void, 'email_already_registered'>>;
+  ): Promise<Result<void, 'already_provisioned' | 'email_already_registered'>>;
   exists(entityId: string): Promise<boolean>;
   nameOf(entityId: string): Promise<string | null>;
 }

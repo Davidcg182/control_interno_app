@@ -1,9 +1,9 @@
 import { auditsCatalog } from '@app/audits/contracts';
-import { platformCatalog } from '@app/platform/contracts';
+import { operatorCatalog, platformCatalog } from '@app/platform/contracts';
 import { provisionEntity } from '@app/platform/application';
 import { createInMemoryPlatform } from '@app/platform/application/testing';
 import { describe, expect, it } from 'vitest';
-import { defaultRoles, moduleCatalogs } from './composition-root.ts';
+import { defaultRoles, moduleCatalogs, operatorRole } from './composition-root.ts';
 
 const capabilitiesOf = (name: string) =>
   defaultRoles.find((role) => role.name === name)?.capabilities ?? [];
@@ -43,5 +43,12 @@ describe('default roles', () => {
 
   it('lets an assistant only read', () => {
     expect(capabilitiesOf('Auxiliar')).toEqual(['audits:access', 'audits:audit:read']);
+  });
+
+  it('keeps the operator capabilities out of every entity role, and gives the operator no other', () => {
+    const granted = defaultRoles.flatMap((role) => role.capabilities);
+
+    expect(granted.filter((capability) => capability.startsWith('operator:'))).toEqual([]);
+    expect(operatorRole.capabilities).toEqual(operatorCatalog.capabilities);
   });
 });

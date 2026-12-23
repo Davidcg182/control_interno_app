@@ -66,6 +66,21 @@ describe('Drizzle repositories of platform', () => {
     expect(await roles.findExistingIds(a.entityId, [a.roleId, b.roleId])).toEqual([a.roleId]);
   });
 
+  it('reports an entity id already provisioned and writes nothing of the second attempt', async () => {
+    const a = await plantEntity();
+    const twin = valueOf(Entity.create({ id: a.entityId, name: 'Otra' }));
+    const role = valueOf(
+      Role.create({ id: newId(), entityId: a.entityId, name: 'Nuevo', capabilities: [] }, catalogs),
+    );
+
+    expect(await entities.provision(twin, [role])).toEqual({
+      ok: false,
+      error: 'already_provisioned',
+    });
+    expect(await entities.nameOf(a.entityId)).toBe('Alcaldía');
+    expect(await roles.findIdByName(a.entityId, 'Nuevo')).toBeNull();
+  });
+
   it('registers a user with its roles and finds it only within its entity', async () => {
     const a = await plantEntity();
     const b = await plantEntity();

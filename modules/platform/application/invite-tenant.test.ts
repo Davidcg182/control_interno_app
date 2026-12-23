@@ -1,156 +1,177 @@
 import { newId } from '@app/kernel/id';
+import { err } from '@app/kernel/result';
 import { describe, expect, it } from 'vitest';
-import { inviteHead } from './invite-head.ts';
+import { operatorEntityId } from '../domain/operator.ts';
 import { inviteTenant } from './invite-tenant.ts';
 import { createTeamFixture, days } from './testing/team-fixture.ts';
 
-const head = { email: ' Marta@Itagui.gov.co ', name: 'Marta Ruiz' };
+async function setup() {
+  const team = createTeamFixture();
+  const operator = await team.plantOperator();
+  const invite = (overrides: Partial<Parameters<typeof inviteTenant>[1]> = {}) =>
+    inviteTenant(team.deps, {
+      actor: operator,
+      entityId: newId(),
+      entityName: 'Itagüí',
+      email: ' Marta@Itagui.gov.co ',
+      name: 'Marta Ruiz',
+      ...overrides,
+    });
+  const { store } = team.platform;
+  const tenants = () => store.entities.filter((e) => e.id !== operatorEntityId);
+  return { team, operator, invite, store, tenants };
+}
 
 describe('inviteTenant', () => {
   it('creates the entity, its three roles and the invitation of its first head of control', async () => {
-    const team = createTeamFixture();
+    const { team, invite, store, tenants } = await setup();
+    const entityId = newId();
 
-    const result = await inviteTenant(team.deps, { entityName: 'Itagüí', ...head });
+    const result = await invite({ entityId });
 
-    if (!result.ok) throw new Error(result.error);
-    const { entityId, userId } = result.value;
-    const { store } = team.platform;
-    expect(store.entities.map((e) => [e.id, e.name])).toEqual([[entityId, 'Itagüí']]);
-    expect(store.roles.map((r) => r.name)).toEqual(['Jefe de Control', 'Auditor', 'Auxiliar']);
-    expect(store.users.map((u) => [u.id, u.entityId, u.email, u.status])).toEqual([
-      [userId, entityId, 'marta@itagui.gov.co', 'invited'],
-    ]);
-    expect(store.assignments).toEqual([
-      { entityId, userId, roleId: team.roleIdOf(entityId, 'Jefe de Control') },
-    ]);
-    expect(team.actions()).toEqual([]);
-  });
-
-  it('does not create another entity when repeated with the same email', async () => {
-    const team = createTeamFixture();
-    await inviteTenant(team.deps, { entityName: 'Itagüí', ...head });
-
-    const repeated = await inviteTenant(team.deps, { entityName: 'Itagüí', ...head });
-
-    expect(repeated).toEqual({
-      ok: false,
-      error: 'email_already_registered',
-      registeredSince: team.clock.now(),
+    expect(result).toEqual({
+      ok: true,
+      value: { entityId, userId: entityId, emailStatus: 'sent' },
     });
-    expect(team.platform.store.entities).toHaveLength(1);
-  });
-
-  it('accepts two entities with the same name, as homonymous municipalities are', async () => {
-    const team = createTeamFixture();
-    await inviteTenant(team.deps, { entityName: 'Barbosa', ...head });
-
-    const other = await inviteTenant(team.deps, {
-      entityName: 'Barbosa',
-      email: 'jefe@barbosa-santander.gov.co',
-      name: 'Juan',
-    });
-
-    expect(other.ok).toBe(true);
-    expect(team.platform.store.entities).toHaveLength(2);
-  });
-
-  it('frees the email of an invitation that expired', async () => {
-    const team = createTeamFixture();
-    await inviteTenant(team.deps, { entityName: 'Itagüí', ...head });
-    team.clock.advanceMinutes(days(7));
-
-    expect((await inviteTenant(team.deps, { entityName: 'Envigado', ...head })).ok).toBe(true);
-    expect(team.platform.store.users).toHaveLength(1);
-  });
-
-  it.each([
-    ['entity name', { entityName: ' ', ...head }, 'empty_name'],
-    ['head name', { entityName: 'Itagüí', ...head, name: ' ' }, 'empty_display_name'],
-    ['email', { entityName: 'Itagüí', ...head, email: 'marta' }, 'invalid_email'],
-  ])('rejects an invalid %s and creates nothing', async (_field, input, error) => {
-    const team = createTeamFixture();
-
-    expect(await inviteTenant(team.deps, input)).toEqual({ ok: false, error });
-    expect(team.platform.store.entities).toEqual([]);
-  });
-});
-
-describe('inviteHead', () => {
-  const setup = async () => {
-    const team = createTeamFixture();
-    const entityId = await team.plantTeamEntity('Itagüí');
-    await team.plantMember(entityId, 'Jefe de Control', 'jefe');
-    return { team, entityId };
-  };
-
-  it('invites another head of control into an existing entity', async () => {
-    const { team, entityId } = await setup();
-
-    const result = await inviteHead(team.deps, { entityId, ...head });
-
-    if (!result.ok) throw new Error(result.error);
-    expect(team.userOf(result.value.userId)?.status).toBe('invited');
-    expect(team.platform.store.assignments).toContainEqual({
+    expect(tenants().map((e) => [e.id, e.name])).toEqual([[entityId, 'Itagüí']]);
+    expect(store.roles.filter((r) => r.entityId === entityId).map((r) => r.name)).toEqual([
+      'Jefe de Control',
+      'Auditor',
+      'Auxiliar',
+    ]);
+    const invitee = team.userOf(entityId);
+    expect([invitee?.entityId, invitee?.email, invitee?.status]).toEqual([
       entityId,
-      userId: result.value.userId,
+      'marta@itagui.gov.co',
+      'invited',
+    ]);
+    expect(store.assignments).toContainEqual({
+      entityId,
+      userId: entityId,
       roleId: team.roleIdOf(entityId, 'Jefe de Control'),
     });
   });
 
-  it('respects the maximum of two', async () => {
-    const { team, entityId } = await setup();
-    await inviteHead(team.deps, { entityId, ...head });
+  it('emails the head without repeating what the operator typed about them', async () => {
+    const { team, invite } = await setup();
 
-    expect(await inviteHead(team.deps, { entityId, email: 'c@itagui.gov.co', name: 'C' })).toEqual({
-      ok: false,
-      error: 'admin_limit_reached',
-    });
-  });
+    await invite();
 
-  it('does not repeat an email', async () => {
-    const { team, entityId } = await setup();
-
-    expect(
-      await inviteHead(team.deps, { entityId, email: 'jefe@itagui.gov.co', name: 'Otro' }),
-    ).toEqual({
-      ok: false,
-      error: 'email_already_registered',
-      registeredSince: team.clock.now(),
-    });
-  });
-
-  it('does not invite into an entity that does not exist', async () => {
-    const { team } = await setup();
-
-    expect(await inviteHead(team.deps, { entityId: newId(), ...head })).toEqual({
-      ok: false,
-      error: 'unknown_entity',
-    });
-  });
-});
-
-describe('operator invitations email the head of control', () => {
-  it('emails the first head of a new entity', async () => {
-    const team = createTeamFixture();
-
-    const result = await inviteTenant(team.deps, { entityName: 'Itagüí', ...head });
-
-    if (!result.ok) throw new Error(result.error);
-    expect(result.value.emailStatus).toBe('sent');
     expect(team.mailer.sent.map((email) => email.to)).toEqual(['marta@itagui.gov.co']);
     expect(team.mailer.sent[0]?.text).toContain('Jefe de Control');
     expect(team.mailer.sent[0]?.text).not.toContain('Marta');
   });
 
-  it('emails another head of an existing entity, and reports a failed send', async () => {
-    const team = createTeamFixture();
-    const entityId = await team.plantTeamEntity('Itagüí');
+  it('leaves the entry in the log of the internal entity', async () => {
+    const { operator, invite, store } = await setup();
+    const entityId = newId();
+
+    await invite({ entityId, correlationId: 'req-0123456789' });
+
+    expect(store.activityEntries).toMatchObject([
+      {
+        id: entityId,
+        entityId: operatorEntityId,
+        recordedBy: operator.userId,
+        origin: 'user',
+        action: 'operator:entity:invited',
+        subject: { type: 'entity', id: entityId },
+        correlationId: 'req-0123456789',
+      },
+    ]);
+  });
+
+  it('repeats a request without another entity, email or entry', async () => {
+    const { team, invite, store, tenants } = await setup();
+    const entityId = newId();
+    const first = await invite({ entityId });
+
+    const retried = await invite({ entityId });
+
+    expect(retried).toEqual(first);
+    expect(tenants()).toHaveLength(1);
+    expect(team.mailer.sent).toHaveLength(1);
+    expect(store.activityEntries).toHaveLength(1);
+  });
+
+  it('completes what a request that provisioned at the same time left out', async () => {
+    const { team, operator, invite, store } = await setup();
+    const entityId = newId();
+    await invite({ entityId });
+    const blind = {
+      ...team.deps,
+      entities: { ...team.deps.entities, exists: () => Promise.resolve(false) },
+      invitations: { ...team.deps.invitations, registeredSince: () => Promise.resolve(null) },
+    };
+
+    const raced = await inviteTenant(blind, {
+      actor: operator,
+      entityId,
+      entityName: 'Itagüí',
+      email: 'marta@itagui.gov.co',
+      name: 'Marta Ruiz',
+    });
+
+    expect(raced).toMatchObject({ ok: true, value: { entityId, emailStatus: 'sent' } });
+    expect(store.activityEntries).toHaveLength(1);
+  });
+
+  it('keeps the entity and its invitation when the email fails', async () => {
+    const { team, invite, tenants } = await setup();
     team.mailer.control.failing = 'mail_rejected';
 
-    const result = await inviteHead(team.deps, { entityId, ...head });
+    expect(await invite()).toMatchObject({ ok: true, value: { emailStatus: 'failed' } });
+    expect(tenants()).toHaveLength(1);
+  });
 
-    if (!result.ok) throw new Error(result.error);
-    expect(result.value.emailStatus).toBe('failed');
-    expect(team.userOf(result.value.userId)?.status).toBe('invited');
+  it('does not create an entity for an email that is already registered', async () => {
+    const { team, invite, tenants } = await setup();
+    await invite();
+
+    expect(await invite()).toEqual({
+      ok: false,
+      error: 'email_already_registered',
+      registeredSince: team.clock.now(),
+    });
+    expect(tenants()).toHaveLength(1);
+  });
+
+  it('accepts two entities with the same name, as homonymous municipalities are', async () => {
+    const { invite, tenants } = await setup();
+    await invite({ entityName: 'Barbosa' });
+
+    const other = await invite({ entityName: 'Barbosa', email: 'jefe@barbosa.gov.co' });
+
+    expect(other.ok).toBe(true);
+    expect(tenants()).toHaveLength(2);
+  });
+
+  it('frees the email of an invitation that expired', async () => {
+    const { team, invite, store } = await setup();
+    await invite();
+    team.clock.advanceMinutes(days(7));
+
+    expect((await invite({ entityName: 'Envigado' })).ok).toBe(true);
+    expect(store.users.filter((u) => u.status === 'invited')).toHaveLength(1);
+  });
+
+  it.each([
+    ['entity name', { entityName: ' ' }, 'empty_name'],
+    ['head name', { name: ' ' }, 'empty_display_name'],
+    ['email', { email: 'marta' }, 'invalid_email'],
+  ])('rejects an invalid %s and creates nothing', async (_field, input, error) => {
+    const { invite, tenants } = await setup();
+
+    expect(await invite(input)).toEqual(err(error));
+    expect(tenants()).toEqual([]);
+  });
+
+  it('forbids a head of control', async () => {
+    const { team, invite, tenants } = await setup();
+    const entityId = await team.plantTeamEntity('Envigado');
+    const head = await team.plantMember(entityId, 'Jefe de Control', 'jefe');
+
+    expect(await invite({ actor: head })).toEqual(err('forbidden'));
+    expect(tenants()).toHaveLength(1);
   });
 });

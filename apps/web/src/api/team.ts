@@ -33,6 +33,9 @@ export const changeMemberRole = (userId: string, roleId: string) =>
 export const setMemberStatus = (userId: string, status: 'active' | 'disabled') =>
   putJson(`${userPath('members', userId)}/status`, z.undefined(), { body: { status } });
 
+type Member = TeamDto['members'][number];
+export type InvitationState = Pick<Member, 'status' | 'expired' | 'emailStatus'>;
+
 // Only what the person can act on: an older invitation without any email says nothing.
 const emailStatusLabels: Partial<Record<NonNullable<Member['emailStatus']>, string>> = {
   pending: 'Enviando el correo…',
@@ -40,12 +43,15 @@ const emailStatusLabels: Partial<Record<NonNullable<Member['emailStatus']>, stri
   failed: 'No se pudo enviar el correo',
 };
 
-export const emailStatusLabel = ({ emailStatus }: Member): string | null =>
+export const emailStatusLabel = ({
+  emailStatus,
+}: Pick<InvitationState, 'emailStatus'>): string | null =>
   emailStatus === null ? null : (emailStatusLabels[emailStatus] ?? null);
 
-type Member = TeamDto['members'][number];
-
-export function memberStateLabel({ status, expired }: TeamDto['members'][number]): string {
+export function memberStateLabel({
+  status,
+  expired,
+}: Pick<InvitationState, 'status' | 'expired'>): string {
   if (status === 'invited') return expired ? 'Invitación vencida' : 'Invitación pendiente';
   return status === 'active' ? 'Activo' : 'Deshabilitado';
 }

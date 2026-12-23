@@ -1,12 +1,11 @@
 import type { TeamDto } from '@app/platform/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { type SubmitEvent, useRef, useState } from 'react';
+import { type SubmitEvent, useState } from 'react';
 import { ApiProblem } from '@/api/client';
 import { useActor } from '@/api/session';
 import {
   changeMemberRole,
-  emailStatusLabel,
   inviteMember,
   memberStateLabel,
   resendInvitation,
@@ -14,6 +13,8 @@ import {
   setMemberStatus,
   teamQueryOptions,
 } from '@/api/team';
+import { useAttemptKey } from '@/api/use-attempt-key';
+import { InvitationEmailStatus } from '@/components/invitation-email-status';
 import { NoAccess } from '@/components/no-access';
 import { TeamProblem } from '@/components/team-problem';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -63,12 +64,11 @@ function InviteForm({ roles }: { roles: TeamDto['roles'] }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [roleId, setRoleId] = useState('');
-  // A retry of the same invitation must reuse its key, or a lost response would repeat it.
-  const attempt = useRef<{ body: string; key: string } | null>(null);
+  const attempt = useAttemptKey();
   const invite = useMutation({
     mutationFn: (key: string) => inviteMember({ name, email, roleId }, key),
     onSuccess: async () => {
-      attempt.current = null;
+      attempt.reset();
       setName('');
       setEmail('');
       setRoleId('');
@@ -78,9 +78,7 @@ function InviteForm({ roles }: { roles: TeamDto['roles'] }) {
 
   const onSubmit = (event: SubmitEvent) => {
     event.preventDefault();
-    const body = JSON.stringify([name, email, roleId]);
-    if (attempt.current?.body !== body) attempt.current = { body, key: crypto.randomUUID() };
-    invite.mutate(attempt.current.key);
+    invite.mutate(attempt.keyFor([name, email, roleId]));
   };
 
   return (
@@ -183,7 +181,7 @@ function Members({ team }: { team: TeamDto }) {
               </td>
               <td className="py-2 pr-4">
                 {memberStateLabel(member)}
-                <EmailStatus member={member} />
+                <InvitationEmailStatus emailStatus={member.emailStatus} />
               </td>
               <td className="py-2">
                 <MemberActions
@@ -237,17 +235,6 @@ function MemberRole({
           </option>
         ))}
     </select>
-  );
-}
-
-function EmailStatus({ member }: { member: Member }) {
-  const label = emailStatusLabel(member);
-  if (!label) return null;
-  const failed = member.emailStatus === 'failed';
-  return (
-    <span className={`block text-xs ${failed ? 'text-destructive' : 'text-muted-foreground'}`}>
-      {label}
-    </span>
   );
 }
 

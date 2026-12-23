@@ -19,6 +19,7 @@ import type {
   ActivityLog,
   EmailDeliveryDraft,
   EmailDeliveryRepository,
+  EntityDirectory,
   EntityRepository,
   IdempotencyKeyStore,
   IdentityDirectory,
@@ -62,6 +63,8 @@ export interface StoredSession {
 export interface InMemoryPlatform {
   store: {
     entities: Entity[];
+    // When each entity row was written: the database's created_at.
+    provisionedAt: Map<string, Date>;
     roles: Role[];
     users: User[];
     // When each user row was written: the database's created_at.
@@ -75,6 +78,7 @@ export interface InMemoryPlatform {
     emailDeliveries: StoredEmailDelivery[];
   };
   entities: EntityRepository;
+  entityDirectory: EntityDirectory;
   roles: RoleRepository;
   users: UserRepository;
   identities: IdentityDirectory;
@@ -98,6 +102,7 @@ export function createInMemoryPlatform(
 ): InMemoryPlatform {
   const store: InMemoryPlatform['store'] = {
     entities: [],
+    provisionedAt: new Map(),
     roles: [],
     users: [],
     registeredAt: new Map(),
@@ -152,10 +157,14 @@ export function createInMemoryPlatform(
 
   const entities: EntityRepository = {
     provision: (entity, defaultRoles, firstInvitee) => {
+      if (store.entities.some((e) => e.id === entity.id)) {
+        return Promise.resolve(err('already_provisioned'));
+      }
       if (holderOf(firstInvitee?.user.email ?? null)) {
         return Promise.resolve(err('email_already_registered'));
       }
       store.entities.push(entity);
+      store.provisionedAt.set(entity.id, options.now());
       store.roles.push(...defaultRoles);
       if (firstInvitee) insertUser(firstInvitee.user, firstInvitee.roleId);
       return Promise.resolve(ok(undefined));
@@ -525,6 +534,31 @@ export function createInMemoryPlatform(
     },
   };
 
+  const entityDirectory: EntityDirectory = {
+    list: async (headCapability) =>
+      Promise.all(
+        store.entities.toReversed().map(async ({ id: entityId, name }) => {
+          const deliveries = await emailDeliveries.latestInvitations(entityId);
+          const isHead = (roleId: string | null) =>
+            store.roles.some(
+              (r) => r.id === roleId && r.capabilities.map(String).includes(headCapability),
+            );
+          const heads = membersOf(entityId)
+            .filter((member) => isHead(member.roleId))
+            .map(({ userId, displayName, email, status, invitationExpiresAt }) => ({
+              userId,
+              displayName,
+              email,
+              status,
+              invitationExpiresAt,
+              emailStatus: deliveries.find((d) => d.userId === userId)?.status ?? null,
+            }));
+          const createdAt = store.provisionedAt.get(entityId) ?? options.now();
+          return { entityId, name, createdAt, heads };
+        }),
+      ),
+  };
+
   const reminderMailQueue: ReminderMailQueue = {
     listDue: (today) =>
       Promise.resolve(
@@ -542,6 +576,7 @@ export function createInMemoryPlatform(
     emailDeliveries,
     reminderMailQueue,
     entities,
+    entityDirectory,
     roles,
     users,
     identities,

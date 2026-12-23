@@ -14,7 +14,7 @@ import {
 } from '@app/audits/application';
 import { createDrizzleAuditRepository } from '@app/audits/infrastructure';
 import { auditsCatalog } from '@app/audits/contracts';
-import { platformCatalog, productName } from '@app/platform/contracts';
+import { operatorCatalog, platformCatalog, productName } from '@app/platform/contracts';
 import type { Database } from '@app/database/client';
 import {
   acceptInvitation,
@@ -23,15 +23,19 @@ import {
   claimIdempotencyKey,
   completeReminder,
   createRole,
+  disableOperator,
   disableUser,
   endSession,
+  ensureOperatorEntity,
   getEffectiveFormTemplateVersion,
   getReminder,
   inviteHead,
   inviteMember,
+  inviteOperator,
   inviteTenant,
   linkExternalIdentity,
   listActiveMembers,
+  listEntities,
   listReminderNotices,
   listTeam,
   type Mailer,
@@ -47,6 +51,7 @@ import {
   resendInvitation,
   resolveActor,
   resumeSession,
+  revokeHeadInvitation,
   revokeInvitation,
   type RoleTemplate,
   scheduleReminder,
@@ -68,6 +73,7 @@ import {
   createDrizzleTeamRepository,
   createDrizzleUserRepository,
   createObjectStorageFormDesignStore,
+  createPostgresEntityDirectory,
   createPostgresIdentityDirectory,
   createPostgresInvitationDirectory,
   createPostgresReminderMailQueue,
@@ -110,7 +116,7 @@ import { todayIn } from './today-in.ts';
 
 type InputOf<T> = T extends (deps: never, input: infer I) => unknown ? I : never;
 
-export const moduleCatalogs = [platformCatalog, auditsCatalog];
+export const moduleCatalogs = [platformCatalog, auditsCatalog, operatorCatalog];
 
 // Hierarchical: each role holds everything the one below it holds.
 const assistantCapabilities = ['audits:access', 'audits:audit:read'];
@@ -132,6 +138,12 @@ export const defaultRoles: readonly RoleTemplate[] = [
   { name: 'Auditor', capabilities: auditorCapabilities },
   { name: 'Auxiliar', capabilities: assistantCapabilities },
 ];
+
+// Apart from defaultRoles on purpose: no entity but the operators' own ever gets it.
+export const operatorRole: RoleTemplate = {
+  name: 'Operador',
+  capabilities: operatorCatalog.capabilities,
+};
 
 export interface MailSetup {
   mailer: Mailer;
@@ -181,7 +193,8 @@ export function composePlatform(db: Database, mailSetup: MailSetup) {
     now,
     policy: accessPolicy,
   };
-  const operatorDeps = { ...mailDeps, roles, team, invitations, catalogs, defaultRoles, now };
+  const operatorDeps = { ...teamDeps, defaultRoles };
+  const entityDirectory = createPostgresEntityDirectory(db);
 
   return {
     entityExists: (entityId: string) => entities.exists(entityId),
@@ -217,11 +230,20 @@ export function composePlatform(db: Database, mailSetup: MailSetup) {
     listActiveMembers: (input: InputOf<typeof listActiveMembers>) =>
       listActiveMembers(teamDeps, input),
     inviteTenant: (input: InputOf<typeof inviteTenant>) => inviteTenant(operatorDeps, input),
-    inviteHead: (input: InputOf<typeof inviteHead>) => inviteHead(operatorDeps, input),
+    inviteHead: (input: InputOf<typeof inviteHead>) => inviteHead(teamDeps, input),
     resendInvitation: (input: InputOf<typeof resendInvitation>) =>
       resendInvitation(teamDeps, input),
     resendHeadInvitation: (input: InputOf<typeof resendHeadInvitation>) =>
-      resendHeadInvitation(operatorDeps, input),
+      resendHeadInvitation(teamDeps, input),
+    revokeHeadInvitation: (input: InputOf<typeof revokeHeadInvitation>) =>
+      revokeHeadInvitation(teamDeps, input),
+    listEntities: (input: InputOf<typeof listEntities>) =>
+      listEntities({ entityDirectory, policy: accessPolicy, now }, input),
+    ensureOperatorEntity: () => ensureOperatorEntity({ entities, catalogs, operatorRole }),
+    inviteOperator: (input: InputOf<typeof inviteOperator>) =>
+      inviteOperator({ ...teamDeps, operatorRole }, input),
+    disableOperator: (input: InputOf<typeof disableOperator>) =>
+      disableOperator({ team, users }, input),
     accessPolicy,
   };
 }
@@ -364,8 +386,8 @@ export function composeRegulationSearch(
   };
 }
 
-// The national corpus has no entity: its use cases take no actor until F0-16 brings the
-// operator's account. Entity documents are registered by the operator for one entity.
+// The national corpus has no entity: its use cases take no actor until F0-18 gives
+// the operator a screen. Entity documents are registered by the operator for one entity.
 export function composeRegulations(
   db: Database,
   objectStorage: ObjectStorage,

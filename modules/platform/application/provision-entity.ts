@@ -24,7 +24,7 @@ export async function provisionEntity(
     entity.value,
     defaultRolesOf(deps, entity.value.id),
   );
-  if (!provisioned.ok) throw new Error('An entity without invitee cannot collide on an email');
+  if (!provisioned.ok) throw new Error(`Entity ${entity.value.id} rejected: ${provisioned.error}`);
   return ok({ entityId: entity.value.id });
 }
 

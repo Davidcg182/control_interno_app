@@ -17,7 +17,7 @@ Adaptador HTTP (Fastify 5) del núcleo y raíz de composición. Las reglas de se
 | `src/identity/` | Puerto `IdentityProvider` (OIDC), adaptador `openid-client` y su falso en `testing/` |
 | `src/modules/<m>/` | Rutas de cada módulo; solo importan su `application` y sus `contracts` |
 | `src/testing/` | `inMemoryDeps(platform, now)`: los falsos cableados como la raíz cablea los adaptadores |
-| `scripts/` | `seed.ts` (`pnpm db:seed`), `purge-sessions.ts` (`pnpm sessions:purge`), `purge-idempotency-keys.ts` (`pnpm idempotency:purge`) `register-form-template.ts` (`pnpm form-template:register`) `invite-tenant.ts` (`pnpm tenant:invite`) `send-reminders.ts` (`pnpm reminders:send`) `regulations.ts` (`pnpm regulations:*`) y `evaluate.ts` (`pnpm evaluation:*`, el ejecutor del conjunto de evaluación de `evaluation/`) |
+| `scripts/` | `seed.ts` (`pnpm db:seed`), `purge-sessions.ts` (`pnpm sessions:purge`), `purge-idempotency-keys.ts` (`pnpm idempotency:purge`) `register-form-template.ts` (`pnpm form-template:register`) `operator.ts` (`pnpm operator:invite` y `operator:disable`) `send-reminders.ts` (`pnpm reminders:send`) `regulations.ts` (`pnpm regulations:*`) y `evaluate.ts` (`pnpm evaluation:*`, el ejecutor del conjunto de evaluación de `evaluation/`) |
 
 ## Plugins, en orden de registro
 
@@ -74,23 +74,28 @@ de su entidad; aún no tiene ruta (la usa el redactor de hallazgos en la Fase 1)
 | `PUT /api/team/members/:userId/role` (`{ roleId }`) | `platform:role:assign` | 204; 403; 404; 409 `last_admin_required` o `admin_limit_reached` |
 | `PUT /api/team/members/:userId/status` (`{ status }`) | `platform:user:disable` | como la anterior |
 
-## Invitar una entidad (operador)
+## Operador
+
+| Ruta | Capacidad | Respuestas |
+|---|---|---|
+| `GET /api/operator/entities` | `operator:entity:read` | 200 `{ entities }`: las 200 más recientes con nombre, fecha y Jefes; sin "Plataforma" |
+| `POST /api/operator/entities` (`{ entityName, name, email }`, `Idempotency-Key`; 10/min) | `operator:entity:invite` | 201 `{ entityId, userId, emailStatus }`; el reintento con la misma clave no duplica nada; 409 `email_already_registered` con `registeredSince`; 422 `idempotency_key_reused` |
+| `POST /api/operator/entities/:entityId/heads` (`{ name, email }`, `Idempotency-Key`; 10/min) | `operator:head:invite` | 201 como la anterior; 404; 409 `admin_limit_reached` o `email_already_registered`; 422 |
+| `POST /api/operator/entities/:entityId/heads/:userId/resend` (`Idempotency-Key`; 10/min) | `operator:head:invite` | 201 `{ userId, emailStatus }`; 404; 409 `admin_limit_reached`; 429 `resend_too_soon` |
+| `DELETE /api/operator/entities/:entityId/heads/:userId` | `operator:head:invite` | 204; 404 |
+
+El 404 es el mismo para una entidad que no existe, para "Plataforma" y para quien no sea un Jefe con
+invitación pendiente en esa entidad. Las rutas que invitan comparten `invitation-requests.ts` con las del
+equipo. Los operadores se gestionan por comando (el primero no lo puede invitar nadie):
 
 ```bash
-pnpm tenant:invite --entity-name "Alcaldía de …" --email jefe@entidad.gov.co --name "<nombre>"
-pnpm tenant:invite --entity <uuid> --email otro@entidad.gov.co --name "<nombre>"   # otro Jefe
+pnpm operator:invite --email operador@… --name "<nombre>"   # repetirlo renueva y reenvía (tras 60 s)
+pnpm operator:disable --email operador@…                    # su sesión muere en la siguiente solicitud
 ```
 
-La primera forma crea la entidad con sus tres roles; la segunda invita otro Jefe a una existente. Ambas
-envían el correo de invitación (necesitan las `SMTP_*`, `MAIL_FROM` y `PUBLIC_ORIGIN`); la persona entra
-al registrarse e iniciar sesión con ese correo verificado. Para repetir el correo de un Jefe pendiente:
-
-```bash
-pnpm tenant:invite --resend --entity <uuid> --email jefe@entidad.gov.co
-```
-
-Salida 0 invitado (o reenviado) y correo enviado; 1 `Rejected: <error>` (`resend_too_soon`, `not_found`…)
-o `Email: failed` (la invitación se conserva: repetir con `--resend`); 2 argumentos inválidos.
+Salida 0 hecho y correo enviado; 1 `Rejected: <error>` o `Email: failed` (la invitación se conserva:
+repetir el comando); 2 argumentos inválidos. El correo de un operador no puede ser también el de una
+persona de otra entidad, y uno deshabilitado no se reactiva por comando.
 
 ## Avisos por correo (operador)
 
@@ -212,7 +217,7 @@ responde 500 y no entrega la cookie.
 
 ## Probar
 
-- Rutas: `src/app.test.ts`, `src/audit-routes.test.ts` y `src/reminder-routes.test.ts` con `buildApp`, `inject()`,
+- Rutas: `src/app.test.ts`, `src/audit-routes.test.ts`, `src/operator-routes.test.ts` y `src/reminder-routes.test.ts` con `buildApp`, `inject()`,
   `createInMemoryPlatform()` (`@app/platform/application/testing`), `inMemoryDeps()` y
   `createFakeIdentityProvider()`. Una ruta de prueba se
   registra en la propia prueba antes del primer `inject()`.
@@ -225,7 +230,7 @@ responde 500 y no entrega la cookie.
 - Con la beta local (ZITADEL y Brevo): `node --env-file=.env.beta apps/api/src/server.ts` y `pnpm dev:web`
   (ver `infra/README.md`).
 - A mano: `pnpm dev:up && pnpm db:setup && pnpm db:seed`, `pnpm dev:api` y `pnpm dev:web`, y abrir
-  <http://localhost:5173> (usuarios `jefe`, `auditor`, `auxiliar` y `nuevo` —sin cuenta—, contraseña
+  <http://localhost:5173> (usuarios `jefe`, `auditor`, `auxiliar`, `operador` y `nuevo` —sin cuenta—, contraseña
   `KEYCLOAK_AUDITOR_PASSWORD`). El navegador
   llega a la API por el proxy de Vite, así que `PUBLIC_ORIGIN` es `http://localhost:5173` y los
   `POST`, `PUT` y `DELETE` llevan ese `Origin`. Con curl, también por `http://localhost:5173/api/...`.

@@ -106,14 +106,13 @@ invitado) y con la API real; en la beta, ZITADEL Cloud y Brevo (ver "Queda abier
 
 ## Queda abierto
 
-- V5 de punta a punta en la beta (invitación por Brevo → registro en ZITADEL → ingreso → cierre → rechazo
-  del no invitado): verificado hasta la redirección a ZITADEL con PKCE y la conexión autenticada a Brevo;
-  el recorrido con el buzón real queda en `verificacion-manual.md`. Confirmar ahí que `email_verified`
-  llega por *userinfo* y si el correo cae en spam.
+- Recorrido de la beta (invitación por Brevo → registro en ZITADEL → ingreso → rechazo del no invitado,
+  con contraseña en cada ingreso): verificado por el usuario el 14/12/2026. Los correos llegan
+  a la bandeja normal, no a spam (confirmado por el usuario el 22/12/2026).
 - Despliegue: Cloud Scheduler → `reminders:send`, secretos en la nube y redirecciones reales de ZITADEL.
-- F0-16: cómo informa ZITADEL el segundo factor (`amr`).
+- Con el despliegue: cómo informa ZITADEL el segundo factor (`amr`); ver `000-D0-6-seguridad-base.md`.
 - Registro abierto: un tercero puede gastar cupo de ZITADEL (100 usuarios activos al día) y de Brevo
   (300 correos al día); el límite de solicitudes de la API no lo frena (ese registro no pasa por ella).
-  Pasa a F0-16: la app crea la cuenta en el proveedor al invitar y se cierra el registro público.
+  Pasa a F0-19: la app crea la cuenta en el proveedor al invitar y se cierra el registro público.
 - Qué exporta ZITADEL si hay que cambiar de proveedor; elegir correo por entidad cuando existan
   suscripciones.

@@ -15,6 +15,17 @@ export const platformCatalog = {
   ],
 } as const;
 
+// Apart from platformCatalog: these only count in the operators' internal entity.
+export const operatorCatalog = {
+  module: 'operator',
+  capabilities: [
+    'operator:access',
+    'operator:entity:read',
+    'operator:entity:invite',
+    'operator:head:invite',
+  ],
+} as const;
+
 export const actorSchema = z.object({
   userId: z.uuid(),
   entityId: z.uuid(),
@@ -118,9 +129,12 @@ export const teamSchema = z.object({
 
 export type TeamDto = z.infer<typeof teamSchema>;
 
+const personNameSchema = z.string().trim().min(1).max(200);
+const invitedEmailSchema = z.string().trim().toLowerCase().max(254).pipe(z.email());
+
 export const inviteMemberRequestSchema = z.object({
-  name: z.string().trim().min(1).max(200),
-  email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
+  name: personNameSchema,
+  email: invitedEmailSchema,
   roleId: z.uuid(),
 });
 
@@ -131,3 +145,41 @@ export const invitedMemberSchema = z.object({ userId: z.uuid(), emailStatus: ema
 export const changeMemberRoleRequestSchema = z.object({ roleId: z.uuid() });
 
 export const setMemberStatusRequestSchema = z.object({ status: z.enum(['active', 'disabled']) });
+
+export const entityListSchema = z.object({
+  entities: z.array(
+    z.object({
+      entityId: z.uuid(),
+      name: z.string(),
+      createdAt: z.iso.datetime({ offset: true }),
+      heads: z.array(
+        z.object({
+          userId: z.uuid(),
+          displayName: z.string(),
+          email: z.string().nullable(),
+          status: userStatusSchema,
+          invitationExpiresAt: z.iso.datetime({ offset: true }).nullable(),
+          expired: z.boolean(),
+          emailStatus: emailStatusSchema.nullable(),
+        }),
+      ),
+    }),
+  ),
+});
+
+export type EntityListDto = z.infer<typeof entityListSchema>;
+
+export const inviteHeadRequestSchema = z.object({
+  name: personNameSchema,
+  email: invitedEmailSchema,
+});
+
+export type InviteHeadRequestDto = z.input<typeof inviteHeadRequestSchema>;
+
+export const inviteEntityRequestSchema = inviteHeadRequestSchema.extend({
+  entityName: z.string().trim().min(1).max(200),
+});
+
+export type InviteEntityRequestDto = z.input<typeof inviteEntityRequestSchema>;
+
+export const invitedEntitySchema = invitedMemberSchema.extend({ entityId: z.uuid() });

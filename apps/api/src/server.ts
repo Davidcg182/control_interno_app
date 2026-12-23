@@ -30,6 +30,7 @@ const app = buildApp({
   sessions: platform,
   accessPolicy: platform.accessPolicy,
   team: platform,
+  operator: platform,
   audits,
   reminders: composeReminders(db, audits, mail),
 });

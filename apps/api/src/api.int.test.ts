@@ -1,6 +1,7 @@
 import { auditListSchema, auditSchema } from '@app/audits/contracts';
 import { ownerPool, runtimeDatabase } from '@app/database/testing';
 import { newId } from '@app/kernel/id';
+import { operatorEntityId } from '@app/platform/application';
 import { actorSchema, teamSchema } from '@app/platform/contracts';
 import type { LightMyRequestResponse } from 'fastify';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -13,6 +14,7 @@ import {
   composeRegulationSearch,
   noEmbeddingModel,
   noMail,
+  operatorRole,
 } from './composition-root.ts';
 import { createFakeIdentityProvider } from './identity/testing/fake-identity-provider.ts';
 
@@ -33,6 +35,7 @@ const app = buildApp({
   sessions: platform,
   accessPolicy: platform.accessPolicy,
   team: platform,
+  operator: platform,
   audits,
   reminders: composeReminders(db, audits, noMail),
 });
@@ -59,6 +62,20 @@ async function plantAuditor(name: string) {
   });
   if (!user.ok) throw new Error(user.error);
   return { entityId, userId: user.value.userId, subject };
+}
+
+async function plantOperator() {
+  await platform.ensureOperatorEntity();
+  const entityId = operatorEntityId;
+  const roleId = await platform.roleIdByName({ entityId, name: operatorRole.name });
+  if (!roleId) throw new Error('Operator role missing');
+  const subject = newId();
+  const user = { entityId, displayName: 'Operadora', issuer, subject, roleId };
+  const registered = await platform.registerUser(user);
+  if (!registered.ok) throw new Error(registered.error);
+  const actor = await platform.resolveActor({ issuer, subject });
+  if (!actor.ok) throw new Error(actor.error);
+  return actor.value;
 }
 
 const sessionCookieOf = (response: LightMyRequestResponse) =>
@@ -146,7 +163,13 @@ describe('API over the real composition root (two municipalities)', () => {
 describe('invitations over the real composition root', () => {
   it('lets an invited head in at the first login, who then invites, and hides the team from others', async () => {
     const email = `${newId()}@itagui.gov.co`;
-    const tenant = await platform.inviteTenant({ entityName: 'Alcaldía C', email, name: 'Marta' });
+    const tenant = await platform.inviteTenant({
+      actor: await plantOperator(),
+      entityId: newId(),
+      entityName: 'Alcaldía C',
+      email,
+      name: 'Marta',
+    });
     if (!tenant.ok) throw new Error(tenant.error);
 
     const cookie = await login(newId(), { email, emailVerified: true });

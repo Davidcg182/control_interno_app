@@ -13,8 +13,13 @@ import {
   resolveActor,
   revokeInvitation,
 } from '../application/index.ts';
-import { testCatalogs, testRoleTemplates } from '../application/testing/catalogs.ts';
+import {
+  operatorTemplate,
+  testCatalogs,
+  testRoleTemplates,
+} from '../application/testing/catalogs.ts';
 import { createFakeMailer } from '../application/testing/fake-mailer.ts';
+import { plantOperator } from '../application/testing/operator-fixture.ts';
 import { testMailContext } from '../application/testing/team-fixture.ts';
 import { createDrizzleEmailDeliveryRepository } from './drizzle-email-delivery-repository.ts';
 import { createDrizzleActivityLog } from './drizzle-activity-log.ts';
@@ -42,6 +47,7 @@ const deps = {
   mail: { mailer: createFakeMailer().mailer, ...testMailContext },
   catalogs: testCatalogs,
   defaultRoles: testRoleTemplates,
+  operatorRole: operatorTemplate,
   policy,
   now: () => new Date(),
 };
@@ -67,7 +73,13 @@ const actorOf = async (subject: string) => {
 
 // The full path of a new entity: invited by the operator, accepted at the first login.
 async function plantEntityWithHead(email = address()) {
-  const invited = await inviteTenant(deps, { entityName: 'Alcaldía', email, name: 'Jefa' });
+  const invited = await inviteTenant(deps, {
+    actor: await plantOperator(deps),
+    entityId: newId(),
+    entityName: 'Alcaldía',
+    email,
+    name: 'Jefa',
+  });
   if (!invited.ok) throw new Error(invited.error);
   const subject = newId();
   const accepted = await acceptInvitation(deps, {

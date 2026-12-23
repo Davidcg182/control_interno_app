@@ -25,7 +25,17 @@ export const auditsCatalog = {
   ],
 };
 
-export const testCatalogs = [platformCatalog, auditsCatalog];
+export const operatorCatalog = {
+  module: 'operator',
+  capabilities: [
+    'operator:access',
+    'operator:entity:read',
+    'operator:entity:invite',
+    'operator:head:invite',
+  ],
+};
+
+export const testCatalogs = [platformCatalog, auditsCatalog, operatorCatalog];
 
 const assistantCapabilities = ['audits:access', 'audits:audit:read'];
 
@@ -50,3 +60,8 @@ export const headTemplate: RoleTemplate = {
 };
 
 export const testRoleTemplates = [headTemplate, auditorTemplate, assistantTemplate];
+
+export const operatorTemplate: RoleTemplate = {
+  name: 'Operador',
+  capabilities: operatorCatalog.capabilities,
+};

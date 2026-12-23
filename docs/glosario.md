@@ -14,7 +14,7 @@ Los valores de enumeraciones van en `snake_case`; los tipos y clases en `PascalC
 | Entidad (alcaldía, inquilino) | `Entity`, `entity_id` | Llave de aislamiento y de RLS |
 | Usuario | `User` | La llave no es el correo |
 | Identidad externa vinculada | `ExternalIdentity` | Proveedor + sujeto OIDC |
-| Módulo | `Module` | Claves: `audits` y `regulations` (corpus normativo, sin `regulations:access` ni entrada en la web hasta F0-17) y `platform` (la pantalla «Equipo»). Las de módulos futuros se deciden al crearlos. `contracts` está ocupado: es la carpeta de los esquemas de la API de cada módulo (sugerencia para Contratación: `procurement`) |
+| Módulo | `Module` | Claves: `audits` y `regulations` (corpus normativo, sin `regulations:access` ni entrada en la web hasta F0-18), `platform` (la pantalla «Equipo») y `operator` (la pantalla «Entidades», solo en la entidad interna). Las de módulos futuros se deciden al crearlos. `contracts` está ocupado: es la carpeta de los esquemas de la API de cada módulo (sugerencia para Contratación: `procurement`) |
 | Capacidad | `Capability` | Formato `<module>:<resource>:<action>`; ver un módulo es `<module>:access` |
 | Rol | `Role` | Dato por entidad; agrupa capacidades |
 | Asignación de un rol a un usuario | `RoleAssignment` (tabla `user_roles`) | Usuario + rol de la misma entidad |
@@ -27,6 +27,13 @@ Los valores de enumeraciones van en `snake_case`; los tipos y clases en `PascalC
 | Capacidades de la plataforma | `platform:access`, `platform:user:read`, `platform:user:invite`, `platform:user:disable`, `platform:role:assign` | Catálogo `platformCatalog` |
 | Eventos del equipo | `platform:user:invited`, `platform:invitation:revoked`, `platform:user:joined`, `platform:user:role_changed`, `platform:user:disabled`, `platform:user:enabled` | Sujeto `user` |
 | Invitar / anular / aceptar | `inviteMember`, `inviteTenant`, `inviteHead`, `revokeInvitation`, `acceptInvitation` | `inviteTenant` e `inviteHead` son del operador |
+| Operador de la plataforma | `Operator` (rol «Operador») | Quien da de alta entidades. Entra con su propia cuenta en la entidad interna; no ve datos de las demás, salvo sus Jefes |
+| Entidad interna | `operatorEntityId`, `operatorEntityName` («Plataforma») | Donde viven los operadores y su bitácora. Id fijo; nunca sale en la lista de entidades |
+| Capacidades del operador | `operator:access`, `operator:entity:read`, `operator:entity:invite`, `operator:head:invite` | Catálogo `operatorCatalog`. Solo valen en la entidad interna (`isCapabilityAllowedIn`): guardadas en otra, no conceden nada |
+| Eventos del operador | `operator:entity:invited` (sujeto `entity`), `operator:head:invited`, `operator:invitation:resent`, `operator:invitation:revoked` (sujeto `user`) | En la bitácora de la entidad interna |
+| Ver entidades y gestionar sus Jefes | `listEntities`, `resendHeadInvitation`, `revokeHeadInvitation` | Con `inviteTenant` e `inviteHead`, los casos de uso del operador |
+| Crear / deshabilitar un operador | `inviteOperator`, `disableOperator`, `ensureOperatorEntity` | Solo por comando (`pnpm operator:invite`, `pnpm operator:disable`) |
+| Lista de entidades | `EntityDirectory`, `EntityOverview`, `EntityHead`; función `list_entity_ids` | Puerto que cruza entidades: la función solo devuelve ids (las 200 más recientes) y cada entidad se lee con su RLS |
 | Ver el equipo, cambiar rol y estado | `listTeam`, `changeMemberRole`, `setMemberStatus`, `listActiveMembers` | |
 | Invitaciones sin contexto de entidad | `InvitationDirectory`: `find_pending_invitation`, `release_expired_invitation`, `email_registered_since` | Puerto y funciones `SECURITY DEFINER`; igualdad exacta por correo |
 | Emisor / sujeto de la identidad externa | `issuer`, `subject` | La pareja es única en toda la base |
@@ -191,7 +198,7 @@ Identificadores técnicos de `packages/database`. Por qué y cómo se usan: `pac
 | Cita de una propuesta | `ProposalCitation`: `chunkId`, `quote` | `quote` es texto literal del fragmento |
 | Plan de IA de la entidad | `AiPlan`: `free`, `paid` | Elige el modelo que redacta (S0-04) |
 | Corpus normativo | `RegulatoryCorpus` | Normas nacionales del módulo `regulations`; sin `entity_id` (excepción de `CLAUDE.md`) |
-| Versión candidata / curador | `candidate` (estado), `Curator` | Candidata = versión sin aprobación; el curador es el operador hasta F0-16 |
+| Versión candidata / curador | `candidate` (estado), `Curator` | Candidata = versión sin aprobación; el curador es el operador (por comando hasta F0-18) |
 | Extractor de contenido | `ContentExtractor` | Puerto hacia el servicio de Python |
 | Recuperador de fragmentos | `ChunkRetriever.searchSimilar(vector, filters)` | Puerto de `regulations`: vigentes en `asOf`, `documentCodes` y `k`; adaptador pgvector |
 | Conjunto de evaluación | `EvalSet`, `EvalCase` | Paquete `@app/evaluation` (`evaluation/`); herramienta del equipo, no del auditor |
@@ -222,7 +229,7 @@ Por qué y cómo se usan: `modules/regulations/README.md`.
 | Copia del original | `rawObjectKey` | `regulations/<code>/<rawSha256>.html` (`.pdf` para una guía) en el almacenamiento de objetos |
 | Versión oficial, archivo y páginas de una guía | `officialVersion`, `sourceFile`, `pageCount` (`corpus_versions`) | Solo de las fuentes que entran por archivo |
 | Fecha de consulta / de actualización del publicador | `retrievedAt`, `publisherUpdatedOn` |  |
-| Aprobación de una versión | `CorpusVersionApproval` (tabla `corpus_version_approvals`) | `effectiveFrom`, `approvedBy` (texto hasta F0-16) y `note`; inmutable, una por versión |
+| Aprobación de una versión | `CorpusVersionApproval` (tabla `corpus_version_approvals`) | `effectiveFrom`, `approvedBy` (texto hasta F0-18) y `note`; inmutable, una por versión |
 | Fecha de la consulta | `asOf` | `YYYY-MM-DD`; por defecto, hoy en Colombia |
 | Texto analizado de una norma | `RegulationText` | Preámbulo, artículos con segmentos y párrafos (`literal`, `numeral`), cierre |
 | Fragmento del corpus | `CorpusChunk` (tabla `corpus_chunks`) | Por literal y por numeral; `indexable` = tiene vector y sale en la búsqueda vectorial |
@@ -243,7 +250,7 @@ Por qué y cómo se usan: `modules/regulations/README.md`.
 | Aviso de revisión manual | `manual_review` | Lo que `watch` informa de una guía: no se descarga, el operador revisa la URL y compara con la versión cargada |
 | Lector etiquetado | `createPdfjsTaggedLayoutReader`, `readPdfLayout(…, { tables: true })` | Lee las filas de las tablas por las etiquetas `TR`/`TD` del PDF; `LayoutLine.table` y `fontSize` |
 | Casos de uso del corpus | `addCorpusSource`, `ingestCorpusSource`, `ingestCorpusFile`, `watchCorpusSources`, `listCorpusCandidates`, `approveCorpusVersion`, `retireCorpusSource`, `searchCorpus` | Del operador por comandos (`pnpm regulations:*`) |
-| Retiro con fecha | `Retirement` (tablas `corpus_source_retirements`, `entity_document_retirements`) | `retiredFrom`, `retiredBy` (texto hasta F0-16) y `note`; desde esa fecha la fuente no sale en la búsqueda. Una aprobación o un registro posterior la reactiva |
+| Retiro con fecha | `Retirement` (tablas `corpus_source_retirements`, `entity_document_retirements`) | `retiredFrom`, `retiredBy` (texto hasta F0-18) y `note`; desde esa fecha la fuente no sale en la búsqueda. Una aprobación o un registro posterior la reactiva |
 | Lo vigente en una fecha | `effectiveAt` | Último evento (aprobación, registro o retiro) ≤ `asOf`; si es un retiro, nada. Reemplaza a `effectiveVersionAt` |
 | Normas disponibles | `listAvailableRegulations` | Códigos y títulos de las fuentes nacionales vigentes en `asOf` |
 | Documento de la entidad | `EntityDocument` (tabla `entity_documents`) | Procedimiento o Estatuto de una alcaldía: código (`PR-EM-01`, `EST-AUD-INT`), título y tipo; con `entity_id` y RLS |

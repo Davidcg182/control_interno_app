@@ -7,10 +7,10 @@ porqué: `docs/diseno/003-F0-03-plataforma-roles-capacidades.md`.
 
 | Carpeta | Qué hay |
 |---|---|
-| `domain/` | `Capability` (formato y comodines de CASL prohibidos), `Entity`, `User` (`UserStatus`), `EmailAddress`, la invitación (`invitationExpiry`, `isInvitationLive`), el envío de correo (`email-delivery.ts`: `EmailStatus`, `canResend`, `isStaleClaim`), las reglas del equipo (`team.ts`: `canGrant`, `checkAdminLimits`), `ExternalIdentity`, `Role` (valida contra los catálogos), `RoleAssignment`, `ModuleCatalog`, `Session` (`sessionPolicy`), `ActivityLogEntry`, `IdempotencyKey`, `FormSchema`, `FormTemplateVersion`, `matchDesignToSchema`, `Reminder` (`noticeFor`) y fechas de calendario (`calendar-date.ts`: `isCalendarDate`, `addDays`, `compareDates`) |
-| `application/` | Puertos (`ports.ts`, `access-policy.ts`), `Actor` y un caso de uso por archivo. `testing/` (publicado como `@app/platform/application/testing`) tiene el falso en memoria, que respeta la entidad como el RLS, ayudas para sesiones (`fakeClock`, `plantActiveUser`) y el correo falso (`createFakeMailer`, `testMailContext`). `testing/activity-log-contract.ts` es la prueba de contrato del puerto `ActivityLog`, y `testing/reminder-subjects-contract.ts` la de `ReminderSubjects` (con su falso, `createFakeReminderSubjects`) |
-| `infrastructure/` | `platform.schema.ts` (doce tablas), `smtp-mailer.ts` (el único adaptador de `Mailer`), `drizzle-email-delivery-repository.ts`, `postgres-reminder-mail-queue.ts`, `drizzle-team-repository.ts`, `postgres-invitation-directory.ts`, `drizzle-reminder-repository.ts`, repositorios Drizzle, `drizzle-session-store.ts`, `drizzle-activity-log.ts`, `drizzle-idempotency-key-store.ts`, `postgres-identity-directory.ts`, `casl-access-policy.ts` y los adaptadores de plantillas sobre `@app/documents` y `@app/storage` |
-| `contracts/` | `platformCatalog`, los esquemas del equipo (`teamSchema`, `inviteMemberRequestSchema`…), `actorSchema` (Zod) y `ActorDto` inferido de él, `logoutResponseSchema`, `idempotencyKeyHeader` (`'idempotency-key'`), `formSchemaInputSchema` (forma del esquema de una plantilla) y los de recordatorios (`reminderSubjectParamsSchema`, `scheduleReminderRequestSchema`, `reminderSchema`, `reminderNoticeListSchema`) |
+| `domain/` | `Capability` (formato y comodines de CASL prohibidos), `Entity`, `User` (`UserStatus`), `EmailAddress`, la invitación (`invitationExpiry`, `isInvitationLive`), el envío de correo (`email-delivery.ts`: `EmailStatus`, `canResend`, `isStaleClaim`), las reglas del equipo (`team.ts`: `canGrant`, `checkAdminLimits`), el operador (`operator.ts`: `operatorEntityId`, `isCapabilityAllowedIn`), `ExternalIdentity`, `Role` (valida contra los catálogos), `RoleAssignment`, `ModuleCatalog`, `Session` (`sessionPolicy`), `ActivityLogEntry`, `IdempotencyKey`, `FormSchema`, `FormTemplateVersion`, `matchDesignToSchema`, `Reminder` (`noticeFor`) y fechas de calendario (`calendar-date.ts`: `isCalendarDate`, `addDays`, `compareDates`) |
+| `application/` | Puertos (`ports.ts`, `access-policy.ts`), `Actor` y un caso de uso por archivo. `testing/` (publicado como `@app/platform/application/testing`) tiene el falso en memoria, que respeta la entidad como el RLS, ayudas para sesiones (`fakeClock`, `plantActiveUser`), `plantOperator` (sirve también sobre Postgres) y el correo falso (`createFakeMailer`, `testMailContext`). `testing/activity-log-contract.ts` es la prueba de contrato del puerto `ActivityLog`, y `testing/reminder-subjects-contract.ts` la de `ReminderSubjects` (con su falso, `createFakeReminderSubjects`) |
+| `infrastructure/` | `platform.schema.ts` (doce tablas), `smtp-mailer.ts` (el único adaptador de `Mailer`), `drizzle-email-delivery-repository.ts`, `postgres-reminder-mail-queue.ts`, `drizzle-team-repository.ts`, `postgres-invitation-directory.ts`, `postgres-entity-directory.ts`, `drizzle-reminder-repository.ts`, repositorios Drizzle, `drizzle-session-store.ts`, `drizzle-activity-log.ts`, `drizzle-idempotency-key-store.ts`, `postgres-identity-directory.ts`, `casl-access-policy.ts` y los adaptadores de plantillas sobre `@app/documents` y `@app/storage` |
+| `contracts/` | `platformCatalog`, `operatorCatalog`, los esquemas del equipo (`teamSchema`, `inviteMemberRequestSchema`…) y del operador (`entityListSchema`, `inviteEntityRequestSchema`…), `actorSchema` (Zod) y `ActorDto` inferido de él, `logoutResponseSchema`, `idempotencyKeyHeader` (`'idempotency-key'`), `formSchemaInputSchema` (forma del esquema de una plantilla) y los de recordatorios (`reminderSubjectParamsSchema`, `scheduleReminderRequestSchema`, `reminderSchema`, `reminderNoticeListSchema`) |
 
 `application/` no importa paquetes npm (regla `application-no-npm`): CASL y Drizzle solo viven en
 `infrastructure/`.
@@ -24,7 +24,7 @@ porqué: `docs/diseno/003-F0-03-plataforma-roles-capacidades.md`.
    `resolve_external_identity`: sin contexto de entidad, devuelve usuario y entidad de esa pareja
    exacta si el usuario está activo.
 3. Con la entidad ya conocida, lee las capacidades de sus roles bajo el RLS de esa entidad, descarta
-   las que ningún catálogo publica y deriva los módulos visibles de `<module>:access`.
+   las que ningún catálogo publica y las `operator:*` fuera de la entidad interna, y deriva los módulos visibles de `<module>:access`.
 4. Quien autoriza pregunta a `AccessPolicy.can(actor, capability, subject?)`; nadie consulta el
    nombre de un rol.
 
@@ -42,6 +42,22 @@ persona. El porqué: `docs/diseno/017-F0-12-invitaciones-roles-equipo.md`.
 - **Límites**: entre 1 y 2 Jefes (activos más invitaciones vivas para el máximo). `TeamRepository.change`
   decide bajo un candado por entidad, así dos cambios simultáneos no los rompen.
 - **Rango**: nadie invita, asigna ni modifica un rol con capacidades que no tiene.
+
+## Operador
+
+Quien da de alta entidades. El porqué: `docs/diseno/020-F0-16-cuenta-operador.md`.
+
+- Vive en la entidad interna **"Plataforma"** (`operatorEntityId`, id fijo) con el rol "Operador". Las
+  capacidades `operator:*` solo cuentan ahí: `actorOfUser` las descarta en cualquier otra entidad.
+- **Es el único actor que nombra la entidad sobre la que actúa.** Lo acotan la capacidad y sus casos de
+  uso: `listEntities` devuelve de cada entidad solo nombre, fecha y Jefes; `inviteTenant`, `inviteHead`,
+  `resendHeadInvitation` y `revokeHeadInvitation` solo tocan invitaciones de Jefe. "Plataforma" responde
+  `unknown_entity`. Cada lectura y escritura corre con el RLS de una entidad.
+- **Alta** (`inviteTenant`): el primer Jefe comparte el id de la entidad, reservado por la
+  `Idempotency-Key`; un reintento encuentra las dos cosas y completa lo que faltó.
+- **Bitácora**: en "Plataforma" (`operator:entity:invited`, `operator:head:invited`,
+  `operator:invitation:resent`, `operator:invitation:revoked`). La entidad afectada no las ve.
+- **`inviteOperator` y `disableOperator`** solo por comando y sin bitácora: no hay usuario que los firme.
 
 ## Correo
 
@@ -142,7 +158,7 @@ marcadores) en el almacenamiento de objetos y su esquema de campos, versión ofi
 - **Vigente** (`getEffectiveFormTemplateVersion`): la de mayor vigencia ≤ la fecha pedida, o nada.
 
 Hoy registra el operador con `pnpm form-template:register` (ver `apps/api/README.md`); la ruta HTTP
-con `platform:form_template:register` llega con F0-16.
+con `platform:form_template:register` llega con F0-17.
 
 ## Recordatorios
 
@@ -166,7 +182,7 @@ porqué: `docs/diseno/013-F0-09-recordatorios.md`.
 
 ## Operaciones de administración
 
-`provisionEntity`, `inviteTenant`, `inviteHead` (`pnpm tenant:invite`), `createRole`, `registerUser`, `linkExternalIdentity`, `disableUser` (no aplica el mínimo de Jefes) y
+`provisionEntity`, `ensureOperatorEntity`, `inviteOperator`, `disableOperator`, `createRole`, `registerUser`, `linkExternalIdentity`, `disableUser` (no aplica el mínimo de Jefes) y
 `registerFormTemplateVersion` son del
 operador: las invocan scripts a través de `composePlatform` o `composeFormTemplates`
 (`apps/api/src/composition-root.ts`), no

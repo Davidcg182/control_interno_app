@@ -4,9 +4,15 @@ import { newId } from '@app/kernel/id';
 import { afterAll, describe, expect, it } from 'vitest';
 import { Reminder } from '../domain/reminder.ts';
 import { inviteTenant, registerUser } from '../application/index.ts';
-import { testCatalogs, testRoleTemplates } from '../application/testing/catalogs.ts';
+import {
+  operatorTemplate,
+  testCatalogs,
+  testRoleTemplates,
+} from '../application/testing/catalogs.ts';
 import { createFakeMailer } from '../application/testing/fake-mailer.ts';
+import { plantOperator } from '../application/testing/operator-fixture.ts';
 import { testMailContext } from '../application/testing/team-fixture.ts';
+import { createDrizzleActivityLog } from './drizzle-activity-log.ts';
 import { createDrizzleEmailDeliveryRepository } from './drizzle-email-delivery-repository.ts';
 import { createDrizzleEntityRepository } from './drizzle-entity-repository.ts';
 import { createDrizzleReminderRepository } from './drizzle-reminder-repository.ts';
@@ -14,6 +20,7 @@ import { createDrizzleRoleRepository } from './drizzle-role-repository.ts';
 import { createDrizzleTeamRepository } from './drizzle-team-repository.ts';
 import { createDrizzleUserRepository } from './drizzle-user-repository.ts';
 import { emailDeliveries } from './platform.schema.ts';
+import { createPostgresIdentityDirectory } from './postgres-identity-directory.ts';
 import { createPostgresInvitationDirectory } from './postgres-invitation-directory.ts';
 
 const { db, close } = runtimeDatabase();
@@ -31,20 +38,30 @@ afterAll(async () => {
 
 // An entity whose first head is still invited: the user an invitation email goes to.
 async function plantInvitee() {
-  const invited = await inviteTenant(
-    {
-      entities,
-      users,
-      // Its own repository: the deliveries the invitation leaves are not the ones under test.
-      emailDeliveries: createDrizzleEmailDeliveryRepository(db),
-      mail: { mailer: createFakeMailer().mailer, ...testMailContext },
-      invitations: createPostgresInvitationDirectory(db),
-      catalogs: testCatalogs,
-      defaultRoles: testRoleTemplates,
-      now: () => new Date(),
-    },
-    { entityName: 'Alcaldía', email: `${newId()}@itagui.gov.co`, name: 'Ana' },
-  );
+  const deps = {
+    entities,
+    users,
+    team,
+    roles: createDrizzleRoleRepository(db),
+    identities: createPostgresIdentityDirectory(db),
+    // Its own repository: the deliveries the invitation leaves are not the ones under test.
+    emailDeliveries: createDrizzleEmailDeliveryRepository(db),
+    mail: { mailer: createFakeMailer().mailer, ...testMailContext },
+    invitations: createPostgresInvitationDirectory(db),
+    activityLog: createDrizzleActivityLog(db),
+    policy: { can: () => true },
+    catalogs: testCatalogs,
+    defaultRoles: testRoleTemplates,
+    operatorRole: operatorTemplate,
+    now: () => new Date(),
+  };
+  const invited = await inviteTenant(deps, {
+    actor: await plantOperator(deps),
+    entityId: newId(),
+    entityName: 'Alcaldía',
+    email: `${newId()}@itagui.gov.co`,
+    name: 'Ana',
+  });
   if (!invited.ok) throw new Error(invited.error);
   return invited.value;
 }
