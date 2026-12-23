@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import { ApiError, GoogleGenAI } from '@google/genai';
 
 export interface GeminiEmbedderOptions {
@@ -11,7 +12,10 @@ export interface GeminiEmbedderOptions {
 export interface GeminiEmbedder {
   readonly model: string;
   readonly dimensions: number;
-  embedDocuments(documents: readonly { title: string; text: string }[]): Promise<number[][]>;
+  embedDocuments(
+    documents: readonly { title: string; text: string }[],
+    signal?: AbortSignal,
+  ): Promise<number[][]>;
   embedQuery(text: string): Promise<number[]>;
 }
 
@@ -24,7 +28,11 @@ export class GeminiEmbeddingError extends Error {
   override readonly name = 'GeminiEmbeddingError';
 }
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const cancelled = () => new GeminiEmbeddingError('The embedding was cancelled');
+
+// Leaves early when the caller gives up; the loop then sees the signal before asking again.
+const pause = (ms: number, signal: AbortSignal | undefined) =>
+  sleep(ms, undefined, signal ? { signal } : {}).catch(() => undefined);
 
 // A shorter vector of this model is a prefix of the full one but not unit length (S0-03).
 function unitPrefix(values: readonly number[]): number[] {
@@ -44,13 +52,21 @@ export function createGeminiEmbedder(options: GeminiEmbedderOptions): GeminiEmbe
     httpOptions: { timeout: timeoutMs, ...(options.baseUrl ? { baseUrl: options.baseUrl } : {}) },
   });
 
-  async function embedBatch(texts: readonly string[]): Promise<number[][]> {
+  async function embedBatch(
+    texts: readonly string[],
+    signal: AbortSignal | undefined,
+  ): Promise<number[][]> {
     for (let attempt = 0; ; attempt++) {
+      if (signal?.aborted) throw cancelled();
+      const requestSignal = AbortSignal.any([
+        AbortSignal.timeout(timeoutMs),
+        ...(signal ? [signal] : []),
+      ]);
       try {
         const response = await client.models.embedContent({
           model,
           contents: texts.map((text) => ({ role: 'user', parts: [{ text }] })),
-          config: { outputDimensionality: dimensions, abortSignal: AbortSignal.timeout(timeoutMs) },
+          config: { outputDimensionality: dimensions, abortSignal: requestSignal },
         });
         const embeddings = response.embeddings ?? [];
         if (embeddings.length !== texts.length) {
@@ -61,9 +77,10 @@ export function createGeminiEmbedder(options: GeminiEmbedderOptions): GeminiEmbe
         return embeddings.map((e) => unitPrefix(e.values ?? []));
       } catch (error) {
         if (error instanceof GeminiEmbeddingError) throw error;
+        if (signal?.aborted) throw cancelled();
         if (error instanceof ApiError) {
           if (error.status === 429 && attempt < maxRetries) {
-            await sleep(Math.min(60_000, retryDelayMs * 2 ** attempt));
+            await pause(Math.min(60_000, retryDelayMs * 2 ** attempt), signal);
             continue;
           }
           throw new GeminiEmbeddingError(`Gemini answered ${String(error.status)}`);
@@ -77,10 +94,10 @@ export function createGeminiEmbedder(options: GeminiEmbedderOptions): GeminiEmbe
     }
   }
 
-  async function embed(texts: readonly string[]): Promise<number[][]> {
+  async function embed(texts: readonly string[], signal?: AbortSignal): Promise<number[][]> {
     const vectors: number[][] = [];
     for (let i = 0; i < texts.length; i += batchSize) {
-      vectors.push(...(await embedBatch(texts.slice(i, i + batchSize))));
+      vectors.push(...(await embedBatch(texts.slice(i, i + batchSize), signal)));
     }
     return vectors;
   }
@@ -88,8 +105,11 @@ export function createGeminiEmbedder(options: GeminiEmbedderOptions): GeminiEmbe
   return {
     model,
     dimensions,
-    embedDocuments: (documents) =>
-      embed(documents.map((d) => `title: ${d.title} | text: ${d.text}`)),
+    embedDocuments: (documents, signal) =>
+      embed(
+        documents.map((d) => `title: ${d.title} | text: ${d.text}`),
+        signal,
+      ),
     embedQuery: async (text) => {
       const [vector] = await embed([`task: search result | query: ${text}`]);
       if (!vector) throw new GeminiEmbeddingError('Gemini returned no vector');

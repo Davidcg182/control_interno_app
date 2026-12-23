@@ -30,12 +30,7 @@ interface Outcome {
 class UsageError extends Error {}
 
 const usage = [
-  'pnpm regulations:source:add --code LEY-87-1993 --title "Ley 87 de 1993" --kind law|decree|guide --url <https url> [--prefixes 2.2.21.,2.2.22.] [--compiles-into DEC-1083-2015]',
-  'pnpm regulations:ingest --code <code> [--file <guide.pdf> --version 5]',
   'pnpm regulations:watch',
-  'pnpm regulations:candidates',
-  'pnpm regulations:approve --version <uuid> --effective-from YYYY-MM-DD --by "<name>" --note "<why>"',
-  'pnpm regulations:source:retire --code <code> --retired-from YYYY-MM-DD --by "<name>" --note "<why>"',
   'pnpm regulations:document:register --entity <uuid> --code PR-EM-01 --title "<title>" --kind procedure|statute --version 09 --effective-from YYYY-MM-DD --by "<name>" --note "<why>" --file <document.pdf>',
   'pnpm regulations:document:retire --entity <uuid> --code <code> --retired-from YYYY-MM-DD --by "<name>" --note "<why>"',
   'pnpm regulations:search --query "<text>" [--as-of YYYY-MM-DD] [--codes A,B] [--entity <uuid>] [--k 5]',
@@ -45,9 +40,6 @@ const options = {
   code: { type: 'string' },
   title: { type: 'string' },
   kind: { type: 'string' },
-  url: { type: 'string' },
-  prefixes: { type: 'string' },
-  'compiles-into': { type: 'string' },
   version: { type: 'string' },
   'effective-from': { type: 'string' },
   by: { type: 'string' },
@@ -106,132 +98,14 @@ function watchLine(r: WatchReport): string {
   return `${r.code}: ${r.status === 'created' ? 'new candidate version' : 'unchanged'} (${r.versionId})`;
 }
 
-const ingestFile: Command = async (values, deps) => {
-  const code = required(values, 'code');
-  const file = required(values, 'file');
-  const officialVersion = required(values, 'version');
-  const sourceFile = basename(file);
-  const result = await compose(deps).ingestCorpusFile({
-    code,
-    officialVersion,
-    sourceFile,
-    bytes: new Uint8Array(await readFile(file)),
-  });
-  if (!result.ok) {
-    return rejected('failure' in result ? `${result.error}: ${result.failure}` : result.error);
-  }
-  const v = result.value;
-  return {
-    exitCode: 0,
-    lines: [
-      v.status === 'unchanged'
-        ? `${code}: unchanged (${v.versionId})`
-        : `${code}: new candidate version ${v.versionId} (v${officialVersion}, ${sourceFile}), ` +
-          `${String(v.pageCount)} pages, ${String(v.chunkCount)} chunks (${String(v.indexableCount)} indexable)`,
-    ],
-  };
-};
-
 const compose = (deps: Deps) =>
   composeRegulations(deps.db, deps.objectStorage, deps.embedder, deps.fetcher);
 
 const commands: Record<string, Command> = {
-  'source:add': async (values, deps) => {
-    const code = required(values, 'code');
-    const compilesInto = values['compiles-into'];
-    const result = await compose(deps).addCorpusSource({
-      code,
-      title: required(values, 'title'),
-      kind: required(values, 'kind'),
-      url: required(values, 'url'),
-      articlePrefixes: list(values.prefixes) ?? [],
-      ...(compilesInto ? { compilesInto } : {}),
-    });
-    if (!result.ok) return rejected(result.error);
-    const { sourceId, created } = result.value;
-    return {
-      exitCode: 0,
-      lines: [created ? `Added ${code}: ${sourceId}` : `${code} already exists: ${sourceId}`],
-    };
-  },
-
-  ingest: async (values, deps) => {
-    if (values.file !== undefined) return ingestFile(values, deps);
-    const code = required(values, 'code');
-    const result = await compose(deps).ingestCorpusSource({ code });
-    if (!result.ok) {
-      return rejected('failure' in result ? `${result.error}: ${result.failure}` : result.error);
-    }
-    const v = result.value;
-    return {
-      exitCode: 0,
-      lines: [
-        v.status === 'unchanged'
-          ? `${code}: unchanged (${v.versionId})`
-          : `${code}: new candidate version ${v.versionId}, ${String(v.articleCount)} articles, ` +
-            `${String(v.chunkCount)} chunks (${String(v.indexableCount)} indexable)`,
-      ],
-    };
-  },
-
   watch: async (_values, deps) => {
     const report = await compose(deps).watchCorpusSources();
     const lines = report.map(watchLine);
     return { exitCode: report.some((r) => r.status === 'failed') ? 1 : 0, lines };
-  },
-
-  candidates: async (_values, deps) => {
-    const candidates = await compose(deps).listCorpusCandidates();
-    if (candidates.length === 0) return { exitCode: 0, lines: ['No candidate versions'] };
-    return {
-      exitCode: 0,
-      lines: candidates.map(
-        (c) =>
-          `${c.versionId} ${c.sourceCode} retrieved ${c.retrievedAt}` +
-          (c.publisherUpdatedOn ? `, publisher updated ${c.publisherUpdatedOn}` : '') +
-          (c.officialVersion
-            ? `, v${c.officialVersion} from ${c.sourceFile ?? ''}, ${String(c.pageCount)} pages: `
-            : `: ${String(c.articleCount)} articles, `) +
-          `${String(c.chunkCount)} chunks (${String(c.indexableCount)} indexable), ` +
-          `sha256 ${c.contentSha256}`,
-      ),
-    };
-  },
-
-  approve: async (values, deps) => {
-    const result = await compose(deps).approveCorpusVersion({
-      versionId: required(values, 'version'),
-      effectiveFrom: required(values, 'effective-from'),
-      approvedBy: required(values, 'by'),
-      note: required(values, 'note'),
-    });
-    if (!result.ok) return rejected(result.error);
-    const { versionId, sourceCode, effectiveFrom, created } = result.value;
-    return {
-      exitCode: 0,
-      lines: [
-        `${created ? 'Approved' : 'Already approved'} ${versionId} (${sourceCode}), effective from ${effectiveFrom}`,
-      ],
-    };
-  },
-
-  'source:retire': async (values, deps) => {
-    const result = await compose(deps).retireCorpusSource({
-      code: required(values, 'code'),
-      retiredFrom: required(values, 'retired-from'),
-      retiredBy: required(values, 'by'),
-      note: required(values, 'note'),
-    });
-    if (!result.ok) return rejected(result.error);
-    const { code, retiredFrom, created } = result.value;
-    return {
-      exitCode: 0,
-      lines: [
-        created
-          ? `Retired ${code} from ${retiredFrom}`
-          : `${code} already retired from ${retiredFrom}`,
-      ],
-    };
   },
 
   'document:register': async (values, deps) => {

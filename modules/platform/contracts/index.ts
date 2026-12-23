@@ -16,14 +16,17 @@ export const platformCatalog = {
 } as const;
 
 // Apart from platformCatalog: these only count in the operators' internal entity.
+const operatorCapabilities = [
+  'operator:access',
+  'operator:entity:read',
+  'operator:entity:invite',
+  'operator:head:invite',
+] as const;
+
 export const operatorCatalog = {
   module: 'operator',
-  capabilities: [
-    'operator:access',
-    'operator:entity:read',
-    'operator:entity:invite',
-    'operator:head:invite',
-  ],
+  capabilities: operatorCapabilities,
+  operatorOnly: operatorCapabilities,
 } as const;
 
 export const actorSchema = z.object({

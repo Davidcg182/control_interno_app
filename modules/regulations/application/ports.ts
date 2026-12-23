@@ -2,12 +2,18 @@ import type { Result } from '@app/kernel/result';
 import type { CorpusChunk } from '../domain/chunking.ts';
 import type { Locator } from '../domain/citation.ts';
 import type { CorpusSource } from '../domain/corpus-source.ts';
-import type { CorpusVersion, CorpusVersionApproval } from '../domain/corpus-version.ts';
+import type {
+  CorpusVersion,
+  CorpusVersionApproval,
+  CorpusVersionDismissal,
+} from '../domain/corpus-version.ts';
 import type { DocumentChunk, LayoutLine } from '../domain/document-layout.ts';
 import type { EntityDocument, EntityDocumentVersion } from '../domain/entity-document.ts';
 import type { CatalogEntry, ReferenceTarget, SectionCatalogEntry } from '../domain/references.ts';
+import type { IngestionFailure, RegulationIngestion } from '../domain/regulation-ingestion.ts';
 import type { RegulationText } from '../domain/regulation-text.ts';
 import type { Retirement } from '../domain/retirement.ts';
+import type { RegulationsActor } from './actor.ts';
 
 export type FetchFailure =
   | 'not_https'
@@ -46,6 +52,7 @@ export interface RegulationParser {
 // Write-once: the same key with other bytes throws.
 export interface RawSourceStore {
   put(key: string, bytes: Uint8Array): Promise<void>;
+  get(key: string): Promise<Uint8Array | null>;
 }
 
 export interface EmbeddingInput {
@@ -59,6 +66,7 @@ export interface EmbeddingModel {
   readonly dimensions: number;
   embedDocuments(
     inputs: readonly EmbeddingInput[],
+    signal?: AbortSignal,
   ): Promise<Result<number[][], 'embedding_unavailable'>>;
   embedQuery(text: string): Promise<Result<number[], 'embedding_unavailable'>>;
 }
@@ -84,26 +92,90 @@ export interface CorpusCandidate {
   readonly indexableCount: number;
 }
 
+// The save methods of an event answer whether it was stored: two decisions on one source may arrive
+// together, and only the store can tell which one came first. A dismissed version is out of every
+// lookup but findVersion and listChunks.
 export interface CorpusRepository {
   findSource(code: string): Promise<CorpusSource | null>;
   listSources(): Promise<CorpusSource[]>;
-  saveSource(source: CorpusSource): Promise<void>;
+  // False when the code is already registered.
+  saveSource(source: CorpusSource): Promise<boolean>;
   findVersionByContent(sourceId: string, contentSha256: string): Promise<CorpusVersion | null>;
-  // One transaction: the version, its chunks and their vectors, or nothing.
-  saveVersion(version: CorpusVersion, chunks: readonly StoredChunk[], model: string): Promise<void>;
+  // One transaction: the version, its chunks and their vectors, or nothing. False when the source
+  // already holds that text.
+  saveVersion(
+    version: CorpusVersion,
+    chunks: readonly StoredChunk[],
+    model: string,
+  ): Promise<boolean>;
   findVersion(versionId: string): Promise<CorpusVersion | null>;
   // The last version stored for the source, approved or not.
   findLatestVersion(sourceId: string): Promise<CorpusVersion | null>;
+  // In the order of the text.
+  listChunks(versionId: string): Promise<Pick<CorpusChunk, 'locator' | 'body'>[]>;
   listApprovals(sourceId: string): Promise<CorpusVersionApproval[]>;
-  saveApproval(approval: CorpusVersionApproval): Promise<void>;
+  saveApproval(approval: CorpusVersionApproval): Promise<boolean>;
+  findDismissal(versionId: string): Promise<CorpusVersionDismissal | null>;
+  saveDismissal(dismissal: CorpusVersionDismissal): Promise<boolean>;
   listCandidates(): Promise<CorpusCandidate[]>;
   listRetirements(sourceId: string): Promise<Retirement[]>;
-  saveRetirement(retirement: Retirement): Promise<void>;
+  saveRetirement(retirement: Retirement): Promise<boolean>;
   // Article and guide-section locators of the versions effective on asOf, for the reference reader.
   catalogEntries(filters: { asOf: string }): Promise<CatalogEntry[]>;
   // Sources whose last event on or before asOf is a retirement.
   retiredAt(filters: { asOf: string }): Promise<RetiredSource[]>;
   listEffectiveSources(filters: { asOf: string }): Promise<CorpusSource[]>;
+}
+
+export type IngestionResult = { readonly finishedAt: string } & (
+  | { readonly status: 'created' | 'unchanged'; readonly versionId: string }
+  | { readonly status: 'failed'; readonly failure: IngestionFailure }
+);
+
+// Scoped to the entity of the operator who asks, under its RLS context: an ingestion is work in
+// progress, not corpus.
+export interface RegulationIngestionRepository {
+  // False when the source already has a running one.
+  start(ingestion: RegulationIngestion): Promise<boolean>;
+  find(entityId: string, ingestionId: string): Promise<RegulationIngestion | null>;
+  // Only closes a running one: whoever arrives later changes nothing.
+  finish(entityId: string, ingestionId: string, result: IngestionResult): Promise<void>;
+  latestBySource(entityId: string): Promise<RegulationIngestion[]>;
+}
+
+export interface IngestionJob {
+  readonly entityId: string;
+  readonly ingestionId: string;
+}
+
+// Starts an ingestion without waiting for it. Launching again one in progress does nothing.
+export interface IngestionLauncher {
+  launch(job: IngestionJob): Promise<void>;
+}
+
+export interface RegulationsActivity {
+  id: string;
+  entityId: string;
+  recordedBy: string;
+  origin: 'user';
+  action:
+    | 'regulations:source:added'
+    | 'regulations:source:retired'
+    | 'regulations:ingestion:requested'
+    | 'regulations:version:approved'
+    | 'regulations:version:dismissed';
+  subject: { type: 'corpus_source' | 'corpus_version' | 'regulation_ingestion'; id: string };
+  correlationId?: string;
+}
+
+// Consumer port of the platform activity log, as if it crossed the network: plain DTO, no shared
+// transaction, idempotent by entry id.
+export interface RegulationsActivityLog {
+  record(entry: RegulationsActivity): Promise<void>;
+}
+
+export interface RegulationsAccessPolicy {
+  can(actor: RegulationsActor, capability: string): boolean;
 }
 
 export interface RetiredSource {

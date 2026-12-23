@@ -2,13 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { noSourceReasonCodes } from '../domain/no-source.ts';
 import { corpusSourceKinds } from '../domain/corpus-source.ts';
 import { entityDocumentKinds } from '../domain/entity-document.ts';
+import { ingestionFailures, ingestionStatuses } from '../domain/regulation-ingestion.ts';
+import { unitChanges } from '../domain/version-comparison.ts';
 import {
   corpusCitationSchema,
   corpusSearchResultSchema,
   corpusSourceKindSchema,
   entityDocumentKindSchema,
+  ingestionFailureSchema,
+  ingestionStatusSchema,
   noSourceReasonSchema,
   regulationSummarySchema,
+  unitChangeSchema,
 } from './index.ts';
 
 describe('regulations contracts', () => {
@@ -18,6 +23,12 @@ describe('regulations contracts', () => {
     ]);
     expect(corpusSourceKindSchema.options).toEqual([...corpusSourceKinds]);
     expect(entityDocumentKindSchema.options).toEqual([...entityDocumentKinds]);
+  });
+
+  it('lists the same ingestion states, failures and changes as the domain', () => {
+    expect(ingestionStatusSchema.options).toEqual([...ingestionStatuses]);
+    expect(ingestionFailureSchema.options).toEqual([...ingestionFailures]);
+    expect(unitChangeSchema.options).toEqual([...unitChanges]);
   });
 
   it('accepts the citation of an entity document section, with its file instead of a URL', () => {

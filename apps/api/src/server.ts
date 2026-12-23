@@ -1,25 +1,40 @@
 import { createDatabase } from '@app/database/client';
+import { createS3ObjectStorage } from '@app/storage/s3';
 import { buildApp } from './app.ts';
 import {
   auditRegulationsOf,
   composeAudits,
+  composeCorpusAdministration,
+  composeCorpusOutbound,
   composePlatform,
   composeRegulationSearch,
   composeReminders,
   noEmbeddingModel,
   smtpMail,
 } from './composition-root.ts';
-import { loadConfig, loadMailConfig } from './config.ts';
+import { loadConfig, loadMailConfig, loadRegulationsConfig } from './config.ts';
 import { createOpenIdIdentityProvider } from './identity/openid-identity-provider.ts';
 
 const config = loadConfig(process.env);
 const mail = smtpMail(loadMailConfig(process.env));
+const regulationsConfig = loadRegulationsConfig(process.env);
 const { db, close } = createDatabase(config.databaseUrl);
 const platform = composePlatform(db, mail);
 const audits = composeAudits(
   db,
   platform,
   auditRegulationsOf(composeRegulationSearch(db, noEmbeddingModel)),
+);
+const corpus = composeCorpusAdministration(
+  db,
+  platform,
+  {
+    objectStorage: createS3ObjectStorage(regulationsConfig.objectStorage),
+    ...composeCorpusOutbound(regulationsConfig),
+  },
+  (error, { ingestionId }) => {
+    app.log.error({ err: error, ingestionId }, 'Ingestion failed');
+  },
 );
 const app = buildApp({
   config,
@@ -31,16 +46,19 @@ const app = buildApp({
   accessPolicy: platform.accessPolicy,
   team: platform,
   operator: platform,
+  regulations: corpus,
   audits,
   reminders: composeReminders(db, audits, mail),
 });
 
-// Cloud Run sends SIGTERM before stopping the instance: finish in-flight requests, then the pool.
+// Cloud Run sends SIGTERM before stopping the instance: finish in-flight requests, close
+// the ingestions that die with the process, then the pool.
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.once(signal, () => {
     app.log.info({ signal }, 'Shutting down');
     void app
       .close()
+      .then(() => corpus.interruptIngestions())
       .then(close)
       .then(() => process.exit(0));
   });

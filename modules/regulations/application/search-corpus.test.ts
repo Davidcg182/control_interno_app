@@ -23,6 +23,7 @@ import {
   testGuide,
   testGuideFile,
   testSources,
+  testOperator,
 } from './testing/index.ts';
 
 const profile: CorpusRetrievalProfile = {
@@ -85,7 +86,7 @@ async function approveAll(regulations: InMemoryRegulations, versions: Record<str
     const approved = await approveCorpusVersion(regulations.deps, {
       versionId,
       effectiveFrom: '2026-12-09',
-      approvedBy: 'Operador',
+      actor: testOperator,
       note: 'Carga inicial',
     });
     if (!approved.ok) throw new Error(approved.error);
@@ -243,7 +244,7 @@ describe('searchCorpus', () => {
     await approveCorpusVersion(regulations.deps, {
       versionId: second.value.versionId,
       effectiveFrom: '2027-01-01',
-      approvedBy: 'Operador',
+      actor: testOperator,
       note: 'Modificación',
     });
 
@@ -452,7 +453,8 @@ describe('searchCorpus with the entity scope', () => {
     await retireCorpusSource(regulations.deps, {
       code: 'LEY-87-1993',
       retiredFrom: '2027-01-01',
-      retiredBy: 'Operador',
+      actor: testOperator,
+      retirementId: newId(),
       note: 'Derogada',
     });
     const query = 'artículo 12 de la Ley 87';
@@ -501,7 +503,11 @@ describe('searchCorpus with the entity scope', () => {
 describe('searchCorpus with the Guide', () => {
   async function guideSetup() {
     const { regulations, search } = await setup();
-    await addCorpusSource(regulations.deps, testGuide);
+    await addCorpusSource(regulations.deps, {
+      actor: testOperator,
+      sourceId: newId(),
+      ...testGuide,
+    });
     const ingested = await ingestCorpusFile(regulations.deps, {
       code: testGuide.code,
       ...testGuideFile,
@@ -511,7 +517,7 @@ describe('searchCorpus with the Guide', () => {
     const approved = await approveCorpusVersion(regulations.deps, {
       versionId: ingested.value.versionId,
       effectiveFrom: '2026-07-01',
-      approvedBy: 'Operador',
+      actor: testOperator,
       note: 'Versión 5',
     });
     if (!approved.ok) throw new Error(approved.error);

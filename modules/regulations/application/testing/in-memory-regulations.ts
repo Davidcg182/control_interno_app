@@ -1,7 +1,12 @@
 import { createHash } from 'node:crypto';
+import { newId } from '@app/kernel/id';
 import { err, ok } from '@app/kernel/result';
 import type { CorpusSource } from '../../domain/corpus-source.ts';
-import type { CorpusVersion, CorpusVersionApproval } from '../../domain/corpus-version.ts';
+import type {
+  CorpusVersion,
+  CorpusVersionApproval,
+  CorpusVersionDismissal,
+} from '../../domain/corpus-version.ts';
 import type { LayoutLine } from '../../domain/document-layout.ts';
 import type { EntityDocument, EntityDocumentVersion } from '../../domain/entity-document.ts';
 import type {
@@ -11,6 +16,7 @@ import type {
   ReferenceTarget,
 } from '../../domain/references.ts';
 import { paragraphOf, type RegulationText } from '../../domain/regulation-text.ts';
+import type { RegulationIngestion } from '../../domain/regulation-ingestion.ts';
 import { effectiveAt, type Retirement } from '../../domain/retirement.ts';
 import type {
   ChunkFilters,
@@ -22,14 +28,21 @@ import type {
   EntityDocumentRepository,
   EntityDocumentRetirement,
   FetchFailure,
+  IngestionJob,
+  IngestionLauncher,
   ParseFailure,
   RawSourceStore,
+  RegulationIngestionRepository,
   RegulationParser,
+  RegulationsAccessPolicy,
+  RegulationsActivity,
+  RegulationsActivityLog,
   RetrievedChunk,
   SourceFetcher,
   StoredChunk,
   StoredDocumentChunk,
 } from '../ports.ts';
+import { testOperator } from './operator-fixture.ts';
 
 export const sha256Of = (bytes: Uint8Array | string): string =>
   createHash('sha256').update(bytes).digest('hex');
@@ -123,12 +136,16 @@ export function createInMemoryRegulations(
     versions: [] as CorpusVersion[],
     chunks: [] as StoredChunk[],
     approvals: [] as CorpusVersionApproval[],
+    dismissals: [] as CorpusVersionDismissal[],
+    ingestions: [] as RegulationIngestion[],
+    activityEntries: [] as RegulationsActivity[],
     retirements: [] as Retirement[],
     entityDocuments: [] as EntityDocument[],
     entityVersions: [] as EntityDocumentVersion[],
     entityChunks: [] as StoredDocumentChunk[],
     entityRetirements: [] as EntityDocumentRetirement[],
     objects: new Map<string, Uint8Array>(),
+    launched: [] as IngestionJob[],
     embeddingCalls: 0,
     embeddedTexts: [] as string[],
   };
@@ -136,7 +153,10 @@ export function createInMemoryRegulations(
   let parserFailure: ParseFailure | undefined;
   let readerFailure: DocumentReadFailure | undefined;
   let embedderDown = false;
-  const fixedNow = options.now ?? new Date('2026-12-09T15:00:00.000Z');
+  let activityLogDown = false;
+  let whileEmbedding: (signal?: AbortSignal) => Promise<void> = () => Promise.resolve();
+  const users: { entityId: string; userId: string }[] = [testOperator];
+  let currentTime = options.now ?? new Date('2026-12-09T15:00:00.000Z');
 
   const stateOf = (source: CorpusSource, asOf: string) =>
     effectiveAt(
@@ -168,37 +188,67 @@ export function createInMemoryRegulations(
         return state.status === 'effective' ? [{ document, version: state.value }] : [];
       });
 
+  const isLive = (version: CorpusVersion) =>
+    !store.dismissals.some((d) => d.versionId === version.id);
+  const approvalsOf = (sourceId: string) => store.approvals.filter((a) => a.sourceId === sourceId);
+  const retirementsOf = (sourceId: string) =>
+    store.retirements.filter((r) => r.sourceId === sourceId);
+  // Stores the event only if it is still allowed, like the adapters under their lock.
+  const saveIf = <T>(allowed: boolean, events: T[], event: T): Promise<boolean> => {
+    if (allowed) events.push(event);
+    return Promise.resolve(allowed);
+  };
+
   const corpus: CorpusRepository = {
     findSource: (code) => Promise.resolve(store.sources.find((s) => s.code === code) ?? null),
     listSources: () => Promise.resolve([...store.sources]),
-    saveSource: (source) => {
-      store.sources.push(source);
-      return Promise.resolve();
-    },
+    saveSource: (source) =>
+      saveIf(!store.sources.some((s) => s.code === source.code), store.sources, source),
     findVersionByContent: (sourceId, contentSha256) =>
       Promise.resolve(
-        store.versions.find((v) => v.sourceId === sourceId && v.contentSha256 === contentSha256) ??
-          null,
+        store.versions.find(
+          (v) => v.sourceId === sourceId && v.contentSha256 === contentSha256 && isLive(v),
+        ) ?? null,
       ),
     saveVersion: (version, chunks) => {
-      store.versions.push(version);
-      store.chunks.push(...chunks);
-      return Promise.resolve();
+      const { sourceId, contentSha256 } = version;
+      const same = store.versions.some(
+        (v) => v.sourceId === sourceId && v.contentSha256 === contentSha256 && isLive(v),
+      );
+      if (!same) store.chunks.push(...chunks);
+      return saveIf(!same, store.versions, version);
     },
     findVersion: (versionId) =>
       Promise.resolve(store.versions.find((v) => v.id === versionId) ?? null),
     findLatestVersion: (sourceId) =>
-      Promise.resolve(store.versions.filter((v) => v.sourceId === sourceId).at(-1) ?? null),
-    listApprovals: (sourceId) =>
-      Promise.resolve(store.approvals.filter((a) => a.sourceId === sourceId)),
+      Promise.resolve(
+        store.versions.filter((v) => v.sourceId === sourceId && isLive(v)).at(-1) ?? null,
+      ),
+    listChunks: (versionId) =>
+      Promise.resolve(store.chunks.filter((c) => c.versionId === versionId)),
+    listApprovals: (sourceId) => Promise.resolve(approvalsOf(sourceId)),
     saveApproval: (approval) => {
-      store.approvals.push(approval);
-      return Promise.resolve();
+      const { sourceId, versionId, effectiveFrom } = approval;
+      const allowed =
+        !store.dismissals.some((d) => d.versionId === versionId) &&
+        !approvalsOf(sourceId).some(
+          (a) => a.versionId === versionId || a.effectiveFrom >= effectiveFrom,
+        ) &&
+        !retirementsOf(sourceId).some((r) => r.retiredFrom >= effectiveFrom);
+      return saveIf(allowed, store.approvals, approval);
+    },
+    findDismissal: (versionId) =>
+      Promise.resolve(store.dismissals.find((d) => d.versionId === versionId) ?? null),
+    saveDismissal: (dismissal) => {
+      const decided = [...store.approvals, ...store.dismissals].some(
+        (d) => d.versionId === dismissal.versionId,
+      );
+      return saveIf(!decided, store.dismissals, dismissal);
     },
     listCandidates: () =>
       Promise.resolve(
         store.versions
-          .filter((v) => !store.approvals.some((a) => a.versionId === v.id))
+          .filter((v) => isLive(v) && !store.approvals.some((a) => a.versionId === v.id))
           .map((v) => {
             const chunks = store.chunks.filter((c) => c.versionId === v.id);
             const source = store.sources.find((s) => s.id === v.sourceId);
@@ -218,11 +268,17 @@ export function createInMemoryRegulations(
             };
           }),
       ),
-    listRetirements: (sourceId) =>
-      Promise.resolve(store.retirements.filter((r) => r.sourceId === sourceId)),
+    listRetirements: (sourceId) => Promise.resolve(retirementsOf(sourceId)),
     saveRetirement: (retirement) => {
-      store.retirements.push(retirement);
-      return Promise.resolve();
+      const lastApproval = approvalsOf(retirement.sourceId).reduce(
+        (max, a) => (a.effectiveFrom > max ? a.effectiveFrom : max),
+        '',
+      );
+      const allowed =
+        lastApproval !== '' &&
+        retirement.retiredFrom > lastApproval &&
+        !retirementsOf(retirement.sourceId).some((r) => r.retiredFrom > lastApproval);
+      return saveIf(allowed, store.retirements, retirement);
     },
     retiredAt: ({ asOf }) =>
       Promise.resolve(
@@ -243,6 +299,59 @@ export function createInMemoryRegulations(
             .flatMap((c) => catalogEntryOf(source.code, c)),
         ),
       ),
+  };
+
+  const ingestions: RegulationIngestionRepository = {
+    start: (ingestion) => {
+      const busy = store.ingestions.some(
+        (i) => i.sourceId === ingestion.sourceId && i.status === 'running',
+      );
+      return saveIf(!busy, store.ingestions, ingestion);
+    },
+    find: (entityId, ingestionId) =>
+      Promise.resolve(
+        store.ingestions.find((i) => i.entityId === entityId && i.id === ingestionId) ?? null,
+      ),
+    finish: (entityId, ingestionId, result) => {
+      store.ingestions = store.ingestions.map((i) =>
+        i.entityId === entityId && i.id === ingestionId && i.status === 'running'
+          ? { ...i, ...result }
+          : i,
+      );
+      return Promise.resolve();
+    },
+    latestBySource: (entityId) => {
+      const latest = new Map<string, RegulationIngestion>();
+      for (const ingestion of store.ingestions) {
+        if (ingestion.entityId === entityId) latest.set(ingestion.sourceId, ingestion);
+      }
+      return Promise.resolve([...latest.values()]);
+    },
+  };
+
+  const launcher: IngestionLauncher = {
+    launch: (job) => {
+      store.launched.push(job);
+      return Promise.resolve();
+    },
+  };
+
+  const activityLog: RegulationsActivityLog = {
+    record: (entry) => {
+      if (activityLogDown) {
+        activityLogDown = false;
+        return Promise.reject(new Error('activity log down'));
+      }
+      if (!users.some((u) => u.entityId === entry.entityId && u.userId === entry.recordedBy)) {
+        return Promise.reject(new Error('recorded_by is not a user of the entity'));
+      }
+      if (!store.activityEntries.some((e) => e.id === entry.id)) store.activityEntries.push(entry);
+      return Promise.resolve();
+    },
+  };
+
+  const policy: RegulationsAccessPolicy = {
+    can: (actor, capability) => actor.capabilities.includes(capability),
   };
 
   const documents: EntityDocumentRepository = {
@@ -374,7 +483,9 @@ export function createInMemoryRegulations(
   const reader: DocumentLayoutReader = {
     read: (bytes) => {
       if (readerFailure) return Promise.resolve(err(readerFailure));
-      const { lines, pageCount } = JSON.parse(new TextDecoder().decode(bytes)) as {
+      const { lines, pageCount } = JSON.parse(
+        new TextDecoder().decode(bytes).replace(/^%PDF-/, ''),
+      ) as {
         lines: LayoutLine[];
         pageCount: number;
       };
@@ -385,11 +496,12 @@ export function createInMemoryRegulations(
   const embedder: EmbeddingModel = {
     model: 'fake-words',
     dimensions: fakeDimensions,
-    embedDocuments: (inputs) => {
+    embedDocuments: async (inputs, signal) => {
       store.embeddingCalls += 1;
       store.embeddedTexts.push(...inputs.map((i) => i.text));
-      if (embedderDown) return Promise.resolve(err('embedding_unavailable'));
-      return Promise.resolve(ok(inputs.map((i) => wordVector(i.text))));
+      await whileEmbedding(signal);
+      if (embedderDown) return err('embedding_unavailable');
+      return ok(inputs.map((i) => wordVector(i.text)));
     },
     embedQuery: (text) => {
       store.embeddingCalls += 1;
@@ -434,6 +546,7 @@ export function createInMemoryRegulations(
       store.objects.set(key, bytes);
       return Promise.resolve();
     },
+    get: (key) => Promise.resolve(store.objects.get(key) ?? null),
   };
 
   return {
@@ -447,9 +560,13 @@ export function createInMemoryRegulations(
       fetcher,
       parser,
       rawSources,
-      now: () => fixedNow,
+      ingestions,
+      launcher,
+      activityLog,
+      policy,
+      now: () => currentTime,
     },
-    now: () => fixedNow,
+    now: () => currentTime,
     sha256Of,
     contentHashOf: (text: RegulationText) => sha256Of(JSON.stringify(text)),
     // The markup changes the bytes but not the text, like an ad around the norm.
@@ -469,8 +586,26 @@ export function createInMemoryRegulations(
     readerFails: (failure: DocumentReadFailure) => {
       readerFailure = failure;
     },
+    passMinutes: (minutes: number) => {
+      currentTime = new Date(currentTime.getTime() + minutes * 60_000);
+    },
+    plantUser: (entityId: string) => {
+      const user = { entityId, userId: newId() };
+      users.push(user);
+      return user;
+    },
+    // Only the next entry fails, so a retry can complete what it left out.
+    activityLogFails: () => {
+      activityLogDown = true;
+    },
+    activityOf: (action: RegulationsActivity['action']) =>
+      store.activityEntries.filter((e) => e.action === action),
     embedderFails: () => {
       embedderDown = true;
+    },
+    // The long step of an ingestion: what happens while the model answers.
+    duringEmbedding: (step: typeof whileEmbedding) => {
+      whileEmbedding = step;
     },
   };
 }

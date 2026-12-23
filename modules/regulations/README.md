@@ -17,15 +17,24 @@ búsqueda: `docs/diseno/011-S0-03-rag-citas.md`.
 
 | Carpeta | Qué hay |
 |---|---|
-| `domain/` | Corpus: `CorpusSource` (tipo `law`, `decree` o `guide`; código `LEY-87-1993` o `GUIA-AUD-DAFP`, alcance `articlePrefixes`, `compilesInto`), `CorpusVersion` (de una guía, además `officialVersion`, `sourceFile`, `pageCount`; `checkFileVersion`) y `CorpusVersionApproval` (`checkApproval`, `effectiveVersionAt`), `RegulationText`, `chunkRegulation`, `chunkGuide` (la Guía por títulos, por tamaño de letra). Entidad: `EntityDocument` y `EntityDocumentVersion` (`createEntityDocument`, `checkRegistration`, código `entityDocumentCode`), `LayoutLine` (columnas `main`, `responsible`, `record`), `chunkProcedure` y `chunkStatute` (`DocumentChunk`, `DocumentSectionLocator`). Comunes: `Retirement` (`checkRetirement`, `effectiveAt`), `formatCitation` (`Locator` = `CorpusLocator` \| `DocumentSectionLocator`), el lector de referencias (`parseReferences`, `resolveReference`, `ReferenceCatalog`) y `decideSource`/`describeNoSource` |
-| `application/` | Puertos (`ports.ts`: `CorpusRepository`, `EntityDocumentRepository`, `DocumentLayoutReader`, `ChunkRetriever`, `EmbeddingModel`, `SourceFetcher`, `RegulationParser`, `RawSourceStore`), el perfil de búsqueda (`retrieval-profile.ts`) y un caso de uso por archivo: `addCorpusSource`, `ingestCorpusSource`, `watchCorpusSources`, `ingestCorpusFile`, `listCorpusCandidates`, `approveCorpusVersion`, `retireCorpusSource`, `listAvailableRegulations`, `registerEntityDocument`, `retireEntityDocument`, `searchCorpus`. `testing/` (publicado como `@app/regulations/application/testing`) tiene el falso en memoria, las normas y los documentos de prueba (`testDocuments`, `layoutBytes`) |
-| `infrastructure/` | `regulations.schema.ts` (seis tablas `corpus_*` y cinco `entity_document*`), `effective-versions.ts` (la versión vigente en SQL), `drizzle-corpus-repository.ts`, `drizzle-entity-document-repository.ts`, `pgvector-chunk-retriever.ts`, `pdfjs-document-layout-reader.ts` y `pdfjs-tagged-layout-reader.ts` (PDF etiquetado: tablas por fila y sin artefactos; los dos sobre `@app/documents`), `avance-juridico-parser.ts` (marcado del normograma), `https-source-fetcher.ts`, `object-storage-raw-source-store.ts` y `gemini-embedding-model.ts` (sobre `@app/ai`) |
-| `contracts/` | Esquemas Zod de la búsqueda: `corpusSearchResultSchema`, `corpusCitationSchema`, `locatorSchema`, `noSourceReasonSchema`; `regulationSummarySchema` y `entityDocumentKindSchema` |
+| `domain/` | Corpus: `CorpusSource` (tipo `law`, `decree` o `guide`; código `LEY-87-1993` o `GUIA-AUD-DAFP`, alcance `articlePrefixes`, `compilesInto`), `CorpusVersion` (de una guía, además `officialVersion`, `sourceFile`, `pageCount`; `checkFileVersion`), `CorpusVersionApproval` (`checkApproval`) y `CorpusVersionDismissal` (`checkDismissal`), `RegulationIngestion` (sus plazos e `isInterrupted`), `compareVersions` (qué cambió, por artículo o sección), `RegulationText`, `chunkRegulation`, `chunkGuide` (la Guía por títulos, por tamaño de letra). Entidad: `EntityDocument` y `EntityDocumentVersion` (`createEntityDocument`, `checkRegistration`, código `entityDocumentCode`), `LayoutLine` (columnas `main`, `responsible`, `record`), `chunkProcedure` y `chunkStatute` (`DocumentChunk`, `DocumentSectionLocator`). Comunes: `Retirement` (`checkRetirement`, `effectiveAt`), `formatCitation` (`Locator` = `CorpusLocator` \| `DocumentSectionLocator`), el lector de referencias (`parseReferences`, `resolveReference`, `ReferenceCatalog`) y `decideSource`/`describeNoSource` |
+| `application/` | Puertos (`ports.ts`: `CorpusRepository`, `EntityDocumentRepository`, `DocumentLayoutReader`, `ChunkRetriever`, `EmbeddingModel`, `SourceFetcher`, `RegulationParser`, `RawSourceStore`, `RegulationIngestionRepository`, `IngestionLauncher`, y los que conecta la raíz a `platform`: `RegulationsActivityLog` y `RegulationsAccessPolicy`), el perfil de búsqueda (`retrieval-profile.ts`) y un caso de uso por archivo: `getCorpusOverview`, `compareCorpusVersion`, `addCorpusSource`, `requestIngestion`, `runIngestion`, `ingestCorpusSource`, `ingestCorpusFile`, `watchCorpusSources`, `approveCorpusVersion`, `dismissCorpusVersion`, `retireCorpusSource`, `listAvailableRegulations`, `registerEntityDocument`, `retireEntityDocument`, `searchCorpus`. `testing/` (publicado como `@app/regulations/application/testing`) tiene el falso en memoria, las normas y los documentos de prueba (`testDocuments`, `layoutBytes`) |
+| `infrastructure/` | `regulations.schema.ts` (siete tablas `corpus_*`, cinco `entity_document*` y `regulation_ingestions`), `effective-versions.ts` (la versión vigente en SQL), `drizzle-corpus-repository.ts`, `drizzle-entity-document-repository.ts`, `drizzle-regulation-ingestion-repository.ts`, `in-process-launcher.ts`, `pgvector-chunk-retriever.ts`, `pdfjs-document-layout-reader.ts` y `pdfjs-tagged-layout-reader.ts` (PDF etiquetado: tablas por fila y sin artefactos; los dos sobre `@app/documents`), `avance-juridico-parser.ts` (marcado del normograma), `https-source-fetcher.ts`, `object-storage-raw-source-store.ts` y `gemini-embedding-model.ts` (sobre `@app/ai`) |
+| `contracts/` | `regulationsCatalog` (capacidades, todas reservadas al operador), los esquemas de la administración del corpus (`corpusOverviewSchema`, `corpusVersionComparisonSchema`, `addCorpusSourceRequestSchema`…) y los de la búsqueda: `corpusSearchResultSchema`, `corpusCitationSchema`, `locatorSchema`, `noSourceReasonSchema`; `regulationSummarySchema` y `entityDocumentKindSchema` |
 
 ## Reglas
 
 - **Nada se busca sin aprobación.** Ingerir crea una versión candidata; solo `approveCorpusVersion` la vuelve
   vigente desde su fecha. La versión vigente en `asOf` es la de la aprobación de mayor fecha `<= asOf`.
+- **Quién decide.** Solo el operador, con su cuenta: cada alta, carga, aprobación, descarte y retiro guarda su
+  id y su nombre y deja una entrada en la bitácora de "Plataforma". Las capacidades `regulations:*` guardadas en
+  otra entidad no conceden nada.
+- **Descartar.** Una candidata descartada no se puede aprobar ni vuelve a salir por revisar; el mismo texto,
+  cargado otra vez, es una candidata nueva.
+- **Cargas.** `requestIngestion` responde de inmediato y `runIngestion` trabaja aparte, con un tope de 10 min; una
+  en curso por norma. A los 15 min sin cerrarse cuenta como interrumpida. Vencido el tope no se guarda nada.
+- **Una decisión a la vez.** Aprobar, descartar, retirar y guardar una versión toman un candado consultivo por
+  norma y vuelven a comprobar la regla dentro de la transacción.
 - **Solo escritura.** Un texto nuevo es una versión nueva (*hash* del texto normalizado); nada se edita ni se
   borra (triggers `reject_mutation`).
 - **Qué se indexa.** Un fragmento por literal o numeral, la introducción y cada parágrafo aparte. Los literales
@@ -69,7 +78,7 @@ búsqueda: `docs/diseno/011-S0-03-rag-citas.md`.
 
 ## Operar
 
-Los comandos `pnpm regulations:*`, el alta del corpus base y el registro de documentos de la entidad:
+La pantalla "Normas", los comandos `pnpm regulations:*`, el alta del corpus base y el registro de documentos de la entidad:
 `apps/api/README.md` § Corpus normativo. Reemplazar o retirar un documento:
 `docs/diseno/016-F0-13-documentos-entidad-normas.md` § Reemplazar y retirar.
 Calibrar el umbral: `evaluation/retrieval/README.md`. Reprocesar el corpus (cambia la norma, el analizador o

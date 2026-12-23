@@ -11,7 +11,11 @@ export {
   type CorpusSource,
   type CorpusSourceKind,
 } from '../domain/corpus-source.ts';
-export type { CorpusVersion, CorpusVersionApproval } from '../domain/corpus-version.ts';
+export type {
+  CorpusVersion,
+  CorpusVersionApproval,
+  CorpusVersionDismissal,
+} from '../domain/corpus-version.ts';
 export { describeNoSource, type NoSourceReason, noSourceReasonCodes } from '../domain/no-source.ts';
 export {
   type DocumentChunk,
@@ -34,7 +38,22 @@ export type {
   SectionCatalogEntry,
   SectionTarget,
 } from '../domain/references.ts';
+export {
+  type IngestionFailure,
+  ingestionFailures,
+  type IngestionFile,
+  type IngestionStatus,
+  ingestionStatuses,
+  type RegulationIngestion,
+} from '../domain/regulation-ingestion.ts';
 export type { Retirement } from '../domain/retirement.ts';
+export {
+  type ComparedUnit,
+  type UnitChange,
+  unitChanges,
+  type UnitComparison,
+} from '../domain/version-comparison.ts';
+export type { RegulationsActor } from './actor.ts';
 export {
   paragraphOf,
   type RegulationArticle,
@@ -44,6 +63,13 @@ export {
 } from '../domain/regulation-text.ts';
 export { addCorpusSource, type AddCorpusSourceInput } from './add-corpus-source.ts';
 export { approveCorpusVersion, type ApproveCorpusVersionInput } from './approve-corpus-version.ts';
+export { compareCorpusVersion, type CorpusVersionComparison } from './compare-corpus-version.ts';
+export {
+  type CorpusSourceOverview,
+  type CorpusSourceState,
+  getCorpusOverview,
+} from './corpus-overview.ts';
+export { dismissCorpusVersion, type DismissCorpusVersionInput } from './dismiss-corpus-version.ts';
 export {
   ingestCorpusFile,
   type IngestCorpusFileInput,
@@ -56,7 +82,6 @@ export {
   type IngestOutcome,
   type IngestResult,
 } from './ingest-corpus-source.ts';
-export { listCorpusCandidates } from './list-corpus-candidates.ts';
 export { listAvailableRegulations, type RegulationSummary } from './list-regulations.ts';
 export {
   registerEntityDocument,
@@ -64,6 +89,12 @@ export {
   type RegisterEntityDocumentOutcome,
   type RegisterEntityDocumentResult,
 } from './register-entity-document.ts';
+export {
+  requestIngestion,
+  type RequestIngestionDeps,
+  type RequestIngestionInput,
+} from './request-ingestion.ts';
+export { runIngestion, type RunIngestionDeps } from './run-ingestion.ts';
 export { retireCorpusSource, type RetireCorpusSourceInput } from './retire-corpus-source.ts';
 export { retireEntityDocument, type RetireEntityDocumentInput } from './retire-entity-document.ts';
 export type {
@@ -80,10 +111,17 @@ export type {
   EntityDocumentRetirement,
   FetchedSource,
   FetchFailure,
+  IngestionJob,
+  IngestionLauncher,
+  IngestionResult,
   ParsedRegulation,
   ParseFailure,
   RawSourceStore,
+  RegulationIngestionRepository,
   RegulationParser,
+  RegulationsAccessPolicy,
+  RegulationsActivity,
+  RegulationsActivityLog,
   RetiredSource,
   RetrievedChunk,
   SourceFetcher,

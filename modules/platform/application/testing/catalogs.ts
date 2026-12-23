@@ -1,3 +1,4 @@
+import type { ModuleCatalog } from '../../domain/module-catalog.ts';
 import type { RoleTemplate } from '../provision-entity.ts';
 
 // Mirror the shape of the contracts catalogs; platform's application may not import them.
@@ -25,17 +26,41 @@ export const auditsCatalog = {
   ],
 };
 
+const operatorCapabilities = [
+  'operator:access',
+  'operator:entity:read',
+  'operator:entity:invite',
+  'operator:head:invite',
+];
+
 export const operatorCatalog = {
   module: 'operator',
-  capabilities: [
-    'operator:access',
-    'operator:entity:read',
-    'operator:entity:invite',
-    'operator:head:invite',
-  ],
+  capabilities: operatorCapabilities,
+  operatorOnly: operatorCapabilities,
 };
 
-export const testCatalogs = [platformCatalog, auditsCatalog, operatorCatalog];
+const regulationsCapabilities = [
+  'regulations:access',
+  'regulations:source:read',
+  'regulations:source:create',
+  'regulations:source:retire',
+  'regulations:version:ingest',
+  'regulations:version:approve',
+  'regulations:version:dismiss',
+];
+
+export const regulationsCatalog = {
+  module: 'regulations',
+  capabilities: regulationsCapabilities,
+  operatorOnly: regulationsCapabilities,
+};
+
+export const testCatalogs: readonly ModuleCatalog[] = [
+  platformCatalog,
+  auditsCatalog,
+  operatorCatalog,
+  regulationsCatalog,
+];
 
 const assistantCapabilities = ['audits:access', 'audits:audit:read'];
 
@@ -63,5 +88,5 @@ export const testRoleTemplates = [headTemplate, auditorTemplate, assistantTempla
 
 export const operatorTemplate: RoleTemplate = {
   name: 'Operador',
-  capabilities: operatorCatalog.capabilities,
+  capabilities: [...operatorCapabilities, ...regulationsCapabilities],
 };

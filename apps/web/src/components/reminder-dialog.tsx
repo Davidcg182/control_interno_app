@@ -4,7 +4,6 @@ import type { ReminderDto } from '@app/platform/contracts';
 import { ApiProblem } from '@/api/client';
 import {
   completeReminder,
-  formatDueOn,
   reminderNoticesKey,
   reminderQueryOptions,
   type ReminderSubjectRef,
@@ -23,6 +22,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatDay } from '@/lib/format-day';
 
 const earlyNoticeOptions = [
   { days: 1, label: '1 día antes' },
@@ -57,7 +57,7 @@ export function ReminderDialog({ subject }: { subject: ReminderSubjectRef }) {
       <DialogTrigger asChild>
         <Button variant="outline" className="self-start">
           {reminder.data
-            ? `Recordatorio: vence el ${formatDueOn(reminder.data.dueOn)}`
+            ? `Recordatorio: vence el ${formatDay(reminder.data.dueOn)}`
             : 'Programar recordatorio'}
         </Button>
       </DialogTrigger>

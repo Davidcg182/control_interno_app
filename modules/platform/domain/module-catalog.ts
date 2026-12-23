@@ -2,6 +2,8 @@
 export interface ModuleCatalog {
   readonly module: string;
   readonly capabilities: readonly string[];
+  // Those that only count in the operators' internal entity (operator.ts).
+  readonly operatorOnly?: readonly string[];
 }
 
 export const catalogedCapabilities = (catalogs: readonly ModuleCatalog[]): ReadonlySet<string> =>

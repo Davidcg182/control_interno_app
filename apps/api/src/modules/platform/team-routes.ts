@@ -15,16 +15,15 @@ import {
 } from '@app/platform/contracts';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { ProblemError } from '../../plugins/problem-details.ts';
-import { actorOf } from '../../plugins/session.ts';
 import {
   type ClaimIdempotencyKey,
   claimResourceId,
-  emailAlreadyRegistered,
   idempotencyHeaders,
-  inviteRateLimit,
   type UseCase,
-} from './invitation-requests.ts';
+} from '../../idempotent-requests.ts';
+import { ProblemError } from '../../plugins/problem-details.ts';
+import { actorOf } from '../../plugins/session.ts';
+import { emailAlreadyRegistered, inviteRateLimit } from './invitation-requests.ts';
 
 export interface TeamRouteUseCases {
   claimIdempotencyKey: ClaimIdempotencyKey;

@@ -1,3 +1,4 @@
+import { newId } from '@app/kernel/id';
 import { describe, expect, it } from 'vitest';
 import { addCorpusSource } from './add-corpus-source.ts';
 import { ingestCorpusFile } from './ingest-corpus-file.ts';
@@ -9,6 +10,7 @@ import {
   testGuide,
   testGuideFile,
   testSources,
+  testOperator,
 } from './testing/index.ts';
 import { watchCorpusSources } from './watch-corpus-sources.ts';
 
@@ -36,7 +38,11 @@ describe('watchCorpusSources', () => {
     const { regulations, versions } = await plantCandidates({
       ley87: regulationText({ '12': ['Funciones.'] }),
     });
-    await addCorpusSource(regulations.deps, testGuide);
+    await addCorpusSource(regulations.deps, {
+      actor: testOperator,
+      sourceId: newId(),
+      ...testGuide,
+    });
     const before = await watchCorpusSources(regulations.deps);
     const ingested = await ingestCorpusFile(regulations.deps, {
       code: testGuide.code,

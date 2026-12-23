@@ -24,7 +24,7 @@ porqué: `docs/diseno/003-F0-03-plataforma-roles-capacidades.md`.
    `resolve_external_identity`: sin contexto de entidad, devuelve usuario y entidad de esa pareja
    exacta si el usuario está activo.
 3. Con la entidad ya conocida, lee las capacidades de sus roles bajo el RLS de esa entidad, descarta
-   las que ningún catálogo publica y las `operator:*` fuera de la entidad interna, y deriva los módulos visibles de `<module>:access`.
+   las que ningún catálogo publica y las reservadas (`operatorOnly` de cada catálogo) fuera de la entidad interna, y deriva los módulos visibles de `<module>:access`.
 4. Quien autoriza pregunta a `AccessPolicy.can(actor, capability, subject?)`; nadie consulta el
    nombre de un rol.
 
@@ -48,7 +48,7 @@ persona. El porqué: `docs/diseno/017-F0-12-invitaciones-roles-equipo.md`.
 Quien da de alta entidades. El porqué: `docs/diseno/020-F0-16-cuenta-operador.md`.
 
 - Vive en la entidad interna **"Plataforma"** (`operatorEntityId`, id fijo) con el rol "Operador". Las
-  capacidades `operator:*` solo cuentan ahí: `actorOfUser` las descarta en cualquier otra entidad.
+  capacidades que un catálogo reserva en `operatorOnly` (`operator:*` y `regulations:*`) solo cuentan ahí: `actorOfUser` las descarta en cualquier otra entidad.
 - **Es el único actor que nombra la entidad sobre la que actúa.** Lo acotan la capacidad y sus casos de
   uso: `listEntities` devuelve de cada entidad solo nombre, fecha y Jefes; `inviteTenant`, `inviteHead`,
   `resendHeadInvitation` y `revokeHeadInvitation` solo tocan invitaciones de Jefe. "Plataforma" responde

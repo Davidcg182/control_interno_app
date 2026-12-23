@@ -42,6 +42,16 @@ import {
   testMailContext,
   testRoleTemplates,
 } from '@app/platform/application/testing';
+import {
+  addCorpusSource,
+  approveCorpusVersion,
+  compareCorpusVersion,
+  dismissCorpusVersion,
+  getCorpusOverview,
+  requestIngestion,
+  retireCorpusSource,
+} from '@app/regulations/application';
+import { createInMemoryRegulations } from '@app/regulations/application/testing';
 import type { AppDeps } from '../app.ts';
 import { auditTeamDirectoryOf, entityTimeZone, reminderSubjectsOf } from '../composition-root.ts';
 import { todayIn } from '../today-in.ts';
@@ -81,6 +91,15 @@ export function inMemoryDeps(
     getAuditRegulations: (input) => getAuditRegulations(auditDeps, input),
     setAuditRegulations: (input) => setAuditRegulations(auditDeps, input),
   } satisfies AppDeps['audits'];
+  const regulations = createInMemoryRegulations();
+  const regulationDeps = {
+    ...regulations.deps,
+    activityLog: {
+      record: (entry) => recordActivity({ activityLog: platform.activityLog }, entry),
+    },
+    policy: accessPolicy,
+    today: () => '2026-12-09',
+  } satisfies Parameters<typeof requestIngestion>[0] & Parameters<typeof getCorpusOverview>[0];
   const reminderDeps = {
     reminders: platform.reminders,
     subjects: reminderSubjectsOf(auditUseCases),
@@ -103,6 +122,17 @@ export function inMemoryDeps(
       inviteHead: (input) => inviteHead(teamDeps, input),
       resendHeadInvitation: (input) => resendHeadInvitation(teamDeps, input),
       revokeHeadInvitation: (input) => revokeHeadInvitation(teamDeps, input),
+    },
+    regulations: {
+      claimIdempotencyKey: (input) =>
+        claimIdempotencyKey({ keys: platform.idempotencyKeys }, input),
+      getCorpusOverview: (input) => getCorpusOverview(regulationDeps, input),
+      compareCorpusVersion: (input) => compareCorpusVersion(regulationDeps, input),
+      addCorpusSource: (input) => addCorpusSource(regulationDeps, input),
+      requestIngestion: (input) => requestIngestion(regulationDeps, input),
+      approveCorpusVersion: (input) => approveCorpusVersion(regulationDeps, input),
+      dismissCorpusVersion: (input) => dismissCorpusVersion(regulationDeps, input),
+      retireCorpusSource: (input) => retireCorpusSource(regulationDeps, input),
     },
     team: {
       claimIdempotencyKey: (input) =>
@@ -130,7 +160,7 @@ export function inMemoryDeps(
     },
   } satisfies Pick<
     AppDeps,
-    'sessions' | 'accessPolicy' | 'audits' | 'reminders' | 'team' | 'operator'
+    'sessions' | 'accessPolicy' | 'audits' | 'reminders' | 'team' | 'operator' | 'regulations'
   >;
-  return { deps, auditStore: fakeAudits.store };
+  return { deps, auditStore: fakeAudits.store, regulations };
 }

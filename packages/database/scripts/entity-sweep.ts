@@ -8,6 +8,7 @@ export const tablesWithoutEntity = [
   'corpus_source_retirements',
   'corpus_sources',
   'corpus_version_approvals',
+  'corpus_version_dismissals',
   'corpus_versions',
 ] as const;
 

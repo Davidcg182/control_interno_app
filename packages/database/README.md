@@ -105,7 +105,7 @@ RLS, así que se escriben acotadas y en una migración a mano:
 ## Tablas de solo escritura
 
 Una tabla que nadie debe editar ni borrar (hoy, `activity_log_entries`,
-`form_template_versions`, las seis `corpus_*` del corpus normativo, retiros incluidos, y las cinco
+`form_template_versions`, las siete `corpus_*` del corpus normativo, retiros incluidos, y las cinco
 `entity_document*` de los documentos de la entidad) se crea con
 `entityScopedTable` (o `pgTable` si es una tabla sin entidad) y, en una migración a mano aparte, se
 cierra así:
@@ -125,7 +125,7 @@ Postgres no comprueba `EXECUTE` al disparar un trigger, solo al crearlo.
 ## Tablas sin entidad
 
 Toda tabla de `public` lleva `entity_id` y RLS. La única excepción es el corpus normativo nacional
-(`corpus_sources`, `corpus_versions`, `corpus_version_approvals`, `corpus_source_retirements`,
+(`corpus_sources`, `corpus_versions`, `corpus_version_approvals`, `corpus_version_dismissals`, `corpus_source_retirements`,
 `corpus_chunks` y `corpus_chunk_embeddings`): es común a todas las entidades, no tiene datos de ninguna y es de solo
 escritura. Esas tablas se crean con `pgTable`, sin política, y se consultan sin
 `withEntityContext`. Los documentos propios de una entidad (sus PR-EM, su estatuto) **no** son corpus:

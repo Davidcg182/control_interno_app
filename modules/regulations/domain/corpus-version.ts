@@ -1,5 +1,6 @@
 import { err, ok, type Result } from '@app/kernel/result';
 import { isCalendarDate } from './calendar-date.ts';
+import { isNote, isSignature } from './signature.ts';
 
 // Immutable: a new text is a new version; the previous one stays to reproduce past reports.
 export interface CorpusVersion {
@@ -23,6 +24,17 @@ export interface CorpusVersionApproval {
   readonly sourceId: string;
   readonly effectiveFrom: string;
   readonly approvedBy: string;
+  // Missing in the approvals signed with a free text, before the operator had an account.
+  readonly approvedByUserId?: string;
+  readonly note: string;
+}
+
+// The operator's refusal of a candidate: a fact about the version, as immutable as an approval.
+export interface CorpusVersionDismissal {
+  readonly versionId: string;
+  readonly sourceId: string;
+  readonly dismissedBy: string;
+  readonly dismissedByUserId: string;
   readonly note: string;
 }
 
@@ -31,6 +43,7 @@ export type ApprovalError =
   | 'invalid_approved_by'
   | 'invalid_note'
   | 'already_approved'
+  | 'version_dismissed'
   | 'effective_from_not_after_current';
 
 export const rawObjectKey = (
@@ -61,26 +74,55 @@ export type ApprovalCheck =
 // The past of issued reports is never rewritten: a new approval must take effect after every
 // approval and retirement of its source. Repeating the same approval returns the one stored.
 export function checkApproval(
-  sourceApprovals: readonly CorpusVersionApproval[],
+  history: {
+    readonly approvals: readonly CorpusVersionApproval[];
+    readonly retirements: readonly { readonly retiredFrom: string }[];
+    readonly dismissal: CorpusVersionDismissal | null;
+  },
   requested: CorpusVersionApproval,
-  retirements: readonly { readonly retiredFrom: string }[] = [],
 ): Result<ApprovalCheck, ApprovalError> {
   if (!isCalendarDate(requested.effectiveFrom)) return err('invalid_effective_date');
   const approvedBy = requested.approvedBy.trim();
-  if (approvedBy.length < 1 || approvedBy.length > 100) return err('invalid_approved_by');
+  if (!isSignature(approvedBy)) return err('invalid_approved_by');
   const note = requested.note.trim();
-  if (note.length < 1 || note.length > 500) return err('invalid_note');
-  const existing = sourceApprovals.find((a) => a.versionId === requested.versionId);
+  if (!isNote(note)) return err('invalid_note');
+  if (history.dismissal) return err('version_dismissed');
+  const { approvals, retirements } = history;
+  const existing = approvals.find((a) => a.versionId === requested.versionId);
   if (existing) {
     return existing.effectiveFrom === requested.effectiveFrom
       ? ok({ status: 'repeated', approval: existing })
       : err('already_approved');
   }
   if (
-    sourceApprovals.some((a) => a.effectiveFrom >= requested.effectiveFrom) ||
+    approvals.some((a) => a.effectiveFrom >= requested.effectiveFrom) ||
     retirements.some((r) => r.retiredFrom >= requested.effectiveFrom)
   ) {
     return err('effective_from_not_after_current');
   }
   return ok({ status: 'new', approval: { ...requested, approvedBy, note } });
+}
+
+export type DismissalError = 'invalid_note' | 'already_approved';
+
+export interface DismissalCheck {
+  readonly status: 'new' | 'repeated';
+  readonly dismissal: CorpusVersionDismissal;
+}
+
+// Only a candidate can be dismissed. Repeating it returns the dismissal stored.
+export function checkDismissal(
+  history: {
+    readonly approvals: readonly CorpusVersionApproval[];
+    readonly dismissal: CorpusVersionDismissal | null;
+  },
+  requested: CorpusVersionDismissal,
+): Result<DismissalCheck, DismissalError> {
+  const note = requested.note.trim();
+  if (!isNote(note)) return err('invalid_note');
+  if (history.approvals.some((a) => a.versionId === requested.versionId)) {
+    return err('already_approved');
+  }
+  if (history.dismissal) return ok({ status: 'repeated', dismissal: history.dismissal });
+  return ok({ status: 'new', dismissal: { ...requested, note } });
 }

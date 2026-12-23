@@ -4,7 +4,7 @@ import { operatorEntityId } from '../domain/operator.ts';
 import { acceptInvitation } from './accept-invitation.ts';
 import { inviteOperator } from './invite-operator.ts';
 import { resolveActor } from './resolve-actor.ts';
-import { operatorCatalog } from './testing/catalogs.ts';
+import { operatorTemplate } from './testing/catalogs.ts';
 import { testIssuer } from './testing/sessions.ts';
 import { createTeamFixture, days } from './testing/team-fixture.ts';
 
@@ -48,9 +48,9 @@ describe('inviteOperator', () => {
     const actor = await resolveActor(team.deps, identity);
     expect(actor.ok && [actor.value.entityId, actor.value.modules]).toEqual([
       operatorEntityId,
-      ['operator'],
+      ['operator', 'regulations'],
     ]);
-    expect(actor.ok && actor.value.capabilities).toEqual([...operatorCatalog.capabilities].sort());
+    expect(actor.ok && actor.value.capabilities).toEqual([...operatorTemplate.capabilities].sort());
     expect(team.actions()).toEqual(['platform:user:joined']);
   });
 

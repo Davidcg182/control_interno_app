@@ -1,6 +1,8 @@
+import { newId } from '@app/kernel/id';
 import { addCorpusSource } from '../add-corpus-source.ts';
 import { ingestCorpusSource } from '../ingest-corpus-source.ts';
 import type { RegulationText } from '../../domain/regulation-text.ts';
+import { testOperator } from './operator-fixture.ts';
 import { createInMemoryRegulations, type InMemoryRegulations } from './in-memory-regulations.ts';
 
 const normogram = 'https://cancilleria.gov.co/sites/default/files/Normograma/docs';
@@ -38,7 +40,11 @@ export async function plantCandidates(
   const versions: Record<string, string> = {};
   for (const name of Object.keys(testSources) as TestSource[]) {
     const source = testSources[name];
-    const added = await addCorpusSource(regulations.deps, source);
+    const added = await addCorpusSource(regulations.deps, {
+      actor: testOperator,
+      sourceId: newId(),
+      ...source,
+    });
     if (!added.ok) throw new Error(added.error);
     const text = texts[name];
     if (!text) continue;

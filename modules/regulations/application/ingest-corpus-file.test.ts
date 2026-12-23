@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { newId } from '@app/kernel/id';
 import { addCorpusSource } from './add-corpus-source.ts';
 import { ingestCorpusFile } from './ingest-corpus-file.ts';
 import {
@@ -8,13 +9,18 @@ import {
   layoutBytes,
   testGuide,
   testGuideFile,
+  testOperator,
   testSources,
 } from './testing/index.ts';
 
 async function setup() {
   const regulations = createInMemoryRegulations();
   for (const source of [testGuide, testSources.ley87]) {
-    const added = await addCorpusSource(regulations.deps, source);
+    const added = await addCorpusSource(regulations.deps, {
+      actor: testOperator,
+      sourceId: newId(),
+      ...source,
+    });
     if (!added.ok) throw new Error(added.error);
   }
   const bytes = layoutBytes(guideLines, 114);

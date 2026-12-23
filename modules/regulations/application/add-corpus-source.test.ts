@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addCorpusSource } from './add-corpus-source.ts';
-import { createInMemoryRegulations, testGuide } from './testing/index.ts';
+import { newId } from '@app/kernel/id';
+import { createInMemoryRegulations, testGuide, testOperator } from './testing/index.ts';
 
 const ley87 = {
   code: 'LEY-87-1993',
@@ -29,7 +30,17 @@ function setup() {
   const regulations = createInMemoryRegulations();
   return {
     regulations,
-    add: (input: Parameters<typeof addCorpusSource>[1]) => addCorpusSource(regulations.deps, input),
+    add: (
+      input: Omit<Parameters<typeof addCorpusSource>[1], 'actor' | 'sourceId'>,
+      sourceId = newId(),
+      actor = testOperator,
+    ) =>
+      addCorpusSource(regulations.deps, {
+        actor,
+        sourceId,
+        ...input,
+        correlationId: 'req-0123456789',
+      }),
   };
 }
 
@@ -40,7 +51,6 @@ describe('addCorpusSource', () => {
     const result = await add(dec1083);
 
     if (!result.ok) throw new Error(result.error);
-    expect(result.value.created).toBe(true);
     expect(regulations.store.sources).toEqual([
       {
         id: result.value.sourceId,
@@ -53,17 +63,63 @@ describe('addCorpusSource', () => {
     ]);
   });
 
-  it('answers the same source when repeated with the same data, and a conflict with other data', async () => {
+  it('refuses a code already registered, whatever the data, and changes nothing (CA3)', async () => {
     const { regulations, add } = setup();
-    const first = await add(ley87);
+    await add(ley87);
 
-    const same = await add({ ...ley87, title: '  Ley 87 de 1993 ' });
-    const other = await add({ ...ley87, title: 'Ley 87' });
+    expect(await add(ley87)).toEqual({ ok: false, error: 'source_already_registered' });
+    expect(await add({ ...ley87, title: 'Ley 87' })).toEqual({
+      ok: false,
+      error: 'source_already_registered',
+    });
+    expect(regulations.store.sources.map((s) => s.title)).toEqual(['Ley 87 de 1993']);
+    expect(regulations.store.activityEntries).toHaveLength(1);
+  });
 
-    if (!first.ok || !same.ok) throw new Error('expected the source');
-    expect(same.value).toEqual({ sourceId: first.value.sourceId, created: false });
-    expect(other).toEqual({ ok: false, error: 'source_conflict' });
+  it('records who added it once, and a retry with the same id completes what failed (CA10)', async () => {
+    const { regulations, add } = setup();
+    const sourceId = newId();
+    regulations.activityLogFails();
+    await expect(add(ley87, sourceId)).rejects.toThrow();
+
+    expect(await add(ley87, sourceId)).toEqual({ ok: true, value: { sourceId } });
+    expect(await add(ley87, sourceId)).toEqual({ ok: true, value: { sourceId } });
+
     expect(regulations.store.sources).toHaveLength(1);
+    expect(regulations.store.activityEntries).toEqual([
+      {
+        id: sourceId,
+        entityId: testOperator.entityId,
+        recordedBy: testOperator.userId,
+        origin: 'user',
+        action: 'regulations:source:added',
+        subject: { type: 'corpus_source', id: sourceId },
+        correlationId: 'req-0123456789',
+      },
+    ]);
+  });
+
+  it('answers the same refusal when another request registers the code first', async () => {
+    const { regulations, add } = setup();
+    const { corpus } = regulations.deps;
+    const saveSource = corpus.saveSource.bind(corpus);
+    corpus.saveSource = async (source) => {
+      await saveSource({ ...source, id: newId() });
+      return saveSource(source);
+    };
+
+    expect(await add(ley87)).toEqual({ ok: false, error: 'source_already_registered' });
+    expect(regulations.store.activityEntries).toEqual([]);
+  });
+
+  it('refuses who has not the capability, storing nothing', async () => {
+    const { regulations, add } = setup();
+
+    expect(await add(ley87, newId(), { ...testOperator, capabilities: [] })).toEqual({
+      ok: false,
+      error: 'forbidden',
+    });
+    expect(regulations.store.sources).toEqual([]);
   });
 
   it('registers a modifying decree once the decree it compiles into exists', async () => {

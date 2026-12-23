@@ -15,7 +15,7 @@ export function createGeminiEmbeddingModel(embedder: GeminiEmbedder): EmbeddingM
   return {
     model: embedder.model,
     dimensions: embedder.dimensions,
-    embedDocuments: (inputs) => guarded(() => embedder.embedDocuments(inputs)),
+    embedDocuments: (inputs, signal) => guarded(() => embedder.embedDocuments(inputs, signal)),
     embedQuery: (text) => guarded(() => embedder.embedQuery(text)),
   };
 }

@@ -92,7 +92,7 @@ CA1 a CA10 (evidencia en `tmp/mvp/fase-0/016-F0-13-documentos-entidad-normas/val
   nota que explique la relectura; el texto normalizado cambia y entra como versión nueva. El *hash* del PDF repite la
   copia en el almacén (escritura única, misma clave).
 - **Retirar** (el documento o la norma deja de aplicar): `pnpm regulations:document:retire` o
-  `regulations:source:retire` con `--retired-from`. Desde esa fecha no sale en la búsqueda ni en el catálogo de
+  "Retirar" en la pantalla "Normas" (F0-18; antes era un comando). Desde esa fecha no sale en la búsqueda ni en el catálogo de
   normas a elegir, y una referencia explícita responde "sin fuente" `retired` con la fecha. Antes de ella, sí. Las
   auditorías que la habían elegido la conservan en su elección, pero no la encuentran.
 - **Reactivar**: registrar (o aprobar) una versión con vigencia posterior al retiro; el retiro queda en la historia.

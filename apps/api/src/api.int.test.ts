@@ -3,6 +3,7 @@ import { ownerPool, runtimeDatabase } from '@app/database/testing';
 import { newId } from '@app/kernel/id';
 import { operatorEntityId } from '@app/platform/application';
 import { actorSchema, teamSchema } from '@app/platform/contracts';
+import { testObjectStorage } from '@app/storage/testing';
 import type { LightMyRequestResponse } from 'fastify';
 import { afterAll, describe, expect, it } from 'vitest';
 import { buildApp } from './app.ts';
@@ -17,6 +18,7 @@ import {
   operatorRole,
 } from './composition-root.ts';
 import { createFakeIdentityProvider } from './identity/testing/fake-identity-provider.ts';
+import { corpusPlanter } from './testing/plant-corpus.ts';
 
 const issuer = 'https://idp.test/realms/control-interno';
 const publicOrigin = 'https://control-interno.test';
@@ -28,6 +30,12 @@ const audits = composeAudits(
   platform,
   auditRegulationsOf(composeRegulationSearch(db, noEmbeddingModel)),
 );
+const corpus = await corpusPlanter({
+  db,
+  objectStorage: testObjectStorage(),
+  embedder: noEmbeddingModel,
+  fetcher: { isAllowed: () => false, fetch: () => Promise.reject(new Error('no network')) },
+});
 const identity = createFakeIdentityProvider();
 const app = buildApp({
   config: { publicOrigin, cookieSecret: 's'.repeat(32), logLevel: 'warn', trustProxy: false },
@@ -36,6 +44,7 @@ const app = buildApp({
   accessPolicy: platform.accessPolicy,
   team: platform,
   operator: platform,
+  regulations: corpus.administration,
   audits,
   reminders: composeReminders(db, audits, noMail),
 });

@@ -23,6 +23,10 @@ import { meRoutes } from './modules/platform/me-routes.ts';
 import { type OperatorRouteUseCases, operatorRoutes } from './modules/platform/operator-routes.ts';
 import { type ReminderRouteUseCases, reminderRoutes } from './modules/platform/reminder-routes.ts';
 import { type TeamRouteUseCases, teamRoutes } from './modules/platform/team-routes.ts';
+import {
+  type OperatorRegulationRouteUseCases,
+  operatorRegulationRoutes,
+} from './modules/regulations/operator-regulation-routes.ts';
 import { correlationId, correlationIdOf } from './plugins/correlation-id.ts';
 import { problemDetails } from './plugins/problem-details.ts';
 import { security } from './plugins/security.ts';
@@ -37,12 +41,15 @@ export interface AppDeps {
   reminders: ReminderRouteUseCases;
   team: TeamRouteUseCases;
   operator: OperatorRouteUseCases;
+  regulations: OperatorRegulationRouteUseCases;
   logStream?: Writable;
 }
 
-// The callback query carries the authorization code and state: it never reaches the logs.
-const withoutSecretQuery = (url: string) =>
-  url.startsWith('/api/auth/callback') ? (url.split('?')[0] ?? url) : url;
+// Queries that never reach the logs: the authorization code of the callback and the name of an
+// uploaded file.
+const privateQueries = ['/api/auth/callback', '/api/operator/regulations'];
+const withoutPrivateQuery = (url: string) =>
+  privateQueries.some((path) => url.startsWith(path)) ? (url.split('?')[0] ?? url) : url;
 
 export function buildApp(deps: AppDeps) {
   const { config } = deps;
@@ -57,7 +64,7 @@ export function buildApp(deps: AppDeps) {
       serializers: {
         req: (request: FastifyRequest) => ({
           method: request.method,
-          url: withoutSecretQuery(request.url),
+          url: withoutPrivateQuery(request.url),
           remoteAddress: request.ip,
         }),
       },
@@ -91,6 +98,7 @@ export function buildApp(deps: AppDeps) {
   app.register(meRoutes);
   app.register(teamRoutes, { team: deps.team });
   app.register(operatorRoutes, { operator: deps.operator });
+  app.register(operatorRegulationRoutes, { regulations: deps.regulations });
   app.register(auditRoutes, { audits: deps.audits });
   app.register(auditRegulationRoutes, { audits: deps.audits });
   app.register(participantRoutes, { audits: deps.audits });

@@ -3,12 +3,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { newEntityId, ownerPool, runtimeDatabase } from '@app/database/testing';
 import { ok } from '@app/kernel/result';
-import type { EmbeddingModel, SourceFetcher } from '@app/regulations/application';
-import { wordVector } from '@app/regulations/application/testing';
+import type { SourceFetcher } from '@app/regulations/application';
 import { testObjectStorage } from '@app/storage/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { corpusPlanter, wordEmbedder } from '../src/testing/plant-corpus.ts';
 import { runEvaluate } from './evaluate.ts';
-import { runRegulations } from './regulations.ts';
 
 const { db, close } = runtimeDatabase();
 const owner = ownerPool();
@@ -38,44 +37,13 @@ const fetcher: SourceFetcher = {
   isAllowed: (u) => u.startsWith('https://cancilleria.gov.co/'),
   fetch: () => Promise.resolve(ok({ bytes: page, contentType: 'text/html' })),
 };
-// Bag of words padded to the 768 dimensions of the real column.
-const padded = (text: string) => [...wordVector(text), ...new Array<number>(768 - 64).fill(0)];
-const embedder: EmbeddingModel = {
-  model: 'fake-words',
-  dimensions: 768,
-  embedDocuments: (inputs) =>
-    Promise.resolve(ok(inputs.map((i) => padded(`${i.title} ${i.text}`)))),
-  embedQuery: (text) => Promise.resolve(ok(padded(text))),
-};
-const corpus = { db, objectStorage, embedder, fetcher };
+const corpus = { db, objectStorage, embedder: wordEmbedder, fetcher };
 const today = () => '2026-12-09';
 
 beforeAll(async () => {
-  const regulations = (...argv: string[]) => runRegulations(argv, { ...corpus, today });
-  await regulations(
-    'source:add',
-    '--code',
-    law,
-    '--title',
-    `Ley ${lawNumber} de 1993`,
-    '--kind',
-    'law',
-    '--url',
-    url,
-  );
-  const ingested = await regulations('ingest', '--code', law);
-  const versionId = /version (\S+),/.exec(ingested.lines[0] ?? '')?.[1] ?? '';
-  await regulations(
-    'approve',
-    '--version',
-    versionId,
-    '--effective-from',
-    '2026-12-09',
-    '--by',
-    'Operador',
-    '--note',
-    'Carga de prueba',
-  );
+  const planter = await corpusPlanter(corpus);
+  await planter.add({ code: law, title: `Ley ${lawNumber} de 1993`, kind: 'law', url });
+  await planter.approve((await planter.load(law)).versionId, '2026-12-09');
 });
 
 const tempDir = (prefix: string) => mkdtemp(join(tmpdir(), prefix));

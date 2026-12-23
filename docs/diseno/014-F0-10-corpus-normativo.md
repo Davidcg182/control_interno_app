@@ -17,7 +17,8 @@ El corpus normativo nacional con el que la IA citará normas: el operador regist
 citas sobre lo vigente en una fecha, con "sin fuente" explícito y motivado. Se cargó el corpus base real (Ley
 87 de 1993; Decreto 1083 de 2015, Títulos 2.2.21 a 2.2.23; Decretos 648 de 2017, 1499 de 2017 y 338 de 2019)
 y se cumplió CA10 con el umbral recalibrado. No hay ruta HTTP ni pantalla: son comandos del operador
-(`pnpm regulations:*`) sobre casos de uso que reutilizará F0-12.
+(`pnpm regulations:*`) sobre casos de uso que reutilizará F0-12. Desde F0-18, registrar, cargar, aprobar
+y retirar se hace en la pantalla "Normas" (`021-F0-18-corpus-operador.md`); aquí queda el comando de `watch`.
 
 ## Decisiones
 

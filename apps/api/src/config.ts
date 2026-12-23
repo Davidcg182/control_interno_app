@@ -134,7 +134,7 @@ const regulationsEnvironmentSchema = objectStorageEnvironmentSchema.extend({
   ]),
 });
 
-// Read only by the pnpm regulations commands. The key is passed on, never printed.
+// Read by the server and by the pnpm regulations commands. The key is passed on, never printed.
 export function loadRegulationsConfig(env: Record<string, string | undefined>) {
   const e = parseEnvironment(regulationsEnvironmentSchema, env);
   return {

@@ -17,6 +17,8 @@ import { Route as AuthenticatedTeamRouteImport } from './routes/_authenticated/t
 import { Route as AuthenticatedAuditsIndexRouteImport } from './routes/_authenticated/audits/index'
 import { Route as AuthenticatedAuditsAuditIdRouteImport } from './routes/_authenticated/audits/$auditId'
 import { Route as AuthenticatedAuditsNewRouteImport } from './routes/_authenticated/audits/new'
+import { Route as AuthenticatedRegulationsIndexRouteImport } from './routes/_authenticated/regulations/index'
+import { Route as AuthenticatedRegulationsVersionsVersionIdRouteImport } from './routes/_authenticated/regulations/versions.$versionId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -59,6 +61,18 @@ const AuthenticatedAuditsNewRoute = AuthenticatedAuditsNewRouteImport.update({
   path: '/audits/new',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedRegulationsIndexRoute =
+  AuthenticatedRegulationsIndexRouteImport.update({
+    id: '/regulations/',
+    path: '/regulations/',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedRegulationsVersionsVersionIdRoute =
+  AuthenticatedRegulationsVersionsVersionIdRouteImport.update({
+    id: '/regulations/versions/$versionId',
+    path: '/regulations/versions/$versionId',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -68,6 +82,8 @@ export interface FileRoutesByFullPath {
   '/audits/$auditId': typeof AuthenticatedAuditsAuditIdRoute
   '/audits/new': typeof AuthenticatedAuditsNewRoute
   '/audits/': typeof AuthenticatedAuditsIndexRoute
+  '/regulations/': typeof AuthenticatedRegulationsIndexRoute
+  '/regulations/versions/$versionId': typeof AuthenticatedRegulationsVersionsVersionIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -77,6 +93,8 @@ export interface FileRoutesByTo {
   '/audits/$auditId': typeof AuthenticatedAuditsAuditIdRoute
   '/audits/new': typeof AuthenticatedAuditsNewRoute
   '/audits': typeof AuthenticatedAuditsIndexRoute
+  '/regulations': typeof AuthenticatedRegulationsIndexRoute
+  '/regulations/versions/$versionId': typeof AuthenticatedRegulationsVersionsVersionIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -88,6 +106,8 @@ export interface FileRoutesById {
   '/_authenticated/audits/$auditId': typeof AuthenticatedAuditsAuditIdRoute
   '/_authenticated/audits/new': typeof AuthenticatedAuditsNewRoute
   '/_authenticated/audits/': typeof AuthenticatedAuditsIndexRoute
+  '/_authenticated/regulations/': typeof AuthenticatedRegulationsIndexRoute
+  '/_authenticated/regulations/versions/$versionId': typeof AuthenticatedRegulationsVersionsVersionIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -99,6 +119,8 @@ export interface FileRouteTypes {
     | '/audits/$auditId'
     | '/audits/new'
     | '/audits/'
+    | '/regulations/'
+    | '/regulations/versions/$versionId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -108,6 +130,8 @@ export interface FileRouteTypes {
     | '/audits/$auditId'
     | '/audits/new'
     | '/audits'
+    | '/regulations'
+    | '/regulations/versions/$versionId'
   id:
     | '__root__'
     | '/'
@@ -118,6 +142,8 @@ export interface FileRouteTypes {
     | '/_authenticated/audits/$auditId'
     | '/_authenticated/audits/new'
     | '/_authenticated/audits/'
+    | '/_authenticated/regulations/'
+    | '/_authenticated/regulations/versions/$versionId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -183,6 +209,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAuditsNewRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/regulations/': {
+      id: '/_authenticated/regulations/'
+      path: '/regulations'
+      fullPath: '/regulations/'
+      preLoaderRoute: typeof AuthenticatedRegulationsIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/regulations/versions/$versionId': {
+      id: '/_authenticated/regulations/versions/$versionId'
+      path: '/regulations/versions/$versionId'
+      fullPath: '/regulations/versions/$versionId'
+      preLoaderRoute: typeof AuthenticatedRegulationsVersionsVersionIdRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
   }
 }
 
@@ -193,6 +233,8 @@ interface AuthenticatedRouteChildren {
   AuthenticatedAuditsAuditIdRoute: typeof AuthenticatedAuditsAuditIdRoute
   AuthenticatedAuditsNewRoute: typeof AuthenticatedAuditsNewRoute
   AuthenticatedAuditsIndexRoute: typeof AuthenticatedAuditsIndexRoute
+  AuthenticatedRegulationsIndexRoute: typeof AuthenticatedRegulationsIndexRoute
+  AuthenticatedRegulationsVersionsVersionIdRoute: typeof AuthenticatedRegulationsVersionsVersionIdRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
@@ -202,6 +244,9 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedAuditsAuditIdRoute: AuthenticatedAuditsAuditIdRoute,
   AuthenticatedAuditsNewRoute: AuthenticatedAuditsNewRoute,
   AuthenticatedAuditsIndexRoute: AuthenticatedAuditsIndexRoute,
+  AuthenticatedRegulationsIndexRoute: AuthenticatedRegulationsIndexRoute,
+  AuthenticatedRegulationsVersionsVersionIdRoute:
+    AuthenticatedRegulationsVersionsVersionIdRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(

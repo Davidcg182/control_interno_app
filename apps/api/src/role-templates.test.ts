@@ -2,6 +2,7 @@ import { auditsCatalog } from '@app/audits/contracts';
 import { operatorCatalog, platformCatalog } from '@app/platform/contracts';
 import { provisionEntity } from '@app/platform/application';
 import { createInMemoryPlatform } from '@app/platform/application/testing';
+import { regulationsCatalog } from '@app/regulations/contracts';
 import { describe, expect, it } from 'vitest';
 import { defaultRoles, moduleCatalogs, operatorRole } from './composition-root.ts';
 
@@ -48,7 +49,9 @@ describe('default roles', () => {
   it('keeps the operator capabilities out of every entity role, and gives the operator no other', () => {
     const granted = defaultRoles.flatMap((role) => role.capabilities);
 
-    expect(granted.filter((capability) => capability.startsWith('operator:'))).toEqual([]);
-    expect(operatorRole.capabilities).toEqual(operatorCatalog.capabilities);
+    const reserved = [...operatorCatalog.operatorOnly, ...regulationsCatalog.operatorOnly];
+
+    expect(granted.filter((c) => (reserved as string[]).includes(c))).toEqual([]);
+    expect(operatorRole.capabilities).toEqual(reserved);
   });
 });

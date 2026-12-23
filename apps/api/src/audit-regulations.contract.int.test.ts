@@ -2,15 +2,11 @@ import { describeAuditRegulationsContract } from '@app/audits/application/testin
 import { newEntityId, runtimeDatabase } from '@app/database/testing';
 import { makePdf, text } from '@app/documents/testing/pdf';
 import { ok } from '@app/kernel/result';
-import {
-  corpusRetrievalProfile,
-  type EmbeddingModel,
-  type SourceFetcher,
-} from '@app/regulations/application';
-import { wordVector } from '@app/regulations/application/testing';
+import { corpusRetrievalProfile, type SourceFetcher } from '@app/regulations/application';
 import { testObjectStorage } from '@app/storage/testing';
 import { afterAll, describe, expect, it } from 'vitest';
 import { auditRegulationsOf, composeRegulations } from './composition-root.ts';
+import { corpusPlanter, wordEmbedder } from './testing/plant-corpus.ts';
 
 const { db, close } = runtimeDatabase();
 
@@ -42,40 +38,18 @@ const fetcher: SourceFetcher = {
       ok({ bytes: pageOf(url === urlOf(chosen) ? chosen : notChosen), contentType: 'text/html' }),
     ),
 };
-// Bag of words padded to the 768 dimensions of the real column.
-const padded = (value: string) => [...wordVector(value), ...new Array<number>(768 - 64).fill(0)];
-const embedder: EmbeddingModel = {
-  model: 'fake-words',
-  dimensions: 768,
-  embedDocuments: (inputs) =>
-    Promise.resolve(ok(inputs.map((i) => padded(`${i.title} ${i.text}`)))),
-  embedQuery: (query) => Promise.resolve(ok(padded(query))),
-};
-
 // The bag of words is not on the scale of the threshold calibrated with Gemini.
 const profile = { ...corpusRetrievalProfile, id: 'test-fake-words', minSimilarity: 0.2 };
-const regulations = composeRegulations(db, testObjectStorage(), embedder, fetcher, profile);
+const objectStorage = testObjectStorage();
+const regulations = composeRegulations(db, objectStorage, wordEmbedder, fetcher, profile);
+const corpus = corpusPlanter({ db, objectStorage, embedder: wordEmbedder, fetcher });
 const entityId = newEntityId();
 const entityDocumentCode = `PR-EM-${number(100)}`;
 
 async function plantNorm(n: typeof chosen) {
-  const added = await regulations.addCorpusSource({
-    code: codeOf(n),
-    title: titleOf(n),
-    kind: 'law',
-    url: urlOf(n),
-    articlePrefixes: [],
-  });
-  if (!added.ok) throw new Error(added.error);
-  const ingested = await regulations.ingestCorpusSource({ code: codeOf(n) });
-  if (!ingested.ok) throw new Error(ingested.error);
-  const approved = await regulations.approveCorpusVersion({
-    versionId: ingested.value.versionId,
-    effectiveFrom: '2026-12-01',
-    approvedBy: 'Operador',
-    note: 'Carga de prueba',
-  });
-  if (!approved.ok) throw new Error(approved.error);
+  const { add, load, approve } = await corpus;
+  await add({ code: codeOf(n), title: titleOf(n), kind: 'law', url: urlOf(n) });
+  await approve((await load(codeOf(n))).versionId, '2026-12-01');
 }
 
 async function plantEntityDocument() {
@@ -107,13 +81,12 @@ async function plantEntityDocument() {
 const guide = { code: `GUIA-AUD-${number(400)}`, title: 'Guía de prueba de auditoría' };
 
 async function plantGuide() {
-  const added = await regulations.addCorpusSource({
+  const { add, load, approve } = await corpus;
+  await add({
     ...guide,
     kind: 'guide',
     url: 'https://www.funcionpublica.gov.co/eva_/publicaciones',
-    articlePrefixes: [],
   });
-  if (!added.ok) throw new Error(added.error);
   const pdf = await makePdf([
     { lines: [text(51, 100, guide.title, { size: 28 })] },
     {
@@ -124,20 +97,8 @@ async function plantGuide() {
     },
     { lines: [text(51, 107, 'Anexos', { size: 28 })] },
   ]);
-  const ingested = await regulations.ingestCorpusFile({
-    code: guide.code,
-    officialVersion: '5',
-    sourceFile: 'Guia.pdf',
-    bytes: pdf,
-  });
-  if (!ingested.ok) throw new Error(ingested.error);
-  const approved = await regulations.approveCorpusVersion({
-    versionId: ingested.value.versionId,
-    effectiveFrom: '2026-12-01',
-    approvedBy: 'Operador',
-    note: 'Carga de prueba',
-  });
-  if (!approved.ok) throw new Error(approved.error);
+  const file = { officialVersion: '5', sourceFile: 'Guia.pdf', bytes: pdf };
+  await approve((await load(guide.code, file)).versionId, '2026-12-01');
 }
 
 let planted: Promise<void> | undefined;

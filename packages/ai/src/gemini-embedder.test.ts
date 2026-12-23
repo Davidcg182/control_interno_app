@@ -139,6 +139,51 @@ describe('Gemini embedder', () => {
     expect(performance.now() - started).toBeLessThan(2_000);
   });
 
+  it('sends no more batches once the signal of the caller is aborted', async () => {
+    const limit = new AbortController();
+    const gemini = await fakeGemini((received) => {
+      if (gemini.received.length === 2) limit.abort();
+      return embeddingsFor(received);
+    });
+    const embedder = createGeminiEmbedder({ apiKey, baseUrl: gemini.baseUrl });
+    const documents = Array.from({ length: 100 }, () => ({ title: 'Ley', text: 'Texto' }));
+
+    await expect(embedder.embedDocuments(documents, limit.signal)).rejects.toThrow(
+      'The embedding was cancelled',
+    );
+
+    expect(gemini.received).toHaveLength(2);
+  });
+
+  it('leaves the pause between retries when the signal is aborted, without another request', async () => {
+    const gemini = await fakeGemini(() => ({ status: 429, body: { error: { code: 429 } } }));
+    const embedder = createGeminiEmbedder({
+      apiKey,
+      baseUrl: gemini.baseUrl,
+      retryDelayMs: 30_000,
+    });
+    const started = performance.now();
+
+    await expect(
+      embedder.embedDocuments([{ title: 'Ley', text: 'Texto' }], AbortSignal.timeout(300)),
+    ).rejects.toThrow('The embedding was cancelled');
+
+    expect(performance.now() - started).toBeLessThan(2_000);
+    expect(gemini.received).toHaveLength(1);
+  });
+
+  it('cuts a request in progress when the signal is aborted', async () => {
+    const gemini = await fakeGemini(() => 'hang');
+    const embedder = createGeminiEmbedder({ apiKey, baseUrl: gemini.baseUrl });
+    const started = performance.now();
+
+    await expect(
+      embedder.embedDocuments([{ title: 'Ley', text: 'Texto' }], AbortSignal.timeout(300)),
+    ).rejects.toThrow('The embedding was cancelled');
+
+    expect(performance.now() - started).toBeLessThan(2_000);
+  });
+
   it('never puts the key nor the text in its error', async () => {
     const gemini = await fakeGemini(() => ({ status: 400 }));
     const embedder = createGeminiEmbedder({ apiKey, baseUrl: gemini.baseUrl });

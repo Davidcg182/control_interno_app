@@ -128,12 +128,12 @@ describe('who may use the operator routes', () => {
     ).toEqual([403, 'forbidden_origin']);
   });
 
-  it('shows the operator one module, and refuses them the team and the audits', async () => {
+  it('shows the operator their two modules, and refuses them the team and the audits', async () => {
     const s = await setup();
 
     const me = actorSchema.parse((await s.send('GET', '/api/me')).json());
 
-    expect([me.entityId, me.modules]).toEqual([operatorEntityId, ['operator']]);
+    expect([me.entityId, me.modules]).toEqual([operatorEntityId, ['operator', 'regulations']]);
     const invitation = { name: 'Luis', email: 'luis@itagui.gov.co', roleId: newId() };
     const attempts = [
       s.send('GET', '/api/team'),

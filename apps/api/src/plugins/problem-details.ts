@@ -56,6 +56,12 @@ const statusOf = (error: unknown): number => {
   return typeof status === 'number' && status >= 400 && status < 600 ? status : 500;
 };
 
+// What Fastify itself refuses while reading a body.
+const codeOf: Record<number, string> = {
+  413: 'payload_too_large',
+  415: 'unsupported_media_type',
+};
+
 export const problemDetails = fp(
   (fastify) => {
     fastify.setErrorHandler((error, request, reply) => {
@@ -81,7 +87,7 @@ export const problemDetails = fp(
       }
       return sendProblem(request, reply, {
         status,
-        code: 'bad_request',
+        code: codeOf[status] ?? 'bad_request',
         detail: error instanceof Error ? error.message : undefined,
       });
     });

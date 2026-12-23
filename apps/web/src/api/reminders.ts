@@ -6,6 +6,7 @@ import {
 } from '@app/platform/contracts';
 import { queryOptions } from '@tanstack/react-query';
 import { ApiProblem, deleteResource, getJson, putJson } from './client';
+import { formatDay } from '@/lib/format-day';
 
 export interface ReminderSubjectRef {
   subjectType: ReminderDto['subjectType'];
@@ -47,14 +48,9 @@ export const scheduleReminder = (
 export const completeReminder = (subject: ReminderSubjectRef) =>
   deleteResource(reminderPath(subject));
 
-// dueOn is a calendar day: formatted in UTC, where it was parsed, so it never shifts a day.
-const dueOnFormat = new Intl.DateTimeFormat('es-CO', { dateStyle: 'long', timeZone: 'UTC' });
-
-export const formatDueOn = (dueOn: string) => dueOnFormat.format(new Date(dueOn));
-
 export function noticeText({ notice, subjectLabel, dueOn }: ReminderNoticeDto): string {
   const subject = `Tu auditoría «${subjectLabel}»`;
-  if (notice === 'overdue') return `${subject} venció el ${formatDueOn(dueOn)}`;
+  if (notice === 'overdue') return `${subject} venció el ${formatDay(dueOn)}`;
   if (notice === 'due_today') return `${subject} vence hoy`;
-  return `${subject} está próxima a vencer (vence el ${formatDueOn(dueOn)})`;
+  return `${subject} está próxima a vencer (vence el ${formatDay(dueOn)})`;
 }

@@ -129,6 +129,9 @@ importers:
       '@app/platform':
         specifier: workspace:*
         version: link:../../modules/platform
+      '@app/regulations':
+        specifier: workspace:*
+        version: link:../../modules/regulations
       '@fontsource-variable/geist':
         specifier: 5.3.0
         version: 5.3.0

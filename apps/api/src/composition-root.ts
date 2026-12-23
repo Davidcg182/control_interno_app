@@ -83,17 +83,21 @@ import {
 import {
   addCorpusSource,
   approveCorpusVersion,
+  compareCorpusVersion,
   type CorpusRetrievalProfile,
   corpusRetrievalProfile,
   describeNoSource,
+  dismissCorpusVersion,
   type EmbeddingModel,
-  ingestCorpusSource,
+  getCorpusOverview,
+  type IngestionJob,
   listAvailableRegulations,
-  listCorpusCandidates,
-  ingestCorpusFile,
   registerEntityDocument,
+  type RegulationsActivityLog,
+  requestIngestion,
   retireCorpusSource,
   retireEntityDocument,
+  runIngestion,
   searchCorpus,
   type SourceFetcher,
   watchCorpusSources,
@@ -102,13 +106,16 @@ import {
   createAvanceJuridicoParser,
   createDrizzleCorpusRepository,
   createDrizzleEntityDocumentRepository,
+  createDrizzleRegulationIngestionRepository,
   createGeminiEmbeddingModel,
   createHttpsSourceFetcher,
+  createInProcessLauncher,
   createObjectStorageRawSourceStore,
   createPdfjsDocumentLayoutReader,
   createPdfjsTaggedLayoutReader,
   createPgvectorChunkRetriever,
 } from '@app/regulations/infrastructure';
+import { regulationsCatalog } from '@app/regulations/contracts';
 import { createGeminiEmbedder, type GeminiEmbedderOptions } from '@app/ai/gemini-embedder';
 import type { ObjectStorage } from '@app/storage/object-storage';
 import { err, ok } from '@app/kernel/result';
@@ -116,7 +123,7 @@ import { todayIn } from './today-in.ts';
 
 type InputOf<T> = T extends (deps: never, input: infer I) => unknown ? I : never;
 
-export const moduleCatalogs = [platformCatalog, auditsCatalog, operatorCatalog];
+export const moduleCatalogs = [platformCatalog, auditsCatalog, operatorCatalog, regulationsCatalog];
 
 // Hierarchical: each role holds everything the one below it holds.
 const assistantCapabilities = ['audits:access', 'audits:audit:read'];
@@ -142,7 +149,7 @@ export const defaultRoles: readonly RoleTemplate[] = [
 // Apart from defaultRoles on purpose: no entity but the operators' own ever gets it.
 export const operatorRole: RoleTemplate = {
   name: 'Operador',
-  capabilities: operatorCatalog.capabilities,
+  capabilities: [...operatorCatalog.capabilities, ...regulationsCatalog.capabilities],
 };
 
 export interface MailSetup {
@@ -386,8 +393,22 @@ export function composeRegulationSearch(
   };
 }
 
-// The national corpus has no entity: its use cases take no actor until F0-18 gives
-// the operator a screen. Entity documents are registered by the operator for one entity.
+const corpusAdapters = (
+  db: Database,
+  objectStorage: ObjectStorage,
+  embedder: EmbeddingModel,
+  fetcher: SourceFetcher,
+) => ({
+  corpus: createDrizzleCorpusRepository(db),
+  rawSources: createObjectStorageRawSourceStore(objectStorage),
+  parser: createAvanceJuridicoParser(),
+  embedder,
+  fetcher,
+  now: () => new Date(),
+});
+
+// What runs from a terminal, without an actor: watching the sources, the diagnostic search and
+// the documents the operator registers for one entity.
 export function composeRegulations(
   db: Database,
   objectStorage: ObjectStorage,
@@ -395,41 +416,68 @@ export function composeRegulations(
   fetcher: SourceFetcher,
   profile: CorpusRetrievalProfile = corpusRetrievalProfile,
 ) {
-  const corpus = createDrizzleCorpusRepository(db);
+  const adapters = corpusAdapters(db, objectStorage, embedder, fetcher);
   const documents = createDrizzleEntityDocumentRepository(db);
-  const rawSources = createObjectStorageRawSourceStore(objectStorage);
-  const ingestDeps = {
-    corpus,
-    fetcher,
-    parser: createAvanceJuridicoParser(),
-    rawSources,
-    embedder,
-    now: () => new Date(),
-  };
-  const registerDeps = {
-    documents,
-    reader: createPdfjsDocumentLayoutReader(),
-    rawSources,
-    embedder,
-  };
+  const registerDeps = { ...adapters, documents, reader: createPdfjsDocumentLayoutReader() };
   return {
     ...composeRegulationSearch(db, embedder, profile),
-    addCorpusSource: (input: InputOf<typeof addCorpusSource>) =>
-      addCorpusSource({ corpus, fetcher }, input),
-    ingestCorpusSource: (input: InputOf<typeof ingestCorpusSource>) =>
-      ingestCorpusSource(ingestDeps, input),
-    ingestCorpusFile: (input: InputOf<typeof ingestCorpusFile>) =>
-      ingestCorpusFile({ ...ingestDeps, reader: createPdfjsTaggedLayoutReader() }, input),
-    watchCorpusSources: () => watchCorpusSources(ingestDeps),
-    listCorpusCandidates: () => listCorpusCandidates({ corpus }),
-    approveCorpusVersion: (input: InputOf<typeof approveCorpusVersion>) =>
-      approveCorpusVersion({ corpus }, input),
-    retireCorpusSource: (input: InputOf<typeof retireCorpusSource>) =>
-      retireCorpusSource({ corpus }, input),
+    watchCorpusSources: () => watchCorpusSources(adapters),
     registerEntityDocument: (input: InputOf<typeof registerEntityDocument>) =>
       registerEntityDocument(registerDeps, input),
     retireEntityDocument: (input: InputOf<typeof retireEntityDocument>) =>
       retireEntityDocument({ documents }, input),
+  };
+}
+
+// regulations never imports platform: its consumer port is wired here to the platform facade.
+export const regulationsActivityLogOf = (
+  platform: Pick<Platform, 'recordActivity'>,
+): RegulationsActivityLog => ({
+  record: (entry) => platform.recordActivity(entry),
+});
+
+// The national corpus as the operator administers it from the screen.
+export function composeCorpusAdministration(
+  db: Database,
+  platform: Platform,
+  outbound: { objectStorage: ObjectStorage; embedder: EmbeddingModel; fetcher: SourceFetcher },
+  onIngestionError: (error: unknown, job: IngestionJob) => void,
+) {
+  const adapters = corpusAdapters(db, outbound.objectStorage, outbound.embedder, outbound.fetcher);
+  const ingestions = createDrizzleRegulationIngestionRepository(db);
+  const runDeps = { ...adapters, ingestions, reader: createPdfjsTaggedLayoutReader() };
+  const launcher = createInProcessLauncher({
+    run: (job) => runIngestion(runDeps, job),
+    interrupt: ({ entityId, ingestionId }) =>
+      ingestions.finish(entityId, ingestionId, {
+        status: 'failed',
+        failure: 'interrupted',
+        finishedAt: adapters.now().toISOString(),
+      }),
+    onError: onIngestionError,
+  });
+  const deps = {
+    ...adapters,
+    ingestions,
+    launcher,
+    activityLog: regulationsActivityLogOf(platform),
+    policy: platform.accessPolicy,
+    today: todayIn(entityTimeZone),
+  };
+  return {
+    claimIdempotencyKey: platform.claimIdempotencyKey,
+    getCorpusOverview: (input: InputOf<typeof getCorpusOverview>) => getCorpusOverview(deps, input),
+    compareCorpusVersion: (input: InputOf<typeof compareCorpusVersion>) =>
+      compareCorpusVersion(deps, input),
+    addCorpusSource: (input: InputOf<typeof addCorpusSource>) => addCorpusSource(deps, input),
+    requestIngestion: (input: InputOf<typeof requestIngestion>) => requestIngestion(deps, input),
+    approveCorpusVersion: (input: InputOf<typeof approveCorpusVersion>) =>
+      approveCorpusVersion(deps, input),
+    dismissCorpusVersion: (input: InputOf<typeof dismissCorpusVersion>) =>
+      dismissCorpusVersion(deps, input),
+    retireCorpusSource: (input: InputOf<typeof retireCorpusSource>) =>
+      retireCorpusSource(deps, input),
+    interruptIngestions: () => launcher.close(),
   };
 }
 

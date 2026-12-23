@@ -13,6 +13,7 @@ import type {
   SourceFetcher,
   StoredChunk,
 } from './ports.ts';
+import { saveCandidate } from './save-candidate.ts';
 
 export interface IngestDeps {
   corpus: CorpusRepository;
@@ -36,17 +37,21 @@ export type IngestOutcome =
 export type IngestResult =
   | Result<
       IngestOutcome,
-      'source_not_found' | 'source_needs_file' | 'no_articles_in_scope' | 'embedding_unavailable'
+      | 'source_not_found'
+      | 'source_needs_file'
+      | 'no_articles_in_scope'
+      | 'embedding_unavailable'
+      | 'time_limit_exceeded'
     >
   | { ok: false; error: 'fetch_failed'; failure: FetchFailure }
   | { ok: false; error: 'parse_failed'; failure: ParseFailure };
 
 // All or nothing: the version, its chunks and their vectors are stored in one write after every
-// step succeeded. The raw copy goes right before it: a failure between them leaves only a
-// write-once orphan object, and an unchanged text stores no copy at all.
+// step succeeded and before the signal expires. An unchanged text stores no copy at all.
 export async function ingestCorpusSource(
   deps: IngestDeps,
   input: { code: string },
+  signal?: AbortSignal,
 ): Promise<IngestResult> {
   const source = await deps.corpus.findSource(input.code);
   if (!source) return err('source_not_found');
@@ -69,7 +74,9 @@ export async function ingestCorpusSource(
   const indexable = chunks.filter((c) => c.indexable);
   const vectors = await deps.embedder.embedDocuments(
     indexable.map((c) => ({ title: c.heading, text: embeddingTextOf(c.body) })),
+    signal,
   );
+  if (signal?.aborted) return err('time_limit_exceeded');
   if (!vectors.ok) return vectors;
 
   const rawSha256 = await sha256Hex(fetched.value.bytes);
@@ -94,11 +101,12 @@ export async function ingestCorpusSource(
     embedding: vectorOf.get(c) ?? null,
   }));
 
-  await deps.rawSources.put(version.rawObjectKey, fetched.value.bytes);
-  await deps.corpus.saveVersion(version, stored, deps.embedder.model);
+  const { bytes } = fetched.value;
+  const { status, versionId } = await saveCandidate(deps, { version, chunks: stored, bytes });
+  if (status === 'unchanged') return ok({ status, versionId });
   return ok({
-    status: 'created',
-    versionId: version.id,
+    status,
+    versionId,
     articleCount,
     chunkCount: stored.length,
     indexableCount: indexable.length,

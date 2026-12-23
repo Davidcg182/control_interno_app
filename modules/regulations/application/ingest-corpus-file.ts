@@ -16,6 +16,7 @@ import type {
   RawSourceStore,
   StoredChunk,
 } from './ports.ts';
+import { saveCandidate } from './save-candidate.ts';
 
 export interface IngestCorpusFileInput {
   code: string;
@@ -42,11 +43,11 @@ export type IngestCorpusFileResult =
       | 'source_needs_url'
       | 'no_sections'
       | 'embedding_unavailable'
+      | 'time_limit_exceeded'
     >
   | { ok: false; error: 'read_failed'; failure: DocumentReadFailure };
 
-// A national guide from its PDF, as a candidate like a downloaded norm: all or nothing, the raw
-// copy right before the one write with the version, its chunks and their vectors.
+// A national guide from its PDF, as a candidate like a downloaded norm: all or nothing.
 export async function ingestCorpusFile(
   deps: {
     corpus: CorpusRepository;
@@ -56,6 +57,7 @@ export async function ingestCorpusFile(
     now: () => Date;
   },
   input: IngestCorpusFileInput,
+  signal?: AbortSignal,
 ): Promise<IngestCorpusFileResult> {
   const source = await deps.corpus.findSource(input.code);
   if (!source) return err('source_not_found');
@@ -76,7 +78,9 @@ export async function ingestCorpusFile(
   // Not embeddingTextOf: it drops <…> publisher notes, and the Guide writes "(>= 70% y < 90%)".
   const vectors = await deps.embedder.embedDocuments(
     indexable.map((c) => ({ title: c.heading, text: c.body })),
+    signal,
   );
+  if (signal?.aborted) return err('time_limit_exceeded');
   if (!vectors.ok) return vectors;
 
   const { rawSha256, pageCount } = layout.value;
@@ -100,11 +104,12 @@ export async function ingestCorpusFile(
     embedding: vectorOf.get(c) ?? null,
   }));
 
-  await deps.rawSources.put(version.rawObjectKey, input.bytes);
-  await deps.corpus.saveVersion(version, stored, deps.embedder.model);
+  const { bytes } = input;
+  const { status, versionId } = await saveCandidate(deps, { version, chunks: stored, bytes });
+  if (status === 'unchanged') return ok({ status, versionId });
   return ok({
-    status: 'created',
-    versionId: version.id,
+    status,
+    versionId,
     pageCount,
     chunkCount: stored.length,
     indexableCount: indexable.length,

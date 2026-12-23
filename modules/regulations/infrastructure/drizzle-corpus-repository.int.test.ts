@@ -1,4 +1,5 @@
 import { ownerPool, ownerQueryWithoutLockWaits, runtimeDatabase } from '@app/database/testing';
+import { newId } from '@app/kernel/id';
 import { sql } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createDrizzleCorpusRepository } from './drizzle-corpus-repository.ts';
@@ -61,6 +62,14 @@ const approve = (versionId: string, sourceId: string, effectiveFrom: string) =>
     note: 'Carga',
   });
 
+const dismissalOf = (versionId: string, sourceId: string) => ({
+  versionId,
+  sourceId,
+  dismissedBy: 'Operador',
+  dismissedByUserId: newId(),
+  note: 'Versión mal escrita',
+});
+
 describe('Drizzle corpus repository', () => {
   it('saves and reads a source with its scope and the decree it compiles into', async () => {
     const target = newSource({ kind: 'decree', code: `DEC-${String(Date.now() % 100000)}-2015` });
@@ -73,6 +82,7 @@ describe('Drizzle corpus repository', () => {
     await corpus.saveSource(target);
     await corpus.saveSource(source);
 
+    expect(await corpus.saveSource({ ...source, id: newId(), title: 'Otro' })).toBe(false);
     expect(await corpus.findSource(source.code)).toEqual(source);
     expect(await corpus.findSource('LEY-1-1900')).toBeNull();
     expect((await corpus.listSources()).map((s) => s.code)).toEqual(
@@ -108,14 +118,81 @@ describe('Drizzle corpus repository', () => {
     expect(await countsOf(version.id)).toEqual({ versions: 0, chunks: 0, embeddings: 0 });
   });
 
-  it('rejects a second version with the same text of a source', async () => {
+  it('refuses a second version with the same text of a source, also when both arrive together', async () => {
     const { source, version } = await plantVersion();
 
-    await expect(
-      corpus.saveVersion({ ...newVersion(source), contentSha256: version.contentSha256 }, [], 'm'),
-    ).rejects.toMatchObject({
-      cause: { constraint: 'corpus_versions_source_content_unique' },
-    });
+    expect(await corpus.saveVersion(newVersion(source, version.contentSha256), [], 'm')).toBe(
+      false,
+    );
+    for (const digit of '0123456789') {
+      const text = digit.repeat(64);
+      const saved = await Promise.all(
+        Array.from({ length: 4 }, () => corpus.saveVersion(newVersion(source, text), [], 'm')),
+      );
+      expect(saved.filter(Boolean)).toHaveLength(1);
+    }
+  });
+
+  it('reads the chunks of a version in the order of its text', async () => {
+    const { version, chunks } = await plantVersion();
+
+    expect(await corpus.listChunks(version.id)).toEqual(
+      chunks.map(({ locator, body }) => ({ locator, body })),
+    );
+  });
+
+  it('dismisses a candidate: it leaves every lookup and its text can be saved again (CA8)', async () => {
+    const { source, version } = await plantVersion();
+    const dismissal = dismissalOf(version.id, source.id);
+
+    expect(await corpus.saveDismissal(dismissal)).toBe(true);
+    expect(await corpus.saveDismissal(dismissal)).toBe(false);
+
+    expect(await corpus.findDismissal(version.id)).toEqual(dismissal);
+    expect(await corpus.findVersionByContent(source.id, version.contentSha256)).toBeNull();
+    expect(await corpus.findLatestVersion(source.id)).toBeNull();
+    expect((await corpus.listCandidates()).map((c) => c.versionId)).not.toContain(version.id);
+    expect(await corpus.findVersion(version.id)).toEqual(version);
+
+    const again = newVersion(source, version.contentSha256);
+    expect(await corpus.saveVersion(again, [], 'm')).toBe(true);
+    expect((await corpus.findVersionByContent(source.id, version.contentSha256))?.id).toBe(
+      again.id,
+    );
+  });
+
+  it('lets only one of an approval and a dismissal win when they arrive together (CA7)', async () => {
+    for (let round = 0; round < 10; round++) {
+      const { source, version } = await plantVersion();
+
+      const [approved, dismissed] = await Promise.all([
+        approve(version.id, source.id, '2026-12-09'),
+        corpus.saveDismissal(dismissalOf(version.id, source.id)),
+      ]);
+
+      expect([approved, dismissed].filter(Boolean)).toHaveLength(1);
+      expect(await corpus.listApprovals(source.id)).toHaveLength(approved ? 1 : 0);
+      expect((await corpus.findDismissal(version.id)) !== null).toBe(dismissed);
+    }
+  });
+
+  it('never stores an event dated before another one of the source that arrived together', async () => {
+    const { source, version } = await plantVersion();
+    await approve(version.id, source.id, '2026-12-09');
+    const retire = (retiredFrom: string) =>
+      corpus.saveRetirement({
+        sourceId: source.id,
+        retiredFrom,
+        retiredBy: 'Operador',
+        note: 'Derogada',
+      });
+
+    expect(await retire('2026-12-09')).toBe(false);
+    const retired = await Promise.all([retire('2027-01-01'), retire('2027-02-01')]);
+    expect(retired.filter(Boolean)).toHaveLength(1);
+    const second = newVersion(source, 'e'.repeat(64));
+    await corpus.saveVersion(second, [], 'm');
+    expect(await approve(second.id, source.id, '2027-01-01')).toBe(false);
   });
 
   it('lists candidates with their counts until approved, and the approvals of a source', async () => {
@@ -133,7 +210,15 @@ describe('Drizzle corpus repository', () => {
       indexableCount: 3,
     });
 
-    await approve(version.id, source.id, '2026-12-09');
+    const approvedByUserId = newId();
+    await corpus.saveApproval({
+      versionId: version.id,
+      sourceId: source.id,
+      effectiveFrom: '2026-12-09',
+      approvedBy: 'Operador',
+      approvedByUserId,
+      note: 'Carga',
+    });
 
     expect((await corpus.listCandidates()).map((c) => c.versionId)).not.toContain(version.id);
     expect(await corpus.listApprovals(source.id)).toEqual([
@@ -142,6 +227,7 @@ describe('Drizzle corpus repository', () => {
         sourceId: source.id,
         effectiveFrom: '2026-12-09',
         approvedBy: 'Operador',
+        approvedByUserId,
         note: 'Carga',
       },
     ]);
@@ -153,12 +239,9 @@ describe('Drizzle corpus repository', () => {
     const second = newVersion(source, 'e'.repeat(64));
     await corpus.saveVersion(second, [], 'm');
 
-    await expect(approve(version.id, source.id, '2027-01-01')).rejects.toMatchObject({
-      cause: { code: '23505' },
-    });
-    await expect(approve(second.id, source.id, '2026-12-09')).rejects.toMatchObject({
-      cause: { constraint: 'corpus_version_approvals_source_effective_unique' },
-    });
+    expect(await approve(version.id, source.id, '2027-01-01')).toBe(false);
+    expect(await approve(second.id, source.id, '2026-12-09')).toBe(false);
+    expect(await corpus.listApprovals(source.id)).toHaveLength(1);
   });
 
   // Tests share the database: each one reads only the entries of the source it planted.
@@ -294,6 +377,7 @@ describe('Drizzle corpus repository', () => {
       'corpus_sources',
       'corpus_versions',
       'corpus_version_approvals',
+      'corpus_version_dismissals',
       'corpus_source_retirements',
       'corpus_chunks',
       'corpus_chunk_embeddings',
@@ -307,6 +391,9 @@ describe('Drizzle corpus repository', () => {
 
     async function plantApprovedVersion() {
       const { source, version } = await plantVersion();
+      const dismissed = newVersion(source, 'd'.repeat(64));
+      await corpus.saveVersion(dismissed, [], 'm');
+      await corpus.saveDismissal(dismissalOf(dismissed.id, source.id));
       await approve(version.id, source.id, '2026-12-09');
       await corpus.saveRetirement({
         sourceId: source.id,

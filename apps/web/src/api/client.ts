@@ -30,6 +30,7 @@ export const isUnauthorized = (error: unknown): boolean =>
   error instanceof ApiProblem && error.status === 401;
 
 interface RequestOptions {
+  // A File travels as it is, with its own type; anything else, as JSON.
   body?: unknown;
   headers?: Record<string, string>;
 }
@@ -40,12 +41,16 @@ async function request<T>(
   schema: z.ZodType<T>,
   options: RequestOptions = {},
 ) {
-  const hasBody = options.body !== undefined;
+  const { body: sent } = options;
+  const content =
+    sent instanceof File
+      ? { type: sent.type, body: sent }
+      : sent !== undefined && { type: 'application/json', body: JSON.stringify(sent) };
   const response = await fetch(new URL(path, window.location.origin), {
     method,
     credentials: 'same-origin',
-    headers: { ...(hasBody ? { 'content-type': 'application/json' } : {}), ...options.headers },
-    ...(hasBody ? { body: JSON.stringify(options.body) } : {}),
+    headers: { ...(content ? { 'content-type': content.type } : {}), ...options.headers },
+    ...(content ? { body: content.body } : {}),
   });
   const correlationId = response.headers.get('x-correlation-id');
   const body: unknown = response.status === 204 ? undefined : await response.json();
@@ -61,6 +66,7 @@ async function request<T>(
 
 export const getJson = <T>(path: string, schema: z.ZodType<T>) => request('GET', path, schema);
 
+// Also sends a File: what is JSON is the answer.
 export const postJson = <T>(path: string, schema: z.ZodType<T>, options?: RequestOptions) =>
   request('POST', path, schema, options);
 

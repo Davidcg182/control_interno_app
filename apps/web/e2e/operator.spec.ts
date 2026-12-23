@@ -11,10 +11,10 @@ test('the operator invites an entity with its first head and revokes the invitat
   const email = `e2e-jefe-${stamp}@control-interno.test`;
   const entity = page.getByRole('region', { name: entityName });
 
-  await test.step('sign in with a password and see only the entities', async () => {
+  await test.step('sign in with a password and see the two modules of the operator', async () => {
     await signIn(page, 'operador', '/entities');
     await expect(page.getByRole('heading', { name: 'Entidades' })).toBeVisible();
-    await expect(moduleNav(page).getByRole('link')).toHaveText(['Entidades']);
+    await expect(moduleNav(page).getByRole('link')).toHaveText(['Entidades', 'Normas']);
     await expect(page.getByRole('region', { name: 'Plataforma' })).toHaveCount(0);
   });
 
@@ -40,11 +40,24 @@ test('the operator invites an entity with its first head and revokes the invitat
 
     await expect(entity).toContainText('Sin jefes de control.');
   });
+
+  // Read only: the corpus is immutable, so a test norm would stay in the database forever.
+  await test.step('open the national norms', async () => {
+    await moduleNav(page).getByRole('link', { name: 'Normas' }).click();
+
+    await expect(page.getByRole('heading', { name: 'Normas', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Por revisar' })).toBeVisible();
+    await expect(page.getByRole('form', { name: 'Registrar norma' })).toBeVisible();
+  });
 });
 
-test('a head of control neither sees nor opens the entities', async ({ page }) => {
+test('a head of control neither sees nor opens the modules of the operator', async ({ page }) => {
   await signIn(page, 'jefe', '/entities');
 
   await expect(page.getByText('Sin acceso')).toBeVisible();
   await expect(moduleNav(page).getByRole('link')).toHaveText(['Auditorías', 'Equipo']);
+
+  await page.goto('/regulations');
+
+  await expect(page.getByText('Sin acceso')).toBeVisible();
 });

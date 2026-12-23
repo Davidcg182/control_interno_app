@@ -23,7 +23,7 @@ export async function actorOfUser(
   const stored = await deps.roles.capabilitiesOfUser(entityId, userId);
   // A capability dropped from the catalog may linger in stored roles: it grants nothing.
   const capabilities = [...new Set(stored)]
-    .filter((c) => known.has(c) && isCapabilityAllowedIn(entityId, c))
+    .filter((c) => known.has(c) && isCapabilityAllowedIn(entityId, c, deps.catalogs))
     .sort();
   const modules = capabilities.flatMap((text) => {
     const capability = Capability.parse(text);

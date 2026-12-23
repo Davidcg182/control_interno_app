@@ -86,7 +86,7 @@ de su entidad; aún no tiene ruta (la usa el redactor de hallazgos en la Fase 1)
 
 El 404 es el mismo para una entidad que no existe, para "Plataforma" y para quien no sea un Jefe con
 invitación pendiente en esa entidad. Las rutas que invitan comparten `invitation-requests.ts` con las del
-equipo. Los operadores se gestionan por comando (el primero no lo puede invitar nadie):
+equipo, y todas las que llevan `Idempotency-Key`, `src/idempotent-requests.ts`. Los operadores se gestionan por comando (el primero no lo puede invitar nadie):
 
 ```bash
 pnpm operator:invite --email operador@… --name "<nombre>"   # repetirlo renueva y reenvía (tras 60 s)
@@ -143,19 +143,30 @@ responde (`OBJECT_STORAGE_TIMEOUT_MS`, 10 s por defecto), el comando falla sin d
 
 ## Corpus normativo (operador)
 
-Un comando con subcomandos, `apps/api/scripts/regulations.ts`. Necesita `DATABASE_URL`, las
-`OBJECT_STORAGE_*` y `GEMINI_API_KEY` (opcionales `GEMINI_TIMEOUT_MS`, 20 s, y `CORPUS_SOURCE_HOSTS`). Nunca
-imprime la clave.
+El operador administra el corpus desde la pantalla "Normas": registrar, cargar, revisar, aprobar, descartar y
+retirar. Sus rutas, todas bajo `/api/operator/regulations`:
+
+| Ruta | Capacidad | Respuestas |
+|---|---|---|
+| `GET /` | `regulations:source:read` | 200 `{ sources }`: estado de hoy, historial, candidatas y última carga de cada norma |
+| `POST /sources` (`Idempotency-Key`) | `regulations:source:create` | 201 `{ code }`; 400 `validation_failed`, `source_host_not_allowed`, `unknown_compiles_into`; 409 `source_already_registered`; 422 |
+| `POST /sources/:code/ingestions` (`Idempotency-Key`; 10/min) | `regulations:version:ingest` | 202 `{ ingestionId }`; 404; 409 `ingestion_in_progress`, `source_needs_file`; 422 |
+| `POST /sources/:code/files?officialVersion=&fileName=` (`application/pdf`, hasta 20 MB; `Idempotency-Key`; 10/min) | `regulations:version:ingest` | 202 como la anterior; 400 `not_a_pdf`; 404; 409 `ingestion_in_progress`, `source_needs_url`; 413 `payload_too_large`; 415 `unsupported_media_type`; 422 |
+| `POST /sources/:code/retirements` (`{ retiredFrom, note }`, `Idempotency-Key`) | `regulations:source:retire` | 201 `{ code, retiredFrom }`; 404; 409 `nothing_to_retire`, `already_retired`, `retired_from_not_after_current`; 422 |
+| `GET /versions/:versionId/comparison` | `regulations:source:read` | 200: cada artículo o sección con su cambio frente a la última versión aprobada; 404 |
+| `PUT /versions/:versionId/approval` (`{ effectiveFrom, note }`) | `regulations:version:approve` | 200; 404; 409 `already_approved`, `version_dismissed`, `effective_from_not_after_current` |
+| `PUT /versions/:versionId/dismissal` (`{ note }`) | `regulations:version:dismiss` | 200; 404; 409 `already_approved` |
+
+Una carga corre dentro del proceso de la API y la pantalla consulta su estado: tope de 10 minutos, y a los 15
+sin terminar cuenta como interrumpida. Al detener la API, las que estaban en curso quedan `interrupted`. Por
+eso el servidor exige las `OBJECT_STORAGE_*` y `GEMINI_API_KEY` al arrancar.
+
+Por comando (`apps/api/scripts/regulations.ts`) queda lo que no tiene pantalla. Necesita las mismas variables
+(opcionales `GEMINI_TIMEOUT_MS`, 20 s, y `CORPUS_SOURCE_HOSTS`). Nunca imprime la clave.
 
 | Comando | Qué hace |
 |---|---|
-| `pnpm regulations:source:add --code DEC-1083-2015 --title "Decreto 1083 de 2015" --kind law\|decree\|guide --url <https> [--prefixes 2.2.21.,2.2.22.] [--compiles-into DEC-1083-2015]` | Registra una norma o una guía (idempotente; una guía, sin `--prefixes` ni `--compiles-into`) |
-| `pnpm regulations:ingest --code <código>` | Descarga, analiza y guarda una versión candidata con sus vectores, o responde `unchanged`; sobre una guía, `Rejected: source_needs_file` |
-| `pnpm regulations:ingest --code GUIA-AUD-DAFP --file <guía.pdf> --version 5` | Lee el PDF de una guía y guarda una versión candidata con su versión oficial, el archivo y sus secciones, o responde `unchanged`; sobre una ley o decreto, `Rejected: source_needs_url` |
-| `pnpm regulations:watch` | `ingest` de todas las normas; una que falla no detiene las demás. Una guía no se descarga: `manual_review, check <url> (loaded <versión>, v5)` para que el operador compare la página con lo cargado |
-| `pnpm regulations:candidates` | Versiones sin aprobar, con conteos y *hash* (de una guía, versión oficial, archivo y páginas) |
-| `pnpm regulations:approve --version <uuid> --effective-from AAAA-MM-DD --by "<nombre>" --note "<motivo>"` | Vuelve vigente una versión desde esa fecha |
-| `pnpm regulations:source:retire --code <código> --retired-from AAAA-MM-DD --by "<nombre>" --note "<motivo>"` | Retira una norma desde esa fecha (repetirlo con la misma fecha: `already retired`) |
+| `pnpm regulations:watch` | Busca cambios en todas las normas; un texto nuevo queda por revisar en la pantalla, y una que falla no detiene las demás. Una guía no se descarga: `manual_review, check <url> (loaded <versión>, v5)` para que el operador compare la página con lo cargado |
 | `pnpm regulations:document:register --entity <uuid> --code PR-EM-01 --title "<título>" --kind procedure\|statute --version 09 --effective-from AAAA-MM-DD --by "<nombre>" --note "<motivo>" --file <documento.pdf>` | Lee el PDF, guarda la copia y registra la versión con sus secciones y vectores, o responde `unchanged`; un PDF inválido es `Rejected: read_failed: <motivo>` |
 | `pnpm regulations:document:retire --entity <uuid> --code <código> --retired-from AAAA-MM-DD --by "<nombre>" --note "<motivo>"` | Retira un documento de la entidad desde esa fecha |
 | `pnpm regulations:search --query "<texto>" [--as-of AAAA-MM-DD] [--codes A,B] [--entity <uuid>] [--k 5]` | Busca en lo vigente (hoy en Bogotá por defecto), con los documentos de la entidad si se da `--entity`, y muestra citas o el motivo de "sin fuente" |
@@ -168,19 +179,22 @@ Documentos de la entidad: la vigencia es la "Fecha actualización" del encabezad
 no trae día, el primero del mes que trae) y la versión, la oficial ("Versión: 09"). Reemplazar y retirar:
 `docs/diseno/016-F0-13-documentos-entidad-normas.md` § Reemplazar y retirar.
 
-Alta del corpus base (Cancillería, `https://cancilleria.gov.co/sites/default/files/Normograma/docs/`, sin
-`www`, que responde 403): Ley 87 de 1993 (`ley_0087_1993.htm`); Decreto 1083 de 2015
-(`decreto_1083_2015.htm`, `--prefixes 2.2.21.,2.2.22.,2.2.23.`) antes que los que lo modifican; Decretos 648
-de 2017, 1499 de 2017 y 338 de 2019 (`decreto_0648_2017.htm`, `decreto_1499_2017.htm`,
-`decreto_0338_2019.htm`, con `--compiles-into DEC-1083-2015`). Después `ingest` de cada uno, revisar
-`candidates`, `approve` y `pnpm evaluation:retrieval`.
+Alta del corpus base, desde "Registrar norma" (enlaces de la Cancillería,
+`https://cancilleria.gov.co/sites/default/files/Normograma/docs/…`, sin `www`, que responde 403), en este orden:
 
-Guía del DAFP (F0-14, `docs/diseno/018-F0-14-guia-dafp-corpus.md`): `source:add --code GUIA-AUD-DAFP --title
-"Guía del DAFP para la gestión estratégica de la auditoría interna" --kind guide --url
-https://www.funcionpublica.gov.co/eva_/publicaciones`; `ingest --file
-Guia_Gestion_Estrategica_Auditoria_Interna_V5.pdf --version 5`; revisar la candidata (títulos, tablas, sin
-vector en portada y anexos) antes de `approve --effective-from 2026-07-01`; recalibrar con
-`pnpm evaluation:retrieval --entity`.
+| Código | Enlace | Artículos que se cargan | Decreto que lo compila |
+|---|---|---|---|
+| `LEY-87-1993` | `ley_0087_1993.htm` | — | — |
+| `DEC-1083-2015` | `decreto_1083_2015.htm` | `2.2.21., 2.2.22., 2.2.23.` | — |
+| `DEC-648-2017` | `decreto_0648_2017.htm` | — | `DEC-1083-2015` |
+| `DEC-1499-2017` | `decreto_1499_2017.htm` | — | `DEC-1083-2015` |
+| `DEC-338-2019` | `decreto_0338_2019.htm` | — | `DEC-1083-2015` |
+| `GUIA-AUD-DAFP` | `https://www.funcionpublica.gov.co/eva_/publicaciones` | — | — |
+
+La Guía ("Guía del DAFP para la gestión estratégica de la auditoría interna") se carga con su PDF,
+`Guia_Gestion_Estrategica_Auditoria_Interna_V5.pdf`, versión `5`, y rige desde el 2026-07-01; en la revisión se
+miran sus títulos y tablas (`docs/diseno/018-F0-14-guia-dafp-corpus.md`). Aprobar una norma nueva puede mover
+el umbral de "sin fuente": después se corre `pnpm evaluation:retrieval --entity <uuid>`.
 
 ## Errores
 
@@ -193,6 +207,7 @@ Una falla esperada se lanza como `new ProblemError(status, code, detail?)`; `cod
 ```
 
 Un cuerpo que no valida responde 400 `validation_failed` con `errors: [{ field: "body.name", message }]`.
+Un cuerpo demasiado grande responde 413 `payload_too_large` y uno de otro tipo, 415 `unsupported_media_type`.
 Cualquier otro error responde 500 `internal_error` **sin** `detail`, y el error completo queda en el
 log con su `correlationId`.
 
@@ -217,14 +232,16 @@ responde 500 y no entrega la cookie.
 
 ## Probar
 
-- Rutas: `src/app.test.ts`, `src/audit-routes.test.ts`, `src/operator-routes.test.ts` y `src/reminder-routes.test.ts` con `buildApp`, `inject()`,
+- Rutas: `src/app.test.ts`, `src/audit-routes.test.ts`, `src/operator-routes.test.ts`, `src/operator-regulation-routes.test.ts` y `src/reminder-routes.test.ts` con `buildApp`, `inject()`,
   `createInMemoryPlatform()` (`@app/platform/application/testing`), `inMemoryDeps()` y
   `createFakeIdentityProvider()`. Una ruta de prueba se
   registra en la propia prueba antes del primer `inject()`.
 - Con la base real: `src/api.int.test.ts` con `composePlatform`, `composeAudits` y el mismo proveedor
   falso; `src/audit-activity-log.contract.int.test.ts` corre el contrato de `AuditActivityLog` contra
-  el adaptador de la raíz, y `src/reminder-subjects.contract.int.test.ts` el de `ReminderSubjects`
+  el adaptador de la raíz (`src/regulations-activity-log.contract.int.test.ts`, el de `RegulationsActivityLog`), y `src/reminder-subjects.contract.int.test.ts` el de `ReminderSubjects`
   contra `reminderSubjectsOf(composeAudits(…))`.
+- Una prueba que necesita normas las carga como el operador, con `corpusPlanter`
+  (`src/testing/plant-corpus.ts`).
 - Correo: los que envían la API y Keycloak llegan a Mailpit (<http://localhost:8025>, también su API
   `/api/v1`); `src/team-routes.test.ts` usa el correo falso (`createFakeMailer`) por `inMemoryDeps`.
 - Con la beta local (ZITADEL y Brevo): `node --env-file=.env.beta apps/api/src/server.ts` y `pnpm dev:web`

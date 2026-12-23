@@ -11,11 +11,14 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
   vector,
 } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 import { corpusSourceKinds } from '../domain/corpus-source.ts';
 import { entityDocumentKinds } from '../domain/entity-document.ts';
+import { type IngestionFailure, ingestionStatuses } from '../domain/regulation-ingestion.ts';
 
 // The national corpus belongs to no entity: no entity_id and no RLS, on purpose and only for
 // these tables (CLAUDE.md, verify-roles keeps the closed list). It also keeps the HNSW index free
@@ -72,7 +75,8 @@ export const corpusVersions = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
-    unique('corpus_versions_source_content_unique').on(t.sourceId, t.contentSha256),
+    // Not unique: a dismissed text can be loaded again. saveVersion keeps a single live one.
+    index('corpus_versions_source_content_idx').on(t.sourceId, t.contentSha256),
     unique('corpus_versions_id_source_unique').on(t.id, t.sourceId),
   ],
 );
@@ -85,6 +89,7 @@ export const corpusVersionApprovals = pgTable(
     sourceId: uuid('source_id').notNull(),
     effectiveFrom: date('effective_from').notNull(),
     approvedBy: text('approved_by').notNull(),
+    approvedByUserId: uuid('approved_by_user_id'),
     note: text('note').notNull(),
     createdAt: createdAt(),
   },
@@ -92,6 +97,26 @@ export const corpusVersionApprovals = pgTable(
     unique('corpus_version_approvals_source_effective_unique').on(t.sourceId, t.effectiveFrom),
     foreignKey({
       name: 'corpus_version_approvals_version_fk',
+      columns: [t.versionId, t.sourceId],
+      foreignColumns: [corpusVersions.id, corpusVersions.sourceId],
+    }),
+  ],
+);
+
+// The operator's refusal of a candidate, one per version and with its own source like an approval.
+export const corpusVersionDismissals = pgTable(
+  'corpus_version_dismissals',
+  {
+    versionId: uuid('version_id').primaryKey(),
+    sourceId: uuid('source_id').notNull(),
+    dismissedBy: text('dismissed_by').notNull(),
+    dismissedByUserId: uuid('dismissed_by_user_id').notNull(),
+    note: text('note').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'corpus_version_dismissals_version_fk',
       columns: [t.versionId, t.sourceId],
       foreignColumns: [corpusVersions.id, corpusVersions.sourceId],
     }),
@@ -107,11 +132,42 @@ export const corpusSourceRetirements = pgTable(
       .references(() => corpusSources.id),
     retiredFrom: date('retired_from').notNull(),
     retiredBy: text('retired_by').notNull(),
+    retiredByUserId: uuid('retired_by_user_id'),
     note: text('note').notNull(),
     createdAt: createdAt(),
   },
   (t) => [
     primaryKey({ name: 'corpus_source_retirements_pkey', columns: [t.sourceId, t.retiredFrom] }),
+  ],
+);
+
+export const regulationIngestionStatus = pgEnum('regulation_ingestion_status', ingestionStatuses);
+
+// Not corpus: work in progress that changes state, so it belongs to the operators' entity and has
+// RLS. A few rows a month: no purge job.
+export const regulationIngestions = entityScopedTable(
+  'regulation_ingestions',
+  {
+    id: uuid('id').primaryKey(),
+    sourceId: uuid('source_id')
+      .notNull()
+      .references(() => corpusSources.id),
+    status: regulationIngestionStatus('status').notNull(),
+    failure: text('failure').$type<IngestionFailure>(),
+    versionId: uuid('version_id').references(() => corpusVersions.id),
+    requestedBy: uuid('requested_by').notNull(),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+    // Only of a source loaded from a file (a guide).
+    officialVersion: text('official_version'),
+    sourceFile: text('source_file'),
+    rawObjectKey: text('raw_object_key'),
+  },
+  (t) => [
+    uniqueIndex('regulation_ingestions_running_unique')
+      .on(t.sourceId)
+      .where(sql`status = 'running'`),
+    index('regulation_ingestions_latest_idx').on(t.entityId, t.sourceId, t.startedAt),
   ],
 );
 

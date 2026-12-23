@@ -148,4 +148,46 @@ describe('resolveActor', () => {
     expect(actor.value.capabilities).toEqual(capabilities);
     expect(actor.value.modules).toEqual(modules);
   });
+
+  it.each([
+    ['nothing outside the internal entity', newId(), ['procurement:access'], ['procurement']],
+    [
+      'everything in the internal entity',
+      operatorEntityId,
+      ['procurement:access', 'procurement:catalog:edit'],
+      ['procurement'],
+    ],
+  ])(
+    'grants the capabilities a catalog reserves to operators: %s',
+    async (_case, entityId, capabilities, modules) => {
+      const platform = createInMemoryPlatform();
+      const catalogs = [
+        {
+          module: 'procurement',
+          capabilities: ['procurement:access', 'procurement:catalog:edit'],
+          operatorOnly: ['procurement:catalog:edit'],
+        },
+      ];
+      await provisionEntity(
+        { entities: platform.entities, catalogs, defaultRoles: [] },
+        { name: 'Entidad', entityId },
+      );
+      const role = await createRole(
+        { roles: platform.roles, catalogs },
+        {
+          entityId,
+          name: 'Editor',
+          capabilities: ['procurement:access', 'procurement:catalog:edit'],
+        },
+      );
+      if (!role.ok) throw new Error(role.error);
+      await plantUser(platform, entityId, 'sub-olga', role.value.roleId);
+
+      const actor = await resolve(platform, 'sub-olga', catalogs);
+
+      if (!actor.ok) throw new Error(actor.error);
+      expect(actor.value.capabilities).toEqual(capabilities);
+      expect(actor.value.modules).toEqual(modules);
+    },
+  );
 });

@@ -77,11 +77,3 @@ export function createCorpusSource(input: {
     ...(compilesInto ? { compilesInto } : {}),
   });
 }
-
-export const sameSource = (a: CorpusSource, b: CorpusSource): boolean =>
-  a.code === b.code &&
-  a.title === b.title &&
-  a.kind === b.kind &&
-  a.url === b.url &&
-  a.compilesInto === b.compilesInto &&
-  a.articlePrefixes.join('|') === b.articlePrefixes.join('|');

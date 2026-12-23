@@ -1,5 +1,5 @@
-import type { Database } from '@app/database/client';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import type { Database, EntityTransaction } from '@app/database/client';
+import { and, asc, desc, eq, notExists, type SQL, sql } from 'drizzle-orm';
 import type {
   CatalogEntry,
   CorpusRepository,
@@ -14,6 +14,7 @@ import {
   corpusSourceRetirements,
   corpusSources,
   corpusVersionApprovals,
+  corpusVersionDismissals,
   corpusVersions,
 } from './regulations.schema.ts';
 
@@ -70,6 +71,21 @@ const presentOnly = <T extends Record<string, unknown>>(row: T) =>
     [K in keyof T]: Exclude<T[K], null>;
   };
 
+const toLocator = (row: typeof corpusChunks.$inferSelect): StoredChunk['locator'] => {
+  if (row.path !== null) {
+    return { kind: 'document_section', path: row.path, pages: row.pages ?? [] };
+  }
+  if (row.article === null) {
+    return { kind: 'section', section: row.section === 'closing' ? 'closing' : 'preamble' };
+  }
+  const { article, literal, numeral, compiledArticle, compiledIn } = row;
+  return {
+    kind: 'article',
+    article,
+    ...presentOnly({ literal, numeral, compiledArticle, compiledIn }),
+  };
+};
+
 interface CatalogRow extends Record<string, unknown> {
   document: string;
   path: string | null;
@@ -122,6 +138,24 @@ export function createDrizzleCorpusRepository(db: Database): CorpusRepository {
       .from(corpusVersions)
       .innerJoin(corpusSources, eq(corpusSources.id, corpusVersions.sourceId));
 
+  const live = notExists(
+    db
+      .select({ versionId: corpusVersionDismissals.versionId })
+      .from(corpusVersionDismissals)
+      .where(eq(corpusVersionDismissals.versionId, corpusVersions.id)),
+  );
+
+  // One decision on a source at a time: each write checks again under the lock, because the app
+  // cannot lock the rows themselves (FOR UPDATE needs an UPDATE privilege the corpus revokes).
+  const decide = <T>(sourceId: string, work: (tx: EntityTransaction) => Promise<T>): Promise<T> =>
+    db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${sourceId}, 0))`);
+      return work(tx);
+    });
+
+  const stored = async (tx: EntityTransaction, insert: SQL): Promise<boolean> =>
+    (await tx.execute(insert, 'objects')).length > 0;
+
   return {
     findSource: async (code) => {
       const [row] = await db.select().from(corpusSources).where(eq(corpusSources.code, code));
@@ -132,24 +166,44 @@ export function createDrizzleCorpusRepository(db: Database): CorpusRepository {
         await db.select().from(corpusSources).orderBy(corpusSources.createdAt, corpusSources.code)
       ).map(toSource),
     saveSource: async (source) => {
-      await db.insert(corpusSources).values({
-        id: source.id,
-        code: source.code,
-        title: source.title,
-        kind: source.kind,
-        url: source.url,
-        articlePrefixes: [...source.articlePrefixes],
-        compilesInto: source.compilesInto ?? null,
-      });
+      const saved = await db
+        .insert(corpusSources)
+        .values({
+          id: source.id,
+          code: source.code,
+          title: source.title,
+          kind: source.kind,
+          url: source.url,
+          articlePrefixes: [...source.articlePrefixes],
+          compilesInto: source.compilesInto ?? null,
+        })
+        .onConflictDoNothing()
+        .returning({ id: corpusSources.id });
+      return saved.length > 0;
     },
     findVersionByContent: async (sourceId, contentSha256) => {
       const [row] = await versionQuery().where(
-        and(eq(corpusVersions.sourceId, sourceId), eq(corpusVersions.contentSha256, contentSha256)),
+        and(
+          eq(corpusVersions.sourceId, sourceId),
+          eq(corpusVersions.contentSha256, contentSha256),
+          live,
+        ),
       );
       return row ? toVersion(row) : null;
     },
-    saveVersion: async (version, chunks, model) => {
-      await db.transaction(async (tx) => {
+    saveVersion: (version, chunks, model) =>
+      decide(version.sourceId, async (tx) => {
+        const [same] = await tx
+          .select({ id: corpusVersions.id })
+          .from(corpusVersions)
+          .where(
+            and(
+              eq(corpusVersions.sourceId, version.sourceId),
+              eq(corpusVersions.contentSha256, version.contentSha256),
+              live,
+            ),
+          );
+        if (same) return false;
         await tx.insert(corpusVersions).values({
           id: version.id,
           sourceId: version.sourceId,
@@ -163,7 +217,7 @@ export function createDrizzleCorpusRepository(db: Database): CorpusRepository {
           sourceFile: version.sourceFile ?? null,
           pageCount: version.pageCount ?? null,
         });
-        if (chunks.length === 0) return;
+        if (chunks.length === 0) return true;
         await tx.insert(corpusChunks).values(
           chunks.map((chunk) => ({
             id: chunk.id,
@@ -179,34 +233,92 @@ export function createDrizzleCorpusRepository(db: Database): CorpusRepository {
           chunk.embedding ? [{ chunkId: chunk.id, model, embedding: [...chunk.embedding] }] : [],
         );
         if (embedded.length > 0) await tx.insert(corpusChunkEmbeddings).values(embedded);
-      });
-    },
+        return true;
+      }),
     findVersion: async (versionId) => {
       const [row] = await versionQuery().where(eq(corpusVersions.id, versionId));
       return row ? toVersion(row) : null;
     },
     findLatestVersion: async (sourceId) => {
       const [row] = await versionQuery()
-        .where(eq(corpusVersions.sourceId, sourceId))
+        .where(and(eq(corpusVersions.sourceId, sourceId), live))
         .orderBy(desc(corpusVersions.createdAt), desc(corpusVersions.id))
         .limit(1);
       return row ? toVersion(row) : null;
     },
-    listApprovals: async (sourceId) =>
-      db
+    listChunks: async (versionId) =>
+      (
+        await db
+          .select()
+          .from(corpusChunks)
+          .where(eq(corpusChunks.versionId, versionId))
+          .orderBy(asc(corpusChunks.ordinal))
+      ).map((row) => ({ locator: toLocator(row), body: row.body })),
+    listApprovals: async (sourceId) => {
+      const rows = await db
         .select({
           versionId: corpusVersionApprovals.versionId,
           sourceId: corpusVersionApprovals.sourceId,
           effectiveFrom: corpusVersionApprovals.effectiveFrom,
           approvedBy: corpusVersionApprovals.approvedBy,
+          approvedByUserId: corpusVersionApprovals.approvedByUserId,
           note: corpusVersionApprovals.note,
         })
         .from(corpusVersionApprovals)
         .where(eq(corpusVersionApprovals.sourceId, sourceId))
-        .orderBy(corpusVersionApprovals.effectiveFrom),
-    saveApproval: async (approval) => {
-      await db.insert(corpusVersionApprovals).values(approval);
+        .orderBy(corpusVersionApprovals.effectiveFrom);
+      return rows.map(presentOnly);
     },
+    saveApproval: (approval) =>
+      decide(approval.sourceId, (tx) =>
+        stored(
+          tx,
+          sql`insert into corpus_version_approvals
+                (version_id, source_id, effective_from, approved_by, approved_by_user_id, note)
+              select ${approval.versionId}::uuid, ${approval.sourceId}::uuid,
+                     ${approval.effectiveFrom}::date, ${approval.approvedBy},
+                     ${approval.approvedByUserId ?? null}::uuid, ${approval.note}
+               where not exists (select 1 from corpus_version_dismissals
+                                  where version_id = ${approval.versionId})
+                 and not exists (select 1 from corpus_version_approvals
+                                  where version_id = ${approval.versionId})
+                 and not exists (select 1 from corpus_version_approvals
+                                  where source_id = ${approval.sourceId}
+                                    and effective_from >= ${approval.effectiveFrom}::date)
+                 and not exists (select 1 from corpus_source_retirements
+                                  where source_id = ${approval.sourceId}
+                                    and retired_from >= ${approval.effectiveFrom}::date)
+              returning version_id`,
+        ),
+      ),
+    findDismissal: async (versionId) => {
+      const [row] = await db
+        .select({
+          versionId: corpusVersionDismissals.versionId,
+          sourceId: corpusVersionDismissals.sourceId,
+          dismissedBy: corpusVersionDismissals.dismissedBy,
+          dismissedByUserId: corpusVersionDismissals.dismissedByUserId,
+          note: corpusVersionDismissals.note,
+        })
+        .from(corpusVersionDismissals)
+        .where(eq(corpusVersionDismissals.versionId, versionId));
+      return row ?? null;
+    },
+    saveDismissal: (dismissal) =>
+      decide(dismissal.sourceId, (tx) =>
+        stored(
+          tx,
+          sql`insert into corpus_version_dismissals
+                (version_id, source_id, dismissed_by, dismissed_by_user_id, note)
+              select ${dismissal.versionId}::uuid, ${dismissal.sourceId}::uuid,
+                     ${dismissal.dismissedBy}, ${dismissal.dismissedByUserId}::uuid, ${dismissal.note}
+               where not exists (select 1 from corpus_version_approvals
+                                  where version_id = ${dismissal.versionId})
+                 and not exists (select 1 from corpus_version_dismissals
+                                  where version_id = ${dismissal.versionId})
+              returning version_id`,
+        ),
+      ),
     listCandidates: async () => {
       const rows = await db.execute<CandidateRow>(
         sql`select v.id as "versionId", s.code as "sourceCode", s.title as "sourceTitle",
@@ -220,6 +332,7 @@ export function createDrizzleCorpusRepository(db: Database): CorpusRepository {
               from corpus_versions v
               join corpus_sources s on s.id = v.source_id
              where not exists (select 1 from corpus_version_approvals a where a.version_id = v.id)
+               and not exists (select 1 from corpus_version_dismissals d where d.version_id = v.id)
              order by v.created_at, s.code`,
         'objects',
       );
@@ -228,20 +341,40 @@ export function createDrizzleCorpusRepository(db: Database): CorpusRepository {
         retrievedAt: new Date(retrievedAt).toISOString(),
       }));
     },
-    listRetirements: async (sourceId) =>
-      db
+    listRetirements: async (sourceId) => {
+      const rows = await db
         .select({
           sourceId: corpusSourceRetirements.sourceId,
           retiredFrom: corpusSourceRetirements.retiredFrom,
           retiredBy: corpusSourceRetirements.retiredBy,
+          retiredByUserId: corpusSourceRetirements.retiredByUserId,
           note: corpusSourceRetirements.note,
         })
         .from(corpusSourceRetirements)
         .where(eq(corpusSourceRetirements.sourceId, sourceId))
-        .orderBy(corpusSourceRetirements.retiredFrom),
-    saveRetirement: async (retirement) => {
-      await db.insert(corpusSourceRetirements).values(retirement);
+        .orderBy(corpusSourceRetirements.retiredFrom);
+      return rows.map(presentOnly);
     },
+    saveRetirement: (retirement) =>
+      decide(retirement.sourceId, (tx) =>
+        stored(
+          tx,
+          sql`insert into corpus_source_retirements
+                (source_id, retired_from, retired_by, retired_by_user_id, note)
+              select ${retirement.sourceId}::uuid, ${retirement.retiredFrom}::date,
+                     ${retirement.retiredBy}, ${retirement.retiredByUserId ?? null}::uuid,
+                     ${retirement.note}
+               where ${retirement.retiredFrom}::date >
+                     (select max(effective_from) from corpus_version_approvals
+                       where source_id = ${retirement.sourceId})
+                 and not exists (
+                       select 1 from corpus_source_retirements
+                        where source_id = ${retirement.sourceId}
+                          and retired_from > (select max(effective_from) from corpus_version_approvals
+                                               where source_id = ${retirement.sourceId}))
+              returning source_id`,
+        ),
+      ),
     // Retired on asOf: the last event on or before asOf is a retirement (retirement.ts).
     retiredAt: async ({ asOf }) =>
       db.execute<RetiredRow>(

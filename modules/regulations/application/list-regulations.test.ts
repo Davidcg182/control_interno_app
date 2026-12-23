@@ -1,3 +1,4 @@
+import { newId } from '@app/kernel/id';
 import { describe, expect, it } from 'vitest';
 import { approveCorpusVersion } from './approve-corpus-version.ts';
 import { listAvailableRegulations } from './list-regulations.ts';
@@ -11,6 +12,7 @@ import {
   regulationText,
   testGuide,
   testGuideFile,
+  testOperator,
 } from './testing/index.ts';
 
 async function setup() {
@@ -23,14 +25,15 @@ async function setup() {
     await approveCorpusVersion(regulations.deps, {
       versionId: versions[name] ?? '',
       effectiveFrom: '2026-12-09',
-      approvedBy: 'Operador',
+      actor: testOperator,
       note: 'Carga inicial',
     });
   }
   await retireCorpusSource(regulations.deps, {
     code: 'LEY-87-1993',
     retiredFrom: '2027-01-01',
-    retiredBy: 'Operador',
+    actor: testOperator,
+    retirementId: newId(),
     note: 'Derogada',
   });
   return regulations;
@@ -69,7 +72,11 @@ describe('listAvailableRegulations', () => {
 
   it('lists an approved guide as kind guide, from its effective date', async () => {
     const regulations = await setup();
-    await addCorpusSource(regulations.deps, testGuide);
+    await addCorpusSource(regulations.deps, {
+      actor: testOperator,
+      sourceId: newId(),
+      ...testGuide,
+    });
     const ingested = await ingestCorpusFile(regulations.deps, {
       code: testGuide.code,
       ...testGuideFile,
@@ -79,7 +86,7 @@ describe('listAvailableRegulations', () => {
     await approveCorpusVersion(regulations.deps, {
       versionId: ingested.value.versionId,
       effectiveFrom: '2026-07-01',
-      approvedBy: 'Operador',
+      actor: testOperator,
       note: 'Versión 5',
     });
 

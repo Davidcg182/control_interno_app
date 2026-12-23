@@ -1,5 +1,6 @@
 import { err, ok, type Result } from '@app/kernel/result';
 import { isCalendarDate } from './calendar-date.ts';
+import { isNote, isSignature } from './signature.ts';
 
 // A source that stops applying from a date: nothing is deleted, so the reports issued before it
 // still find what they cited. A later approval or registration makes the source effective again.
@@ -7,6 +8,8 @@ export interface Retirement {
   readonly sourceId: string;
   readonly retiredFrom: string;
   readonly retiredBy: string;
+  // Missing in the entity documents and in what was signed before the operator had an account.
+  readonly retiredByUserId?: string;
   readonly note: string;
 }
 
@@ -57,9 +60,9 @@ export function checkRetirement(
 ): Result<RetirementCheck, RetirementError> {
   if (!isCalendarDate(requested.retiredFrom)) return err('invalid_retired_from');
   const retiredBy = requested.retiredBy.trim();
-  if (retiredBy.length < 1 || retiredBy.length > 100) return err('invalid_retired_by');
+  if (!isSignature(retiredBy)) return err('invalid_retired_by');
   const note = requested.note.trim();
-  if (note.length < 1 || note.length > 500) return err('invalid_note');
+  if (!isNote(note)) return err('invalid_note');
   if (entries.length === 0) return err('nothing_to_retire');
   const lastEntry = entries.reduce((max, e) => (e.effectiveFrom > max ? e.effectiveFrom : max), '');
   const lastRetirement = retirements.reduce<Retirement | undefined>(
