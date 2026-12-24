@@ -105,6 +105,31 @@ describe('Drizzle regulation ingestion repository', () => {
     expect(await ingestions.latestBySource(entityId)).toEqual([latest]);
   });
 
+  it('keeps the scope asked for, also the whole norm, and the articles that were missing (CA9)', async () => {
+    const entityId = newEntityId();
+    const source = await plantSource();
+    const scoped = running(entityId, source.id, { articlePrefixes: ['2.2.5', '2.2.6'] });
+    await ingestions.start(scoped);
+
+    await ingestions.finish(entityId, scoped.id, {
+      status: 'failed',
+      failure: 'no_articles_in_scope',
+      missingArticles: ['2.2.6'],
+      finishedAt,
+    });
+
+    expect(await ingestions.find(entityId, scoped.id)).toEqual({
+      ...scoped,
+      status: 'failed',
+      failure: 'no_articles_in_scope',
+      missingArticles: ['2.2.6'],
+      finishedAt,
+    });
+    const whole = running(entityId, source.id, { articlePrefixes: [] });
+    await ingestions.start(whole);
+    expect(await ingestions.find(entityId, whole.id)).toEqual(whole);
+  });
+
   it('hides an ingestion from another entity, also without a filter (RLS)', async () => {
     const [entityId, stranger] = [newEntityId(), newEntityId()];
     const source = await plantSource();

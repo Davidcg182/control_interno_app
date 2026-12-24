@@ -11,6 +11,7 @@ import {
   auditRegulationsOf,
   composeAudits,
   composePlatform,
+  composeRegulationRequests,
   composeReminders,
   composeRegulationSearch,
   noEmbeddingModel,
@@ -44,7 +45,7 @@ const app = buildApp({
   accessPolicy: platform.accessPolicy,
   team: platform,
   operator: platform,
-  regulations: corpus.administration,
+  regulations: { ...corpus.administration, ...composeRegulationRequests(db, platform) },
   audits,
   reminders: composeReminders(db, audits, noMail),
 });
@@ -202,7 +203,7 @@ describe('invitations over the real composition root', () => {
     expect([actor.entityId, actor.displayName, actor.modules]).toEqual([
       tenant.value.entityId,
       'Marta',
-      ['audits', 'platform'],
+      ['audits', 'platform', 'regulations'],
     ]);
     expect(roles.map((role) => role.name)).toEqual(['Jefe de Control', 'Auditor', 'Auxiliar']);
     expect(invited.statusCode).toBe(201);

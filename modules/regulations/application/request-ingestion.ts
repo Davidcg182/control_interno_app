@@ -1,4 +1,5 @@
 import { err, ok, type Result } from '@app/kernel/result';
+import { normalizeArticlePrefixes } from '../domain/article-scope.ts';
 import { checkFileVersion, type FileVersionError, rawObjectKey } from '../domain/corpus-version.ts';
 import {
   type IngestionFile,
@@ -23,6 +24,8 @@ export interface RequestIngestionInput {
   code: string;
   // Only a guide brings its file; a law or decree is downloaded from its URL.
   file?: { officialVersion: string; sourceFile: string; bytes: Uint8Array };
+  // Only of a law or decree. Without it, the source keeps the scope it has.
+  articlePrefixes?: readonly string[];
   correlationId?: string;
 }
 
@@ -50,6 +53,7 @@ export async function requestIngestion(
     | 'source_needs_file'
     | 'source_needs_url'
     | 'not_a_pdf'
+    | 'invalid_article_prefix'
     | 'ingestion_in_progress'
   >
 > {
@@ -57,6 +61,9 @@ export async function requestIngestion(
   if (!deps.policy.can(actor, 'regulations:version:ingest')) return err('forbidden');
   const source = await deps.corpus.findSource(input.code);
   if (!source) return err('source_not_found');
+  const scope = input.articlePrefixes && normalizeArticlePrefixes(input.articlePrefixes);
+  if (scope && !scope.ok) return scope;
+  if (scope && source.kind === 'guide') return err('invalid_article_prefix');
   if (source.kind === 'guide' && !input.file) return err('source_needs_file');
   if (source.kind !== 'guide' && input.file) return err('source_needs_url');
   const file = input.file ? await keepFile(deps, source.code, input.file) : ok(undefined);
@@ -70,6 +77,7 @@ export async function requestIngestion(
     requestedBy: actor.userId,
     startedAt: deps.now().toISOString(),
     ...(file.value ? { file: file.value } : {}),
+    ...(scope ? { articlePrefixes: scope.value } : {}),
   });
   if (!started) return err('ingestion_in_progress');
 

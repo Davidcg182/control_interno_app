@@ -46,6 +46,15 @@ export {
   ingestionStatuses,
   type RegulationIngestion,
 } from '../domain/regulation-ingestion.ts';
+export {
+  type PendingRegulationRequest,
+  type RegulationRequest,
+  type RegulationRequestKind,
+  regulationRequestKinds,
+  type RegulationRequestStatus,
+  regulationRequestStatuses,
+  type RequestClosure,
+} from '../domain/regulation-request.ts';
 export type { Retirement } from '../domain/retirement.ts';
 export {
   type ComparedUnit,
@@ -63,12 +72,18 @@ export {
 } from '../domain/regulation-text.ts';
 export { addCorpusSource, type AddCorpusSourceInput } from './add-corpus-source.ts';
 export { approveCorpusVersion, type ApproveCorpusVersionInput } from './approve-corpus-version.ts';
+export { cancelRegulationRequest } from './cancel-regulation-request.ts';
 export { compareCorpusVersion, type CorpusVersionComparison } from './compare-corpus-version.ts';
 export {
   type CorpusSourceOverview,
   type CorpusSourceState,
   getCorpusOverview,
 } from './corpus-overview.ts';
+export {
+  createRegulationRequest,
+  type CreateRegulationRequestInput,
+  type RequestedChange,
+} from './create-regulation-request.ts';
 export { dismissCorpusVersion, type DismissCorpusVersionInput } from './dismiss-corpus-version.ts';
 export {
   ingestCorpusFile,
@@ -82,6 +97,13 @@ export {
   type IngestOutcome,
   type IngestResult,
 } from './ingest-corpus-source.ts';
+export {
+  type EntityRegulationRequest,
+  listPendingRegulationRequests,
+  listRegulationRequests,
+  type PendingRequestOverview,
+} from './list-regulation-requests.ts';
+export { listRegulationsInForce, type RegulationInForce } from './list-regulations-in-force.ts';
 export { listAvailableRegulations, type RegulationSummary } from './list-regulations.ts';
 export {
   registerEntityDocument,
@@ -95,6 +117,11 @@ export {
   type RequestIngestionInput,
 } from './request-ingestion.ts';
 export { runIngestion, type RunIngestionDeps } from './run-ingestion.ts';
+export {
+  reactivateCorpusSource,
+  type ReactivateCorpusSourceInput,
+} from './reactivate-corpus-source.ts';
+export { resolveRegulationRequest } from './resolve-regulation-request.ts';
 export { retireCorpusSource, type RetireCorpusSourceInput } from './retire-corpus-source.ts';
 export { retireEntityDocument, type RetireEntityDocumentInput } from './retire-entity-document.ts';
 export type {
@@ -105,6 +132,7 @@ export type {
   DocumentLayout,
   DocumentLayoutReader,
   DocumentReadFailure,
+  EffectiveSource,
   EmbeddingInput,
   EmbeddingModel,
   EntityDocumentRepository,
@@ -119,9 +147,11 @@ export type {
   RawSourceStore,
   RegulationIngestionRepository,
   RegulationParser,
+  RegulationRequestRepository,
   RegulationsAccessPolicy,
   RegulationsActivity,
   RegulationsActivityLog,
+  RegulationsEntityNames,
   RetiredSource,
   RetrievedChunk,
   SourceFetcher,

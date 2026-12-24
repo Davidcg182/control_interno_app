@@ -44,8 +44,11 @@ async function ingest(deps: RunIngestionDeps, ingestion: RegulationIngestion) {
   const source = (await deps.corpus.listSources()).find((s) => s.id === ingestion.sourceId);
   if (!source) throw new Error('The source of the ingestion does not exist');
   const signal = timeLeft(ingestion, deps.now());
-  const { file } = ingestion;
-  if (!file) return ingestCorpusSource(deps, { code: source.code }, signal);
+  const { file, articlePrefixes } = ingestion;
+  if (!file) {
+    const input = { code: source.code, ...(articlePrefixes ? { articlePrefixes } : {}) };
+    return ingestCorpusSource(deps, input, signal);
+  }
   const bytes = await deps.rawSources.get(file.rawObjectKey);
   if (!bytes) throw new Error('The stored file of the ingestion does not exist');
   return ingestCorpusFile(deps, { code: source.code, ...file, bytes }, signal);
@@ -63,7 +66,11 @@ function resultOf(result: IngestResult | IngestCorpusFileResult): ResultWithoutD
     return { status: result.value.status, versionId: result.value.versionId };
   }
   const reason = 'failure' in result ? `${stepOf[result.error]}_${result.failure}` : result.error;
-  return { status: 'failed', failure: isFailure(reason) ? reason : 'unexpected' };
+  return {
+    status: 'failed',
+    failure: isFailure(reason) ? reason : 'unexpected',
+    ...('missingArticles' in result ? { missingArticles: result.missingArticles } : {}),
+  };
 }
 
 const isFailure = (reason: string): reason is IngestionFailure =>

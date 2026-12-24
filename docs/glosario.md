@@ -14,7 +14,7 @@ Los valores de enumeraciones van en `snake_case`; los tipos y clases en `PascalC
 | Entidad (alcaldía, inquilino) | `Entity`, `entity_id` | Llave de aislamiento y de RLS |
 | Usuario | `User` | La llave no es el correo |
 | Identidad externa vinculada | `ExternalIdentity` | Proveedor + sujeto OIDC |
-| Módulo | `Module` | Claves: `audits`, `regulations` (corpus normativo; la pantalla «Normas», hoy solo del operador), `platform` (la pantalla «Equipo») y `operator` (la pantalla «Entidades», solo en la entidad interna). Las de módulos futuros se deciden al crearlos. `contracts` está ocupado: es la carpeta de los esquemas de la API de cada módulo (sugerencia para Contratación: `procurement`) |
+| Módulo | `Module` | Claves: `audits`, `regulations` (corpus normativo; la pantalla «Normas», del operador y del Jefe), `platform` (la pantalla «Equipo») y `operator` (la pantalla «Entidades», solo en la entidad interna). Las de módulos futuros se deciden al crearlos. `contracts` está ocupado: es la carpeta de los esquemas de la API de cada módulo (sugerencia para Contratación: `procurement`) |
 | Capacidad | `Capability` | Formato `<module>:<resource>:<action>`; ver un módulo es `<module>:access` |
 | Rol | `Role` | Dato por entidad; agrupa capacidades |
 | Asignación de un rol a un usuario | `RoleAssignment` (tabla `user_roles`) | Usuario + rol de la misma entidad |
@@ -223,23 +223,32 @@ Por qué y cómo se usan: `modules/regulations/README.md`.
 | Fuente oficial de una norma | `CorpusSource` (tabla `corpus_sources`) | Código (`LEY-87-1993`, `DEC-1083-2015`), título, tipo, URL oficial (https), alcance y decreto en el que se compila |
 | Tipo de norma | `CorpusSourceKind`: `law`, `decree`, `guide` | `guide`: una guía nacional que entra por archivo PDF, no por URL (código `GUIA-…`) |
 | Guía del DAFP | `GUIA-AUD-DAFP` | Guía para la gestión estratégica de la auditoría interna (v5, julio de 2026); se elige por auditoría como una norma |
-| Alcance por prefijo de artículo | `articlePrefixes` (`article_prefixes`) | Solo entran los artículos que empiezan así (`2.2.21.`); vacío = todos |
+| Alcance por prefijo de artículo | `articlePrefixes` (`article_prefixes`) | Título, capítulo o artículo, sin punto final: `2.2.5` cubre `2.2.5` y lo que empiece por `2.2.5.`; vacío = la norma completa. Es de cada versión (`corpus_versions`, nulo = el de la fuente); el de la fuente es el inicial |
 | Decreto en el que se compila | `compilesInto` (`compiles_into`) | Código de otra fuente: los segmentos que la modifican se guardan como redirección, sin vector |
-| Versión del texto de una fuente | `CorpusVersion` (tabla `corpus_versions`) | Inmutable; una sola viva (sin descartar) por fuente y `contentSha256`. Sin aprobación ni descarte es candidata |
+| Versión del texto de una fuente | `CorpusVersion` (tabla `corpus_versions`) | Inmutable; el mismo texto con el mismo alcance que la última aprobada o que una candidata viva es «sin cambios». Sin aprobación ni descarte es candidata |
 | *Hash* del texto normalizado / del original | `contentSha256`, `rawSha256` | El primero detecta el cambio; el segundo identifica la copia del original |
 | Copia del original | `rawObjectKey` | `regulations/<code>/<rawSha256>.html` (`.pdf` para una guía) en el almacenamiento de objetos |
 | Versión oficial, archivo y páginas de una guía | `officialVersion`, `sourceFile`, `pageCount` (`corpus_versions`) | Solo de las fuentes que entran por archivo |
 | Fecha de consulta / de actualización del publicador | `retrievedAt`, `publisherUpdatedOn` |  |
-| Aprobación de una versión | `CorpusVersionApproval` (tabla `corpus_version_approvals`) | `effectiveFrom`, `approvedBy` (nombre), `approvedByUserId` (quien firma; las anteriores a F0-18 no lo tienen) y `note`; inmutable, una por versión |
+| Aprobación de una versión | `CorpusVersionApproval` (tabla `corpus_version_approvals`) | `effectiveFrom`, `approvedBy` (nombre), `approvedByUserId` (quien firma; las anteriores a F0-18 no lo tienen) y `note`; inmutable. Una por versión, más una por cada reactivación |
+| Reactivación de una norma retirada | `reactivateCorpusSource`, `checkReactivation` | Otra aprobación de la última versión aprobada, con fecha posterior al retiro; errores `not_retired`, `effective_from_not_after_current` |
 | Descarte de una versión candidata | `CorpusVersionDismissal` (tabla `corpus_version_dismissals`), `dismissCorpusVersion` | `dismissedBy`, `dismissedByUserId` y `note`; inmutable. El mismo texto se puede volver a cargar |
 | Carga de una versión | `RegulationIngestion` (tabla `regulation_ingestions`), `requestIngestion`, `runIngestion` | Corre en segundo plano. Es de la entidad del operador («Plataforma»), con RLS; no es corpus |
 | Estado de una carga | `IngestionStatus`: `running`, `created`, `unchanged`, `failed` | Una `running` por fuente |
-| Motivo de falla de una carga | `IngestionFailure` | `time_limit_exceeded` a los 10 min (`ingestionTimeLimitMs`); `interrupted` si se cortó (a los 15 min, `ingestionStaleAfterMs`, deja de bloquear la fuente) |
+| Motivo de falla de una carga | `IngestionFailure` | `time_limit_exceeded` a los 10 min (`ingestionTimeLimitMs`); `interrupted` si se cortó (a los 15 min, `ingestionStaleAfterMs`, deja de bloquear la fuente); `no_articles_in_scope` trae `missingArticles` (`missing_articles`), los que la norma no tiene |
 | Lanzar una carga | `IngestionLauncher` | Puerto; hoy en el proceso de la API (`createInProcessLauncher`), en el despliegue un Cloud Run Job |
 | Comparación de versiones | `compareVersions`, `compareCorpusVersion`; `added`, `changed`, `removed`, `same` | Por artículo, sección, preámbulo o cierre, frente a la última versión aprobada |
 | Estado del corpus por fuente | `getCorpusOverview`; `effective`, `scheduled`, `retired`, `none` | Lo que muestra la pantalla «Normas» |
-| Capacidades de las normas | `regulations:access`, `regulations:source:read`, `regulations:source:create`, `regulations:source:retire`, `regulations:version:ingest`, `regulations:version:approve`, `regulations:version:dismiss` | Catálogo `regulationsCatalog`, todas en `operatorOnly` |
-| Eventos de las normas | `regulations:source:added`, `regulations:source:retired` (sujeto `corpus_source`), `regulations:ingestion:requested` (`regulation_ingestion`), `regulations:version:approved`, `regulations:version:dismissed` (`corpus_version`) | En la bitácora de la entidad interna |
+| Capacidades de las normas | Del Jefe: `regulations:access`, `regulations:request:create`, `regulations:request:read`. Del operador: `regulations:access`, `regulations:source:read`, `regulations:source:create`, `regulations:source:retire`, `regulations:source:reactivate`, `regulations:version:ingest`, `regulations:version:approve`, `regulations:version:dismiss`, `regulations:request:resolve` | Catálogo `regulationsCatalog`; las del operador, menos `regulations:access`, en `operatorOnly` |
+| Eventos de las normas | `regulations:source:added`, `regulations:source:retired`, `regulations:source:reactivated` (sujeto `corpus_source`), `regulations:ingestion:requested` (`regulation_ingestion`), `regulations:version:approved`, `regulations:version:dismissed` (`corpus_version`), `regulations:request:fulfilled`, `regulations:request:rejected` (`regulation_request`) | En la bitácora de la entidad interna |
+| Eventos de las solicitudes en la entidad | `regulations:request:created`, `regulations:request:cancelled` (`regulation_request`) | En la bitácora de la entidad del Jefe |
+| Solicitud de una norma | `RegulationRequest` (tabla `regulation_requests`), `createRegulationRequest`, `cancelRegulationRequest`, `listRegulationRequests`, `listPendingRegulationRequests`, `resolveRegulationRequest` | Lo que el Jefe pide al operador; de su entidad, con RLS |
+| Tipo de solicitud | `RegulationRequestKind`: `include`, `change`, `remove` | Incluir una norma nueva, cambiar sus artículos cargados o eliminarla |
+| Estado de una solicitud | `RegulationRequestStatus`: `pending`, `fulfilled`, `rejected`, `cancelled` | Se cierra una sola vez: el operador la atiende o la rechaza con respuesta, o el Jefe la anula |
+| Cierre de una solicitud | `closureId`, `closedBy`, `closedAt`, `response`; error `request_closed` | `closureId` es el id de su entrada en la bitácora |
+| Normas vigentes del Jefe | `listRegulationsInForce` | Título, alcance, enlace y desde cuándo rigen; sin nombres ni notas del operador |
+| Vectores que faltan | `embedMissing`, `CorpusRepository.findEmbeddings` | Reutiliza los de la misma norma con igual encabezado, cuerpo y modelo |
+| Nombres de entidades vistos por Normas | `RegulationsEntityNames` | Puerto del módulo; la raíz lo conecta a la fachada de `platform` (`entityNames`) |
 | Quién actúa, bitácora y política vistas por Normas | `RegulationsActor`, `RegulationsActivityLog`, `RegulationsAccessPolicy` | Puertos del módulo; la raíz los conecta a `platform` |
 | Fecha de la consulta | `asOf` | `YYYY-MM-DD`; por defecto, hoy en Colombia |
 | Texto analizado de una norma | `RegulationText` | Preámbulo, artículos con segmentos y párrafos (`literal`, `numeral`), cierre |
@@ -260,8 +269,8 @@ Por qué y cómo se usan: `modules/regulations/README.md`.
 | Fragmentar una guía | `chunkGuide` | Por título (tamaño de letra y forma del bloque) y una tabla por fragmento (`… › Tabla N`) |
 | Aviso de revisión manual | `manual_review` | Lo que `watch` informa de una guía: no se descarga, el operador revisa la URL y compara con la versión cargada |
 | Lector etiquetado | `createPdfjsTaggedLayoutReader`, `readPdfLayout(…, { tables: true })` | Lee las filas de las tablas por las etiquetas `TR`/`TD` del PDF; `LayoutLine.table` y `fontSize` |
-| Casos de uso del corpus | `addCorpusSource`, `ingestCorpusSource`, `ingestCorpusFile`, `watchCorpusSources`, `approveCorpusVersion`, `retireCorpusSource`, `searchCorpus` | Del operador, por la pantalla «Normas»; `watch` y `search`, por comando |
-| Retiro con fecha | `Retirement` (tablas `corpus_source_retirements`, `entity_document_retirements`) | `retiredFrom`, `retiredBy`, `retiredByUserId` (solo normas, desde F0-18) y `note`; desde esa fecha la fuente no sale en la búsqueda. Una aprobación o un registro posterior la reactiva |
+| Casos de uso del corpus | `addCorpusSource`, `ingestCorpusSource`, `ingestCorpusFile`, `watchCorpusSources`, `approveCorpusVersion`, `retireCorpusSource`, `reactivateCorpusSource`, `searchCorpus` | Del operador, por la pantalla «Normas»; `watch` y `search`, por comando |
+| Retiro con fecha | `Retirement` (tablas `corpus_source_retirements`, `entity_document_retirements`) | `retiredFrom`, `retiredBy`, `retiredByUserId` (solo normas, desde F0-18) y `note`; desde esa fecha la fuente no sale en la búsqueda. Una aprobación, una reactivación o un registro posterior la devuelve |
 | Lo vigente en una fecha | `effectiveAt` | Último evento (aprobación, registro o retiro) ≤ `asOf`; si es un retiro, nada. Reemplaza a `effectiveVersionAt` |
 | Normas disponibles | `listAvailableRegulations` | Códigos y títulos de las fuentes nacionales vigentes en `asOf` |
 | Documento de la entidad | `EntityDocument` (tabla `entity_documents`) | Procedimiento o Estatuto de una alcaldía: código (`PR-EM-01`, `EST-AUD-INT`), título y tipo; con `entity_id` y RLS |
@@ -302,7 +311,7 @@ Identificadores técnicos de `apps/web`. Cómo se usan: `apps/web/README.md`.
 | Página del módulo Auditorías | ruta `/audits` | La ruta de cada módulo es su clave; lista las auditorías del actor |
 | Nueva auditoría | ruta `/audits/new` | Formulario con el título |
 | Detalle de una auditoría | ruta `/audits/$auditId` | Título, tipo y papel del actor |
-| Normas | ruta `/regulations` | Fuentes del corpus, cargas y versiones por revisar (operador) |
+| Normas | ruta `/regulations` | Operador: fuentes del corpus, cargas, versiones por revisar y solicitudes. Jefe: normas vigentes y sus solicitudes |
 | Revisión de una versión | ruta `/regulations/versions/$versionId` | Comparación con la última aprobada; aprobar o descartar |
 | Registro de módulos de la web | `moduleRegistry`, `ModuleEntry` | Clave del módulo → etiqueta, ícono y ruta; una clave que la web no conoce se ignora |
 | Error de la API leído por la web | `ApiProblem` | `status`, `code` y `correlationId` del cuerpo RFC 9457 |

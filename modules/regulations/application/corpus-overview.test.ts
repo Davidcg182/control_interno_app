@@ -5,8 +5,11 @@ import { approveCorpusVersion } from './approve-corpus-version.ts';
 import { getCorpusOverview } from './corpus-overview.ts';
 import { dismissCorpusVersion } from './dismiss-corpus-version.ts';
 import { ingestCorpusFile } from './ingest-corpus-file.ts';
+import { ingestCorpusSource } from './ingest-corpus-source.ts';
+import { reactivateCorpusSource } from './reactivate-corpus-source.ts';
 import { requestIngestion } from './request-ingestion.ts';
 import { retireCorpusSource } from './retire-corpus-source.ts';
+import { runIngestion } from './run-ingestion.ts';
 import {
   guideLines,
   layoutBytes,
@@ -116,6 +119,75 @@ describe('getCorpusOverview', () => {
       retirements: [
         { retiredFrom: '2027-01-01', retiredBy: testOperator.displayName, note: 'Derogada' },
       ],
+    });
+  });
+
+  it('shows a reactivated norm in force again, with the same version twice in its history (CA13)', async () => {
+    const s = await setup();
+    await s.approve();
+    await retireCorpusSource(s.regulations.deps, {
+      actor: testOperator,
+      retirementId: newId(),
+      code: law,
+      retiredFrom: '2027-01-01',
+      note: 'Derogada',
+    });
+    await reactivateCorpusSource(s.regulations.deps, {
+      actor: testOperator,
+      reactivationId: newId(),
+      code: law,
+      effectiveFrom: '2027-03-01',
+      note: 'Se retiró por error',
+    });
+
+    expect((await s.law('2027-02-28'))?.state).toEqual({
+      status: 'retired',
+      retiredFrom: '2027-01-01',
+    });
+    expect(await s.law('2027-03-01')).toMatchObject({
+      state: { status: 'effective', versionId: s.versionId, effectiveFrom: '2027-03-01' },
+      approvals: [
+        { versionId: s.versionId, effectiveFrom: today, note: 'Carga inicial' },
+        { versionId: s.versionId, effectiveFrom: '2027-03-01', note: 'Se retiró por error' },
+      ],
+      retirements: [{ retiredFrom: '2027-01-01' }],
+    });
+  });
+
+  it('shows the scope of the last version nobody dismissed (CA8, CA12)', async () => {
+    const s = await setup();
+    await s.approve();
+    expect((await s.law())?.articlePrefixes).toEqual([]);
+
+    const narrower = await ingestCorpusSource(s.regulations.deps, {
+      code: law,
+      articlePrefixes: ['12'],
+    });
+    if (!narrower.ok) throw new Error(narrower.error);
+
+    expect((await s.law())?.articlePrefixes).toEqual(['12']);
+    await dismissCorpusVersion(s.regulations.deps, {
+      actor: testOperator,
+      versionId: narrower.value.versionId,
+      note: 'No',
+    });
+    expect((await s.law())?.articlePrefixes).toEqual([]);
+  });
+
+  it('names the articles the last ingestion did not find (CA9)', async () => {
+    const s = await setup();
+    const ingestionId = newId();
+    await requestIngestion(s.regulations.deps, {
+      actor: testOperator,
+      ingestionId,
+      code: law,
+      articlePrefixes: ['12', '99'],
+    });
+    await runIngestion(s.regulations.deps, { entityId: testOperator.entityId, ingestionId });
+
+    expect((await s.law())?.lastIngestion).toMatchObject({
+      failure: 'no_articles_in_scope',
+      missingArticles: ['99'],
     });
   });
 

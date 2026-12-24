@@ -2,6 +2,7 @@ import { newId } from '@app/kernel/id';
 import { describe, expect, it } from 'vitest';
 import { addCorpusSource } from './add-corpus-source.ts';
 import { ingestCorpusFile } from './ingest-corpus-file.ts';
+import { ingestCorpusSource } from './ingest-corpus-source.ts';
 import {
   guideLines,
   layoutBytes,
@@ -32,6 +33,22 @@ describe('watchCorpusSources', () => {
       { code: 'DEC-648-2017', status: 'created', versionId: expect.any(String) as unknown },
     ]);
     expect(regulations.store.versions).toHaveLength(4);
+  });
+
+  it('keeps the scope of the last version of each source (CA12)', async () => {
+    const { regulations } = await plantCandidates({
+      ley87: regulationText({ '5': ['Campo.'], '12': ['Funciones.'] }),
+    });
+    const { code, url } = testSources.ley87;
+    const scoped = await ingestCorpusSource(regulations.deps, { code, articlePrefixes: ['5'] });
+    if (!scoped.ok) throw new Error(scoped.error);
+
+    const [same] = await watchCorpusSources(regulations.deps);
+    regulations.serve(url, regulationText({ '5': ['Campo nuevo.'], '12': ['Funciones.'] }));
+    await watchCorpusSources(regulations.deps);
+
+    expect(same).toEqual({ code, status: 'unchanged', versionId: scoped.value.versionId });
+    expect(regulations.store.versions.at(-1)?.articlePrefixes).toEqual(['5']);
   });
 
   it('reports a guide for manual review with its URL and last version, without downloading it', async () => {

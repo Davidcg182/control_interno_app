@@ -7,6 +7,7 @@ import {
   composeCorpusAdministration,
   composeCorpusOutbound,
   composePlatform,
+  composeRegulationRequests,
   composeRegulationSearch,
   composeReminders,
   noEmbeddingModel,
@@ -46,7 +47,7 @@ const app = buildApp({
   accessPolicy: platform.accessPolicy,
   team: platform,
   operator: platform,
-  regulations: corpus,
+  regulations: { ...corpus, ...composeRegulationRequests(db, platform) },
   audits,
   reminders: composeReminders(db, audits, mail),
 });

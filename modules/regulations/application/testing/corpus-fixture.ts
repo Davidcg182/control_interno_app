@@ -19,7 +19,7 @@ export const testSources = {
     title: 'Decreto 1083 de 2015',
     kind: 'decree',
     url: `${normogram}/decreto_1083_2015.htm`,
-    articlePrefixes: ['2.2.21.', '2.2.22.', '2.2.23.'],
+    articlePrefixes: ['2.2.21'],
   },
   dec648: {
     code: 'DEC-648-2017',

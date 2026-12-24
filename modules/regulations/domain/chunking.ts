@@ -1,3 +1,4 @@
+import { coversArticle } from './article-scope.ts';
 import { type CorpusLocator, documentName } from './citation.ts';
 import type { RegulationArticle, RegulationParagraph, RegulationText } from './regulation-text.ts';
 
@@ -171,8 +172,7 @@ function chunkArticle(source: ChunkingSource, article: RegulationArticle): Draft
 
 export function chunkRegulation(source: ChunkingSource, text: RegulationText): CorpusChunk[] {
   const inScope = (article: RegulationArticle) =>
-    source.articlePrefixes.length === 0 ||
-    source.articlePrefixes.some((prefix) => article.number.startsWith(prefix));
+    coversArticle(source.articlePrefixes, article.number);
   const section = (
     section: 'preamble' | 'closing',
     paragraphs: readonly RegulationParagraph[],

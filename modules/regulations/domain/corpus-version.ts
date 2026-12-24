@@ -1,4 +1,5 @@
 import { err, ok, type Result } from '@app/kernel/result';
+import type { ArticlePrefixes } from './article-scope.ts';
 import { isCalendarDate } from './calendar-date.ts';
 import { isNote, isSignature } from './signature.ts';
 
@@ -13,6 +14,8 @@ export interface CorpusVersion {
   readonly retrievedAt: string;
   readonly publisherUpdatedOn?: string;
   readonly articleCount: number;
+  // The scope it was loaded with, which may differ from its source's.
+  readonly articlePrefixes: ArticlePrefixes;
   // Only a source loaded from a file (a guide): the version printed on it, its name and pages.
   readonly officialVersion?: string;
   readonly sourceFile?: string;
@@ -67,6 +70,14 @@ export function checkFileVersion(input: {
   return ok({ officialVersion, sourceFile });
 }
 
+export const latestApproval = (
+  approvals: readonly CorpusVersionApproval[],
+): CorpusVersionApproval | undefined =>
+  approvals.reduce<CorpusVersionApproval | undefined>(
+    (last, a) => (!last || a.effectiveFrom > last.effectiveFrom ? a : last),
+    undefined,
+  );
+
 export type ApprovalCheck =
   | { status: 'new'; approval: CorpusVersionApproval }
   | { status: 'repeated'; approval: CorpusVersionApproval };
@@ -101,6 +112,45 @@ export function checkApproval(
     return err('effective_from_not_after_current');
   }
   return ok({ status: 'new', approval: { ...requested, approvedBy, note } });
+}
+
+export type ReactivationError =
+  | 'invalid_effective_date'
+  | 'invalid_approved_by'
+  | 'invalid_note'
+  | 'not_retired'
+  | 'effective_from_not_after_current';
+
+// A retired source comes back with another approval of its last approved version, after the
+// retirement: the history keeps both facts. Repeating it returns the one stored.
+export function checkReactivation(
+  history: {
+    readonly approvals: readonly CorpusVersionApproval[];
+    readonly retirements: readonly { readonly retiredFrom: string }[];
+  },
+  requested: Omit<CorpusVersionApproval, 'versionId'>,
+): Result<ApprovalCheck, ReactivationError> {
+  if (!isCalendarDate(requested.effectiveFrom)) return err('invalid_effective_date');
+  const approvedBy = requested.approvedBy.trim();
+  if (!isSignature(approvedBy)) return err('invalid_approved_by');
+  const note = requested.note.trim();
+  if (!isNote(note)) return err('invalid_note');
+  const last = latestApproval(history.approvals);
+  const retiredFrom = history.retirements.reduce(
+    (max, r) => (r.retiredFrom > max ? r.retiredFrom : max),
+    '',
+  );
+  if (!last) return err('not_retired');
+  if (last.effectiveFrom > retiredFrom) {
+    const isReactivation =
+      history.approvals.filter((a) => a.versionId === last.versionId).length > 1;
+    return isReactivation && last.effectiveFrom === requested.effectiveFrom
+      ? ok({ status: 'repeated', approval: last })
+      : err('not_retired');
+  }
+  if (requested.effectiveFrom <= retiredFrom) return err('effective_from_not_after_current');
+  const { versionId } = last;
+  return ok({ status: 'new', approval: { ...requested, versionId, approvedBy, note } });
 }
 
 export type DismissalError = 'invalid_note' | 'already_approved';

@@ -58,7 +58,7 @@ describe('addCorpusSource', () => {
         title: 'Decreto 1083 de 2015',
         kind: 'decree',
         url: dec1083.url,
-        articlePrefixes: ['2.2.21.', '2.2.22.', '2.2.23.'],
+        articlePrefixes: ['2.2.21', '2.2.22', '2.2.23'],
       },
     ]);
   });
@@ -138,7 +138,7 @@ describe('addCorpusSource', () => {
     ['invalid_url', { url: 'http://cancilleria.gov.co/ley.htm' }],
     ['invalid_url', { url: 'no es una URL' }],
     ['source_host_not_allowed', { url: 'https://example.com/ley.htm' }],
-    ['invalid_article_prefix', { articlePrefixes: ['2.2.21'] }],
+    ['invalid_article_prefix', { articlePrefixes: ['art. 12'] }],
     ['invalid_compiles_into', { compilesInto: 'LEY-87-1993' }],
   ] as const)('rejects %s without storing', async (error, overrides) => {
     const { regulations, add } = setup();

@@ -76,14 +76,14 @@ Cloudflare 524; Cloud Run (*billing settings*, *quotas*); Fastify (`ContentTypeP
 - **Cargar una norma muy larga completa** (como el 1083) exige la capa de pago de Gemini y volver a medir el tope de
   10 min. Mientras tanto se carga por artículos. Con la cuota del día agotada, la pantalla dice "Intenta en unos
   minutos", aunque haya que esperar al día siguiente.
-- **Un retiro no se revierte con el mismo texto:** cargarlo otra vez responde "sin cambios". La pantalla lo advierte;
-  reactivar va en F0-17.
+- **Un retiro no se revierte con el mismo texto:** cargarlo otra vez responde "sin cambios". Resuelto en F0-17 con
+  "Reactivar" (`022-F0-17-solicitudes-alcance-normas.md`).
 - **Aprobar una norma puede mover el umbral de "sin fuente".** La calibración sigue siendo un comando del equipo.
 - **Despliegue:** adaptador de `IngestionLauncher` con Cloud Run Jobs, `regulations:watch` programado y correo al
   operador.
 - **Alcance del Decreto 1083:** los tres títulos cargados dicen cómo se hace el control interno, pero auditar Talento
   Humano puede exigir otros (nombramientos, 2.2.5; evaluación del desempeño, 2.2.8), que hoy responden "sin fuente". Falta
   preguntar a la oficina qué artículos cita. El alcance de una
-  norma registrada no se edita: ampliarlo, y que el Jefe lo pida por artículos, va en F0-17.
+  norma registrada no se editaba: F0-17 permite cambiarlo y que el Jefe lo pida por artículos.
 - La copia de un PDF rechazado después de guardarse queda huérfana en el almacenamiento.
-- **F0-17:** libera de `operatorOnly` las capacidades `regulations:*` del Jefe.
+- **F0-17** liberó de `operatorOnly` las capacidades del Jefe.

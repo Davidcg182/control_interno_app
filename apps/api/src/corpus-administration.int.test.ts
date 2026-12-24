@@ -4,6 +4,7 @@ import { ok } from '@app/kernel/result';
 import type { FetchedSource, SourceFetcher } from '@app/regulations/application';
 import { testObjectStorage } from '@app/storage/testing';
 import { afterAll, describe, expect, it } from 'vitest';
+import { composeRegulationSearch } from './composition-root.ts';
 import { corpusPlanter, wordEmbedder } from './testing/plant-corpus.ts';
 
 const { db, close } = runtimeDatabase();
@@ -24,10 +25,15 @@ const newLaw = (() => {
   };
 })();
 
-const pageOf = (text: string): FetchedSource => ({
+const pageOf = (...articles: string[]): FetchedSource => ({
   bytes: Uint8Array.from(
     `<html><body><!--Inicio documento-->
-<p><a class="bookmarkaj" name="1">ART&Iacute;CULO 1o. FUNCIONES.</A> ${text}</p>
+${articles
+  .map((text, i) => {
+    const number = String(i + 1);
+    return `<p><a class="bookmarkaj" name="${number}">ART&Iacute;CULO ${number}o. FUNCIONES.</A> ${text}</p>`;
+  })
+  .join('\n')}
 <!--Fin documento--></body></html>`,
     (c) => c.charCodeAt(0),
   ),
@@ -41,6 +47,13 @@ async function setup(fetch: SourceFetcher['fetch']) {
     embedder: wordEmbedder,
     fetcher: { isAllowed: () => true, fetch },
   });
+}
+
+const search = composeRegulationSearch(db, wordEmbedder);
+async function answerOf(query: string, code: string, asOf: string) {
+  const found = await search.searchCorpus({ query, documentCodes: [code], asOf });
+  if (!found.ok) throw new Error(found.error);
+  return found.value.outcome === 'source' ? 'source' : found.value.reason.code;
 }
 
 describe('corpus administration through the composition root', () => {
@@ -93,6 +106,62 @@ describe('corpus administration through the composition root', () => {
       candidates: [{ versionId: second.versionId }],
     });
     expect(corpus.ingestionErrors).toEqual([]);
+  });
+
+  it('reactivates a retired norm without loading it, and searches it on each date (CA13)', async () => {
+    let downloads = 0;
+    const corpus = await setup(() => {
+      downloads += 1;
+      return Promise.resolve(ok(pageOf('Evaluar el sistema.')));
+    });
+    const { administration, actor } = corpus;
+    const law = newLaw();
+    await corpus.add(law);
+    await corpus.approve((await corpus.load(law.code)).versionId, '2026-12-01');
+    await administration.retireCorpusSource({
+      actor,
+      retirementId: newId(),
+      code: law.code,
+      retiredFrom: '2026-12-05',
+      note: 'Derogada',
+    });
+
+    expect(
+      await administration.reactivateCorpusSource({
+        actor,
+        reactivationId: newId(),
+        code: law.code,
+        effectiveFrom: '2026-12-10',
+        note: 'Se retiró por error',
+      }),
+    ).toMatchObject({ ok: true });
+
+    const query = `Artículo 1 de la ${law.title}`;
+    expect(await answerOf(query, law.code, '2026-12-04')).toBe('source');
+    expect(await answerOf(query, law.code, '2026-12-09')).toBe('retired');
+    expect(await answerOf(query, law.code, '2026-12-10')).toBe('source');
+    expect(downloads).toBe(1);
+  });
+
+  it('changes the articles: the added one is searched only once approved (CA8, CA9)', async () => {
+    const corpus = await setup(() =>
+      Promise.resolve(ok(pageOf('Evaluar el sistema.', 'Nombrar al jefe.'))),
+    );
+    const law = newLaw();
+    await corpus.add({ ...law, articlePrefixes: ['1'] });
+    await corpus.approve((await corpus.load(law.code)).versionId, '2026-12-01');
+
+    const wider = await corpus.load(law.code, undefined, ['1', '2']);
+    const query = `Artículo 2 de la ${law.title}`;
+    expect(await answerOf(query, law.code, '2026-12-10')).toBe('missing_article');
+    await corpus.approve(wider.versionId, '2026-12-05');
+
+    expect(await answerOf(query, law.code, '2026-12-04')).toBe('missing_article');
+    expect(await answerOf(query, law.code, '2026-12-10')).toBe('source');
+    await expect(corpus.load(law.code, undefined, ['1', '7'])).rejects.toThrow(
+      'no_articles_in_scope',
+    );
+    expect((await corpus.sourceOf(law.code)).lastIngestion?.missingArticles).toEqual(['7']);
   });
 
   it('closes as interrupted what was loading when the API stops, and lets it be repeated (V4)', async () => {

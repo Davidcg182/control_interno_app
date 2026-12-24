@@ -36,6 +36,7 @@ import {
   linkExternalIdentity,
   listActiveMembers,
   listEntities,
+  listEntityNames,
   listReminderNotices,
   listTeam,
   type Mailer,
@@ -83,18 +84,26 @@ import {
 import {
   addCorpusSource,
   approveCorpusVersion,
+  cancelRegulationRequest,
   compareCorpusVersion,
   type CorpusRetrievalProfile,
   corpusRetrievalProfile,
+  createRegulationRequest,
   describeNoSource,
   dismissCorpusVersion,
   type EmbeddingModel,
   getCorpusOverview,
   type IngestionJob,
   listAvailableRegulations,
+  listPendingRegulationRequests,
+  listRegulationRequests,
+  listRegulationsInForce,
+  reactivateCorpusSource,
   registerEntityDocument,
   type RegulationsActivityLog,
+  type RegulationsEntityNames,
   requestIngestion,
+  resolveRegulationRequest,
   retireCorpusSource,
   retireEntityDocument,
   runIngestion,
@@ -107,6 +116,7 @@ import {
   createDrizzleCorpusRepository,
   createDrizzleEntityDocumentRepository,
   createDrizzleRegulationIngestionRepository,
+  createDrizzleRegulationRequestRepository,
   createGeminiEmbeddingModel,
   createHttpsSourceFetcher,
   createInProcessLauncher,
@@ -138,6 +148,9 @@ const headOfControlCapabilities = [
   'audits:audit:read_all',
   'audits:participant:assign_all',
   ...platformCatalog.capabilities,
+  'regulations:access',
+  'regulations:request:create',
+  'regulations:request:read',
 ];
 
 export const defaultRoles: readonly RoleTemplate[] = [
@@ -149,7 +162,11 @@ export const defaultRoles: readonly RoleTemplate[] = [
 // Apart from defaultRoles on purpose: no entity but the operators' own ever gets it.
 export const operatorRole: RoleTemplate = {
   name: 'Operador',
-  capabilities: [...operatorCatalog.capabilities, ...regulationsCatalog.capabilities],
+  capabilities: [
+    ...operatorCatalog.capabilities,
+    'regulations:access',
+    ...regulationsCatalog.operatorOnly,
+  ],
 };
 
 export interface MailSetup {
@@ -246,6 +263,7 @@ export function composePlatform(db: Database, mailSetup: MailSetup) {
       revokeHeadInvitation(teamDeps, input),
     listEntities: (input: InputOf<typeof listEntities>) =>
       listEntities({ entityDirectory, policy: accessPolicy, now }, input),
+    entityNames: (input: InputOf<typeof listEntityNames>) => listEntityNames({ entities }, input),
     ensureOperatorEntity: () => ensureOperatorEntity({ entities, catalogs, operatorRole }),
     inviteOperator: (input: InputOf<typeof inviteOperator>) =>
       inviteOperator({ ...teamDeps, operatorRole }, input),
@@ -436,6 +454,39 @@ export const regulationsActivityLogOf = (
   record: (entry) => platform.recordActivity(entry),
 });
 
+export const regulationsEntityNamesOf = (
+  platform: Pick<Platform, 'entityNames'>,
+): RegulationsEntityNames => ({
+  namesOf: (entityIds) => platform.entityNames({ entityIds }),
+});
+
+// What a head of control sees and asks, and what the operator answers: needs only the database.
+export function composeRegulationRequests(db: Database, platform: Platform) {
+  const deps = {
+    corpus: createDrizzleCorpusRepository(db),
+    requests: createDrizzleRegulationRequestRepository(db),
+    entityNames: regulationsEntityNamesOf(platform),
+    activityLog: regulationsActivityLogOf(platform),
+    policy: platform.accessPolicy,
+    now: () => new Date(),
+    today: todayIn(entityTimeZone),
+  };
+  return {
+    listRegulationsInForce: (input: InputOf<typeof listRegulationsInForce>) =>
+      listRegulationsInForce(deps, input),
+    createRegulationRequest: (input: InputOf<typeof createRegulationRequest>) =>
+      createRegulationRequest(deps, input),
+    cancelRegulationRequest: (input: InputOf<typeof cancelRegulationRequest>) =>
+      cancelRegulationRequest(deps, input),
+    listRegulationRequests: (input: InputOf<typeof listRegulationRequests>) =>
+      listRegulationRequests(deps, input),
+    listPendingRegulationRequests: (input: InputOf<typeof listPendingRegulationRequests>) =>
+      listPendingRegulationRequests(deps, input),
+    resolveRegulationRequest: (input: InputOf<typeof resolveRegulationRequest>) =>
+      resolveRegulationRequest(deps, input),
+  };
+}
+
 // The national corpus as the operator administers it from the screen.
 export function composeCorpusAdministration(
   db: Database,
@@ -477,6 +528,8 @@ export function composeCorpusAdministration(
       dismissCorpusVersion(deps, input),
     retireCorpusSource: (input: InputOf<typeof retireCorpusSource>) =>
       retireCorpusSource(deps, input),
+    reactivateCorpusSource: (input: InputOf<typeof reactivateCorpusSource>) =>
+      reactivateCorpusSource(deps, input),
     interruptIngestions: () => launcher.close(),
   };
 }

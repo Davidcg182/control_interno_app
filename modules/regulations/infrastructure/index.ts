@@ -2,6 +2,7 @@ export { createAvanceJuridicoParser } from './avance-juridico-parser.ts';
 export { createDrizzleCorpusRepository } from './drizzle-corpus-repository.ts';
 export { createDrizzleEntityDocumentRepository } from './drizzle-entity-document-repository.ts';
 export { createDrizzleRegulationIngestionRepository } from './drizzle-regulation-ingestion-repository.ts';
+export { createDrizzleRegulationRequestRepository } from './drizzle-regulation-request-repository.ts';
 export { createInProcessLauncher, type InProcessLauncher } from './in-process-launcher.ts';
 export { createPgvectorChunkRetriever } from './pgvector-chunk-retriever.ts';
 export { createGeminiEmbeddingModel } from './gemini-embedding-model.ts';

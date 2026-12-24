@@ -71,6 +71,22 @@ describe('runIngestion', () => {
     });
   });
 
+  it('loads the scope asked for, and says which articles the norm lacks (CA8, CA9)', async () => {
+    const { regulations, request, run, ingestion } = await setup();
+    regulations.serve(url, regulationText({ '5': ['Campo.'], '12': ['Funciones.'] }));
+    await run(await request({ articlePrefixes: ['5'] }));
+    expect(regulations.store.versions[0]?.articlePrefixes).toEqual(['5']);
+
+    const id = await request({ articlePrefixes: ['5', '99'] });
+    await run(id);
+
+    expect(ingestion(id)).toMatchObject({
+      status: 'failed',
+      failure: 'no_articles_in_scope',
+      missingArticles: ['99'],
+    });
+  });
+
   it('closes as unchanged when the text is the same', async () => {
     const { regulations, request, run, ingestion } = await setup();
     await run(await request());

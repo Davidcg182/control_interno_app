@@ -158,7 +158,7 @@ marcadores) en el almacenamiento de objetos y su esquema de campos, versión ofi
 - **Vigente** (`getEffectiveFormTemplateVersion`): la de mayor vigencia ≤ la fecha pedida, o nada.
 
 Hoy registra el operador con `pnpm form-template:register` (ver `apps/api/README.md`); la ruta HTTP
-con `platform:form_template:register` llega con F0-17.
+con `platform:form_template:register` llega con F0-21.
 
 ## Recordatorios
 

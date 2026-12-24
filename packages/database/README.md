@@ -90,12 +90,14 @@ Una migración a mano: `pnpm --filter @app/database exec drizzle-kit generate --
 Solo cuando la aplicación necesita leer algo antes de conocer la entidad o cruzar entidades (hoy,
 `resolve_external_identity` para el inicio de sesión, `resolve_session` para cada solicitud,
 `purge_expired_sessions` y `purge_idempotency_keys` para los trabajos de depuración,
-`list_due_reminders` para los avisos por correo y `list_entity_ids` para la lista del operador). Corren como su dueño (`app_owner`), que salta el
+`list_due_reminders` para los avisos por correo, `list_entity_ids` para la lista del operador y
+`list_pending_regulation_requests` para las solicitudes de normas que responde). Corren como su dueño (`app_owner`), que salta el
 RLS, así que se escriben acotadas y en una migración a mano:
 
 - Responden a una pregunta exacta y no listan (una pareja emisor + sujeto → una fila o ninguna),
   solo tocan lo que ya está vencido, o solo devuelven ids (`list_due_reminders`: entidad y
-  recordatorio de lo que avisa hoy; `list_entity_ids`: las 200 entidades más recientes; el resto se lee
+  recordatorio de lo que avisa hoy; `list_entity_ids`: las 200 entidades más recientes; `list_pending_regulation_requests`: entidad y
+  solicitud de las 200 pendientes más antiguas; el resto se lee
   dentro de cada entidad, con RLS).
 - `SET search_path = public, pg_temp` y nombres calificados (`public.users`).
 - `REVOKE ALL ON FUNCTION … FROM PUBLIC` y `GRANT EXECUTE … TO app_runtime` en la misma migración.

@@ -4,12 +4,18 @@ import {
   addedCorpusSourceSchema,
   type ApproveCorpusVersionRequestDto,
   approvedCorpusVersionSchema,
+  closedRegulationRequestSchema,
   corpusOverviewSchema,
   corpusVersionComparisonSchema,
   type DismissCorpusVersionRequestDto,
   dismissedCorpusVersionSchema,
   type GuideFileQueryDto,
+  type PendingRegulationRequestDto,
+  pendingRegulationRequestsSchema,
+  type ReactivateCorpusSourceRequestDto,
+  reactivatedCorpusSourceSchema,
   requestedIngestionSchema,
+  type ResolveRegulationRequestDto,
   type RetireCorpusSourceRequestDto,
   retiredCorpusSourceSchema,
 } from '@app/regulations/contracts';
@@ -30,6 +36,22 @@ export const regulationsQueryOptions = queryOptions({
       : false,
 });
 
+export const pendingRequestsQueryOptions = queryOptions({
+  queryKey: ['pending-regulation-requests'],
+  queryFn: () => getJson(`${root}/requests`, pendingRegulationRequestsSchema),
+  refetchOnWindowFocus: false,
+});
+
+export const resolveRequest = (
+  { entityId, id }: Pick<PendingRegulationRequestDto, 'entityId' | 'id'>,
+  resolution: ResolveRegulationRequestDto,
+) =>
+  putJson(
+    `${root}/requests/${encodeURIComponent(entityId)}/${encodeURIComponent(id)}/resolution`,
+    closedRegulationRequestSchema,
+    { body: resolution },
+  );
+
 const sourcePath = (code: string) => `${root}/sources/${encodeURIComponent(code)}`;
 const versionPath = (versionId: string) => `${root}/versions/${encodeURIComponent(versionId)}`;
 const withKey = (key: string) => ({ [idempotencyKeyHeader]: key });
@@ -47,8 +69,14 @@ export const addSource = (source: AddCorpusSourceRequestDto, idempotencyKey: str
     headers: withKey(idempotencyKey),
   });
 
-export const requestIngestion = (code: string, idempotencyKey: string) =>
+// Without articles, the source keeps the ones it has; an empty list is the whole norm.
+export const requestIngestion = (
+  code: string,
+  idempotencyKey: string,
+  articlePrefixes?: string[],
+) =>
   postJson(`${sourcePath(code)}/ingestions`, requestedIngestionSchema, {
+    ...(articlePrefixes ? { body: { articlePrefixes } } : {}),
     headers: withKey(idempotencyKey),
   });
 
@@ -72,6 +100,16 @@ export const retireSource = (
 ) =>
   postJson(`${sourcePath(code)}/retirements`, retiredCorpusSourceSchema, {
     body: retirement,
+    headers: withKey(idempotencyKey),
+  });
+
+export const reactivateSource = (
+  code: string,
+  reactivation: ReactivateCorpusSourceRequestDto,
+  idempotencyKey: string,
+) =>
+  postJson(`${sourcePath(code)}/reactivations`, reactivatedCorpusSourceSchema, {
+    body: reactivation,
     headers: withKey(idempotencyKey),
   });
 

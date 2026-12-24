@@ -63,7 +63,11 @@ describe('compareCorpusVersion', () => {
 
     const comparison = await s.compare(candidate);
 
-    expect(comparison.base).toEqual({ versionId: s.first, effectiveFrom: '2026-12-09' });
+    expect(comparison.base).toEqual({
+      versionId: s.first,
+      effectiveFrom: '2026-12-09',
+      articlePrefixes: [],
+    });
     expect(comparison.units.map((u) => u.change)).toEqual(['changed', 'same']);
     expect(comparison.units[0]?.before).toContain('Definición.');
   });
@@ -90,6 +94,33 @@ describe('compareCorpusVersion', () => {
       version: { status: 'approved' },
     });
     expect((await s.compare(s.first)).base).toBeUndefined();
+  });
+
+  it('shows as added and removed what the scope brought in and left out (CA8)', async () => {
+    const s = await setup();
+    const load = async (articlePrefixes: string[]) => {
+      const loaded = await ingestCorpusSource(s.regulations.deps, {
+        code: testSources.ley87.code,
+        articlePrefixes,
+      });
+      if (!loaded.ok) throw new Error(loaded.error);
+      return loaded.value.versionId;
+    };
+    const base = await load(['1']);
+    await s.approve(base, '2026-12-09');
+
+    const comparison = await s.compare(await load(['12']));
+
+    expect(comparison.version.articlePrefixes).toEqual(['12']);
+    expect(comparison.base).toEqual({
+      versionId: base,
+      effectiveFrom: '2026-12-09',
+      articlePrefixes: ['1'],
+    });
+    expect(comparison.units).toMatchObject([
+      { unit: { article: '12' }, change: 'added' },
+      { unit: { article: '1' }, change: 'removed' },
+    ]);
   });
 
   it('tells that a version was dismissed', async () => {

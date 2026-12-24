@@ -27,6 +27,10 @@ import {
   type OperatorRegulationRouteUseCases,
   operatorRegulationRoutes,
 } from './modules/regulations/operator-regulation-routes.ts';
+import {
+  type RegulationRouteUseCases,
+  regulationRoutes,
+} from './modules/regulations/regulation-routes.ts';
 import { correlationId, correlationIdOf } from './plugins/correlation-id.ts';
 import { problemDetails } from './plugins/problem-details.ts';
 import { security } from './plugins/security.ts';
@@ -41,7 +45,7 @@ export interface AppDeps {
   reminders: ReminderRouteUseCases;
   team: TeamRouteUseCases;
   operator: OperatorRouteUseCases;
-  regulations: OperatorRegulationRouteUseCases;
+  regulations: RegulationRouteUseCases & OperatorRegulationRouteUseCases;
   logStream?: Writable;
 }
 
@@ -98,6 +102,7 @@ export function buildApp(deps: AppDeps) {
   app.register(meRoutes);
   app.register(teamRoutes, { team: deps.team });
   app.register(operatorRoutes, { operator: deps.operator });
+  app.register(regulationRoutes, { regulations: deps.regulations });
   app.register(operatorRegulationRoutes, { regulations: deps.regulations });
   app.register(auditRoutes, { audits: deps.audits });
   app.register(auditRegulationRoutes, { audits: deps.audits });

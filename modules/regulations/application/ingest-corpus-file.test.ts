@@ -106,6 +106,27 @@ describe('ingestCorpusFile', () => {
     expect(regulations.store.objects.size).toBe(1);
   });
 
+  it('asks the model only for the sections that changed since the last edition (CA11)', async () => {
+    const { regulations, ingest } = await setup();
+    await ingest();
+    regulations.store.embeddedTexts.length = 0;
+    const edited = guideLines.map((line) =>
+      line.text.startsWith('La auditoría interna agrega')
+        ? { ...line, text: 'La auditoría interna protege el valor público.' }
+        : line,
+    );
+
+    const second = await ingest({ officialVersion: '6', bytes: layoutBytes(edited, 114) });
+
+    expect(second).toMatchObject({ ok: true, value: { status: 'created', indexableCount: 3 } });
+    expect(regulations.store.embeddedTexts).toEqual([
+      'La auditoría interna protege el valor público.',
+    ]);
+    const { chunks, versions } = regulations.store;
+    const [first, last] = versions.map((v) => chunks.filter((c) => c.versionId === v.id));
+    expect(last?.[2]?.embedding).toEqual(first?.[2]?.embedding);
+  });
+
   it.each([
     ['an unknown source', { code: 'GUIA-OTRA' }, 'source_not_found'],
     ['a law, which comes from its URL', { code: testSources.ley87.code }, 'source_needs_url'],

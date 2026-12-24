@@ -18,6 +18,7 @@ import {
 import { sql } from 'drizzle-orm';
 import { corpusSourceKinds } from '../domain/corpus-source.ts';
 import { entityDocumentKinds } from '../domain/entity-document.ts';
+import { regulationRequestKinds, regulationRequestStatuses } from '../domain/regulation-request.ts';
 import { type IngestionFailure, ingestionStatuses } from '../domain/regulation-ingestion.ts';
 
 // The national corpus belongs to no entity: no entity_id and no RLS, on purpose and only for
@@ -68,6 +69,8 @@ export const corpusVersions = pgTable(
     retrievedAt: timestamp('retrieved_at', { withTimezone: true }).notNull(),
     publisherUpdatedOn: date('publisher_updated_on'),
     articleCount: integer('article_count').notNull(),
+    // Null in the versions loaded before each one kept its scope: theirs is the source's.
+    articlePrefixes: text('article_prefixes').array(),
     // Only a source loaded from a file (a guide).
     officialVersion: text('official_version'),
     sourceFile: text('source_file'),
@@ -81,11 +84,12 @@ export const corpusVersions = pgTable(
   ],
 );
 
-// One approval per version, and the approval's source is the version's own (composite key).
+// One approval per version, plus one for each time its source was reactivated with it. Its source
+// is the version's own (composite key).
 export const corpusVersionApprovals = pgTable(
   'corpus_version_approvals',
   {
-    versionId: uuid('version_id').primaryKey(),
+    versionId: uuid('version_id').notNull(),
     sourceId: uuid('source_id').notNull(),
     effectiveFrom: date('effective_from').notNull(),
     approvedBy: text('approved_by').notNull(),
@@ -94,7 +98,11 @@ export const corpusVersionApprovals = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
-    unique('corpus_version_approvals_source_effective_unique').on(t.sourceId, t.effectiveFrom),
+    primaryKey({
+      name: 'corpus_version_approvals_pkey',
+      columns: [t.sourceId, t.effectiveFrom],
+    }),
+    index('corpus_version_approvals_version_idx').on(t.versionId),
     foreignKey({
       name: 'corpus_version_approvals_version_fk',
       columns: [t.versionId, t.sourceId],
@@ -162,12 +170,47 @@ export const regulationIngestions = entityScopedTable(
     officialVersion: text('official_version'),
     sourceFile: text('source_file'),
     rawObjectKey: text('raw_object_key'),
+    articlePrefixes: text('article_prefixes').array(),
+    missingArticles: text('missing_articles').array(),
   },
   (t) => [
     uniqueIndex('regulation_ingestions_running_unique')
       .on(t.sourceId)
       .where(sql`status = 'running'`),
     index('regulation_ingestions_latest_idx').on(t.entityId, t.sourceId, t.startedAt),
+  ],
+);
+
+export const regulationRequestKind = pgEnum('regulation_request_kind', regulationRequestKinds);
+export const regulationRequestStatus = pgEnum(
+  'regulation_request_status',
+  regulationRequestStatuses,
+);
+
+// Not append-only: a request changes state once, and the activity log keeps each fact. A few rows
+// a month: no purge job. No foreign key leaves the module.
+export const regulationRequests = entityScopedTable(
+  'regulation_requests',
+  {
+    id: uuid('id').primaryKey(),
+    kind: regulationRequestKind('kind').notNull(),
+    norm: text('norm').notNull(),
+    sourceCode: text('source_code'),
+    articlePrefixes: text('article_prefixes').array().notNull(),
+    reason: text('reason').notNull(),
+    requestedBy: uuid('requested_by').notNull(),
+    requestedAt: timestamp('requested_at', { withTimezone: true }).notNull(),
+    status: regulationRequestStatus('status').notNull(),
+    closureId: uuid('closure_id'),
+    closedBy: uuid('closed_by'),
+    closedAt: timestamp('closed_at', { withTimezone: true }),
+    response: text('response'),
+  },
+  (t) => [
+    index('regulation_requests_entity_idx').on(t.entityId, t.requestedAt),
+    index('regulation_requests_pending_idx')
+      .on(t.requestedAt)
+      .where(sql`status = 'pending'`),
   ],
 );
 

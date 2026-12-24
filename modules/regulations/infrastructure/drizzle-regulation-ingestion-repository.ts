@@ -15,6 +15,8 @@ const toIngestion = (row: IngestionRow): RegulationIngestion => ({
   requestedBy: row.requestedBy,
   startedAt: row.startedAt.toISOString(),
   ...(row.finishedAt ? { finishedAt: row.finishedAt.toISOString() } : {}),
+  ...(row.articlePrefixes ? { articlePrefixes: row.articlePrefixes } : {}),
+  ...(row.missingArticles ? { missingArticles: row.missingArticles } : {}),
   ...(row.officialVersion && row.sourceFile && row.rawObjectKey
     ? {
         file: {
@@ -43,6 +45,9 @@ export function createDrizzleRegulationIngestionRepository(
             requestedBy: ingestion.requestedBy,
             startedAt: new Date(ingestion.startedAt),
             ...ingestion.file,
+            ...(ingestion.articlePrefixes
+              ? { articlePrefixes: [...ingestion.articlePrefixes] }
+              : {}),
           })
           .onConflictDoNothing()
           .returning({ id: regulationIngestions.id });
@@ -63,9 +68,14 @@ export function createDrizzleRegulationIngestionRepository(
       }),
     finish: (entityId, ingestionId, { finishedAt, ...result }) =>
       withEntityContext(db, entityId, async (tx) => {
+        const missing = 'missingArticles' in result ? result.missingArticles : undefined;
         await tx
           .update(regulationIngestions)
-          .set({ ...result, finishedAt: new Date(finishedAt) })
+          .set({
+            ...result,
+            missingArticles: missing ? [...missing] : null,
+            finishedAt: new Date(finishedAt),
+          })
           .where(
             and(
               eq(regulationIngestions.entityId, entityId),

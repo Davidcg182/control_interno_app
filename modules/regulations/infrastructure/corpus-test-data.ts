@@ -40,6 +40,7 @@ export function newGuideVersion(
     rawSha256: 'p'.repeat(64),
     rawObjectKey: `regulations/${source.code}/${'p'.repeat(64)}.pdf`,
     retrievedAt: '2026-12-13T15:00:00.000Z',
+    articlePrefixes: [],
     articleCount: 0,
     officialVersion: '5',
     sourceFile: 'Guia_V5.pdf',
@@ -59,6 +60,7 @@ export function newVersion(source: CorpusSource, contentSha256 = 'c'.repeat(64))
     rawSha256: 'r'.repeat(64),
     rawObjectKey: `regulations/${source.code}/${'r'.repeat(64)}.html`,
     retrievedAt: '2026-12-09T15:00:00.000Z',
+    articlePrefixes: source.articlePrefixes,
     publisherUpdatedOn: '2024-09-30',
     articleCount: 1,
   };

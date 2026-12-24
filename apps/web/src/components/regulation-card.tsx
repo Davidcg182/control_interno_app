@@ -1,8 +1,10 @@
 import type { CorpusSourceOverviewDto } from '@app/regulations/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
 import { type SubmitEvent, useId, useState } from 'react';
 import {
   formatMoment,
+  reactivateSource,
   regulationsQueryOptions,
   requestIngestion,
   retireSource,
@@ -10,11 +12,13 @@ import {
 } from '@/api/regulations';
 import { useActor } from '@/api/session';
 import { useAttemptKey } from '@/api/use-attempt-key';
+import { ChangeArticlesDialog } from '@/components/change-articles-dialog';
 import { RegulationDecisionDialog } from '@/components/regulation-decision-dialog';
 import { ingestionFailureText, RegulationProblem } from '@/components/regulation-problem';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { articlesText } from '@/lib/articles';
 import { formatDay } from '@/lib/format-day';
 
 type Source = CorpusSourceOverviewDto;
@@ -43,7 +47,12 @@ export function RegulationCard({ source }: { source: Source }) {
   const titleId = useId();
   const { code, title, state } = source;
   const canIngest = capabilities.includes('regulations:version:ingest');
+  const navigate = useNavigate();
   const inForce = state.status === 'effective' || state.status === 'scheduled';
+  // A later approval already brings it back: the API would refuse another reactivation.
+  const canComeBack =
+    state.status === 'retired' &&
+    !source.approvals.some((approval) => approval.effectiveFrom > state.retiredFrom);
 
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-3 rounded-lg border p-4">
@@ -62,6 +71,9 @@ export function RegulationCard({ source }: { source: Source }) {
       {source.loadedOfficialVersion && (
         <p className="text-sm">Versión cargada: {source.loadedOfficialVersion}</p>
       )}
+      {source.kind !== 'guide' && (
+        <p className="text-sm">Artículos cargados: {articlesText(source.articlePrefixes)}</p>
+      )}
       <LastIngestion source={source} />
       <History source={source} />
       {canIngest &&
@@ -71,11 +83,29 @@ export function RegulationCard({ source }: { source: Source }) {
           <RegulationDecisionDialog
             action="Retirar"
             title={`Retirar ${title}`}
-            warning="El retiro no se puede deshacer y afecta a todas las entidades: desde esa fecha nadie podrá elegir ni citar esta norma en una auditoría nueva. Volver a cargar el mismo texto no la reactiva."
+            warning="El retiro afecta a todas las entidades: desde esa fecha nadie podrá elegir ni citar esta norma en una auditoría nueva. Se puede reactivar después, desde una fecha posterior al retiro."
             dateLabel="Retirada desde"
             submitLabel="Retirar norma"
             decide={({ date, note }, key) => retireSource(code, { retiredFrom: date, note }, key)}
             onDecided={refresh}
+          />
+        </div>
+      )}
+      {canComeBack && capabilities.includes('regulations:source:reactivate') && (
+        <div>
+          <RegulationDecisionDialog
+            action="Reactivar"
+            title={`Reactivar ${title}`}
+            warning="Afecta a todas las entidades: desde esa fecha podrán volver a elegir y citar esta norma, con el mismo texto que tenía al retirarla."
+            dateLabel="Rige desde"
+            submitLabel="Reactivar norma"
+            decide={({ date, note }, key) =>
+              reactivateSource(code, { effectiveFrom: date, note }, key)
+            }
+            onDecided={async () => {
+              await refresh();
+              await navigate({ to: '/regulations', search: { recalibrate: code } });
+            }}
           />
         </div>
       )}
@@ -85,7 +115,7 @@ export function RegulationCard({ source }: { source: Source }) {
 
 function LastIngestion({ source: { lastIngestion } }: { source: Source }) {
   if (!lastIngestion) return null;
-  const { status, failure, startedAt, finishedAt } = lastIngestion;
+  const { status, failure, missingArticles, startedAt, finishedAt } = lastIngestion;
   if (status === 'running') {
     return (
       <p role="status" className="text-sm">
@@ -97,7 +127,7 @@ function LastIngestion({ source: { lastIngestion } }: { source: Source }) {
   if (status === 'failed') {
     return (
       <p className="text-sm text-destructive">
-        La última carga falló ({when}). {ingestionFailureText(failure)}
+        La última carga falló ({when}). {ingestionFailureText(failure, missingArticles)}
       </p>
     );
   }
@@ -111,10 +141,12 @@ function LastIngestion({ source: { lastIngestion } }: { source: Source }) {
 function History({ source: { approvals, retirements } }: { source: Source }) {
   const events = [
     ...approvals.map((a) => ({
+      key: `approval-${a.effectiveFrom}`,
       date: a.effectiveFrom,
       text: `Aprobada por ${a.approvedBy}, rige desde el ${formatDay(a.effectiveFrom)}: ${a.note}`,
     })),
     ...retirements.map((r) => ({
+      key: `retirement-${r.retiredFrom}`,
       date: r.retiredFrom,
       text: `Retirada por ${r.retiredBy}, desde el ${formatDay(r.retiredFrom)}: ${r.note}`,
     })),
@@ -123,7 +155,7 @@ function History({ source: { approvals, retirements } }: { source: Source }) {
   return (
     <ul className="flex flex-col gap-1 text-sm text-muted-foreground">
       {events.map((event) => (
-        <li key={event.date}>{event.text}</li>
+        <li key={event.key}>{event.text}</li>
       ))}
     </ul>
   );
@@ -142,17 +174,23 @@ function LoadText({ source }: { source: Source }) {
   return (
     <>
       {load.isError && <RegulationProblem error={load.error} />}
-      <Button
-        size="sm"
-        variant="outline"
-        className="self-start"
-        disabled={load.isPending || isLoading(source)}
-        onClick={() => {
-          load.mutate();
-        }}
-      >
-        {loadedBefore ? 'Buscar cambios' : 'Cargar texto'}
-      </Button>
+      <div className="flex gap-2">
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={load.isPending || isLoading(source)}
+          onClick={() => {
+            load.mutate();
+          }}
+        >
+          {loadedBefore ? 'Buscar cambios' : 'Cargar texto'}
+        </Button>
+        <ChangeArticlesDialog
+          source={source}
+          disabled={load.isPending || isLoading(source)}
+          onRequested={refresh}
+        />
+      </div>
     </>
   );
 }

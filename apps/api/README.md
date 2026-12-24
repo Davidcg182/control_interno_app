@@ -143,19 +143,31 @@ responde (`OBJECT_STORAGE_TIMEOUT_MS`, 10 s por defecto), el comando falla sin d
 
 ## Corpus normativo (operador)
 
-El operador administra el corpus desde la pantalla "Normas": registrar, cargar, revisar, aprobar, descartar y
-retirar. Sus rutas, todas bajo `/api/operator/regulations`:
+El operador administra el corpus desde la pantalla "Normas": registrar, cargar, cambiar los
+artículos, revisar, aprobar, descartar, retirar, reactivar y responder las solicitudes. Sus rutas, todas bajo `/api/operator/regulations`:
 
 | Ruta | Capacidad | Respuestas |
 |---|---|---|
 | `GET /` | `regulations:source:read` | 200 `{ sources }`: estado de hoy, historial, candidatas y última carga de cada norma |
 | `POST /sources` (`Idempotency-Key`) | `regulations:source:create` | 201 `{ code }`; 400 `validation_failed`, `source_host_not_allowed`, `unknown_compiles_into`; 409 `source_already_registered`; 422 |
-| `POST /sources/:code/ingestions` (`Idempotency-Key`; 10/min) | `regulations:version:ingest` | 202 `{ ingestionId }`; 404; 409 `ingestion_in_progress`, `source_needs_file`; 422 |
+| `POST /sources/:code/ingestions` (cuerpo opcional `{ articlePrefixes }`: sin él, conserva los artículos; `[]`, la norma completa; `Idempotency-Key`; 10/min) | `regulations:version:ingest` | 202 `{ ingestionId }`; 400 si un artículo no es un número o es una guía; 404; 409 `ingestion_in_progress`, `source_needs_file`; 422 |
 | `POST /sources/:code/files?officialVersion=&fileName=` (`application/pdf`, hasta 20 MB; `Idempotency-Key`; 10/min) | `regulations:version:ingest` | 202 como la anterior; 400 `not_a_pdf`; 404; 409 `ingestion_in_progress`, `source_needs_url`; 413 `payload_too_large`; 415 `unsupported_media_type`; 422 |
 | `POST /sources/:code/retirements` (`{ retiredFrom, note }`, `Idempotency-Key`) | `regulations:source:retire` | 201 `{ code, retiredFrom }`; 404; 409 `nothing_to_retire`, `already_retired`, `retired_from_not_after_current`; 422 |
+| `POST /sources/:code/reactivations` (`{ effectiveFrom, note }`, `Idempotency-Key`) | `regulations:source:reactivate` | 201 `{ code, effectiveFrom }`; 404; 409 `not_retired`, `effective_from_not_after_current`; 422 |
+| `GET /requests` | `regulations:request:resolve` | 200 `{ requests }`: las 200 pendientes más antiguas de todas las entidades, con el nombre de la entidad |
+| `PUT /requests/:entityId/:requestId/resolution` (`{ outcome: fulfilled \| rejected, response }`) | `regulations:request:resolve` | 200 `{ requestId, status }`; 404; 409 `request_closed` |
 | `GET /versions/:versionId/comparison` | `regulations:source:read` | 200: cada artículo o sección con su cambio frente a la última versión aprobada; 404 |
 | `PUT /versions/:versionId/approval` (`{ effectiveFrom, note }`) | `regulations:version:approve` | 200; 404; 409 `already_approved`, `version_dismissed`, `effective_from_not_after_current` |
 | `PUT /versions/:versionId/dismissal` (`{ note }`) | `regulations:version:dismiss` | 200; 404; 409 `already_approved` |
+
+El Jefe de Control usa las suyas (`src/modules/regulations/regulation-routes.ts`), bajo `/api/regulations`:
+
+| Ruta | Capacidad | Respuestas |
+|---|---|---|
+| `GET /` | `regulations:access` | 200 `{ regulations }`: las vigentes hoy, con sus artículos; sin nombres ni notas del operador |
+| `GET /requests` | `regulations:request:read` | 200 `{ requests }`: las 100 más recientes de su entidad |
+| `POST /requests` (`{ kind: include, norm }`, `{ kind: change, code }` o `{ kind: remove, code }`, más `reason` y, salvo en `remove`, `articlePrefixes?`; `Idempotency-Key`; 10/min) | `regulations:request:create` | 201 `{ requestId }`; 400; 409 `regulation_not_in_force`; 422 |
+| `PUT /requests/:requestId/cancellation` | `regulations:request:create` | 200 `{ requestId, status }`; 404; 409 `request_closed` |
 
 Una carga corre dentro del proceso de la API y la pantalla consulta su estado: tope de 10 minutos, y a los 15
 sin terminar cuenta como interrumpida. Al detener la API, las que estaban en curso quedan `interrupted`. Por
@@ -238,7 +250,7 @@ responde 500 y no entrega la cookie.
   registra en la propia prueba antes del primer `inject()`.
 - Con la base real: `src/api.int.test.ts` con `composePlatform`, `composeAudits` y el mismo proveedor
   falso; `src/audit-activity-log.contract.int.test.ts` corre el contrato de `AuditActivityLog` contra
-  el adaptador de la raíz (`src/regulations-activity-log.contract.int.test.ts`, el de `RegulationsActivityLog`), y `src/reminder-subjects.contract.int.test.ts` el de `ReminderSubjects`
+  el adaptador de la raíz (`src/regulations-activity-log.contract.int.test.ts`, el de `RegulationsActivityLog`; `src/regulations-entity-names.contract.int.test.ts`, el de `RegulationsEntityNames`), y `src/reminder-subjects.contract.int.test.ts` el de `ReminderSubjects`
   contra `reminderSubjectsOf(composeAudits(…))`.
 - Una prueba que necesita normas las carga como el operador, con `corpusPlanter`
   (`src/testing/plant-corpus.ts`).

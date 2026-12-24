@@ -1,3 +1,5 @@
+import type { ArticlePrefixes } from './article-scope.ts';
+
 export const ingestionStatuses = ['running', 'created', 'unchanged', 'failed'] as const;
 export type IngestionStatus = (typeof ingestionStatuses)[number];
 
@@ -48,6 +50,10 @@ export interface RegulationIngestion {
   readonly startedAt: string;
   readonly finishedAt?: string;
   readonly file?: IngestionFile;
+  // The scope asked for; without one, the source keeps the scope it has.
+  readonly articlePrefixes?: ArticlePrefixes;
+  // Of no_articles_in_scope: what the norm does not have.
+  readonly missingArticles?: readonly string[];
 }
 
 const minute = 60_000;

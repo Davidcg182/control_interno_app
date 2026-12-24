@@ -46,18 +46,32 @@ test('the operator invites an entity with its first head and revokes the invitat
     await moduleNav(page).getByRole('link', { name: 'Normas' }).click();
 
     await expect(page.getByRole('heading', { name: 'Normas', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Solicitudes pendientes' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Por revisar' })).toBeVisible();
     await expect(page.getByRole('form', { name: 'Registrar norma' })).toBeVisible();
   });
 });
 
-test('a head of control neither sees nor opens the modules of the operator', async ({ page }) => {
+test('a head of control asks for a norm and cancels it, without the screens of the operator', async ({
+  page,
+}) => {
   await signIn(page, 'jefe', '/entities');
 
   await expect(page.getByText('Sin acceso')).toBeVisible();
-  await expect(moduleNav(page).getByRole('link')).toHaveText(['Auditorías', 'Equipo']);
+  await expect(moduleNav(page).getByRole('link')).toHaveText(['Auditorías', 'Equipo', 'Normas']);
 
-  await page.goto('/regulations');
+  await moduleNav(page).getByRole('link', { name: 'Normas' }).click();
 
-  await expect(page.getByText('Sin acceso')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Normas', level: 1 })).toBeVisible();
+  await expect(page.getByRole('form', { name: 'Registrar norma' })).toHaveCount(0);
+
+  const norm = `Ley e2e ${String(Date.now())}`;
+  const request = page.getByRole('listitem', { name: norm });
+  await page.getByLabel('Nombre de la norma').fill(norm);
+  await page.getByLabel('Motivo').fill('Prueba de extremo a extremo');
+  await page.getByRole('button', { name: 'Enviar solicitud' }).click();
+  await expect(request).toContainText('Pendiente');
+
+  await request.getByRole('button', { name: 'Anular' }).click();
+  await expect(request).toContainText('Anulada');
 });

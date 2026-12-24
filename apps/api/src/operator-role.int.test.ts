@@ -20,45 +20,66 @@ async function migrationSql(name: string) {
   return readFile(new URL(`${folder}/migration.sql`, migrations), 'utf8');
 }
 
-describe('grant-operator-regulations migration', () => {
-  it('gives the existing operator role the new capabilities, and no other role any (CA2)', async () => {
-    const grant = await migrationSql('grant-operator-regulations');
+const headCapabilities = [
+  'regulations:access',
+  'regulations:request:create',
+  'regulations:request:read',
+];
+
+describe('the migrations that grant the norms to the roles that already exist (CA2)', () => {
+  it('give the operator and the heads of control theirs, and no other role any', async () => {
+    const grants = [
+      await migrationSql('grant-operator-regulations'),
+      await migrationSql('grant-regulation-requests'),
+    ];
     await composePlatform(db, noMail).ensureOperatorEntity();
     const client = await owner.connect();
-    const capabilitiesIn = async (entityId: string) => {
+    const capabilitiesOf = async (entityId: string, roleId?: string) => {
       const { rows } = await client.query<{ capability: string }>(
-        'select capability from role_capabilities where entity_id = $1 order by capability',
-        [entityId],
+        `select capability from role_capabilities
+          where entity_id = $1 and ($2::uuid is null or role_id = $2) order by capability`,
+        [entityId, roleId ?? null],
       );
       return rows.map((row) => row.capability);
     };
-    const [otherEntity, otherRole] = [newId(), newId()];
+    const entityId = newId();
+    const plantRole = async (name: string, capability: string) => {
+      const roleId = newId();
+      await client.query('insert into roles (id, entity_id, name) values ($1, $2, $3)', [
+        roleId,
+        entityId,
+        name,
+      ]);
+      await client.query(
+        'insert into role_capabilities (entity_id, role_id, capability) values ($1, $2, $3)',
+        [entityId, roleId, capability],
+      );
+      return roleId;
+    };
     try {
-      // The state before the feature, rolled back: other tests share the operator role.
+      // The state before the features, rolled back: other tests share the operator role.
       await client.query('begin');
       await client.query(
         `delete from role_capabilities where entity_id = $1 and capability like 'regulations:%'`,
         [operatorEntityId],
       );
       await client.query('insert into entities (entity_id, name) values ($1, $2)', [
-        otherEntity,
+        entityId,
         'Alcaldía',
       ]);
-      await client.query('insert into roles (id, entity_id, name) values ($1, $2, $3)', [
-        otherRole,
-        otherEntity,
-        'Operador',
+      const impostor = await plantRole('Operador', 'operator:access');
+      const head = await plantRole('Jefa de la oficina', 'platform:role:assign');
+      const auditor = await plantRole('Auditor', 'audits:access');
+
+      for (const grant of [...grants, ...grants]) await client.query(grant);
+
+      expect(await capabilitiesOf(operatorEntityId)).toEqual([...operatorRole.capabilities].sort());
+      expect(await capabilitiesOf(entityId, head)).toEqual([
+        'platform:role:assign',
+        ...headCapabilities,
       ]);
-      await client.query(
-        `insert into role_capabilities (entity_id, role_id, capability) values ($1, $2, 'operator:access')`,
-        [otherEntity, otherRole],
-      );
-
-      await client.query(grant);
-      await client.query(grant);
-
-      expect(await capabilitiesIn(operatorEntityId)).toEqual([...operatorRole.capabilities].sort());
-      expect(await capabilitiesIn(otherEntity)).toEqual(['operator:access']);
+      expect(await capabilitiesOf(entityId, impostor)).toEqual(['operator:access']);
+      expect(await capabilitiesOf(entityId, auditor)).toEqual(['audits:access']);
     } finally {
       await client.query('rollback');
       client.release();

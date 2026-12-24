@@ -1,20 +1,26 @@
 import { z } from 'zod';
 
-const regulationsCapabilities = [
-  'regulations:access',
+// They change or read across what every entity shares, so they only count for the operator.
+const operatorCapabilities = [
   'regulations:source:read',
   'regulations:source:create',
   'regulations:source:retire',
+  'regulations:source:reactivate',
   'regulations:version:ingest',
   'regulations:version:approve',
   'regulations:version:dismiss',
+  'regulations:request:resolve',
 ] as const;
 
-// All of them reserved to the operator until F0-17 frees what the head of control needs.
 export const regulationsCatalog = {
   module: 'regulations',
-  capabilities: regulationsCapabilities,
-  operatorOnly: regulationsCapabilities,
+  capabilities: [
+    'regulations:access',
+    'regulations:request:create',
+    'regulations:request:read',
+    ...operatorCapabilities,
+  ],
+  operatorOnly: operatorCapabilities,
 } as const;
 
 // Repeats the domain's values on purpose: contracts never import the domain (see contracts.test.ts).
@@ -156,6 +162,9 @@ export const ingestionFailureSchema = z.enum([
 export const maxGuideFileBytes = 20 * 1024 * 1024;
 
 const sourceCode = z.string().min(1).max(40);
+// Titles, chapters or single articles; none is the whole norm.
+const articlePrefixes = z.array(z.string().min(1).max(20)).max(20);
+const articleNumbers = z.array(z.string()).readonly();
 const note = z.string().trim().min(1).max(500);
 
 export const addCorpusSourceRequestSchema = z.object({
@@ -163,7 +172,7 @@ export const addCorpusSourceRequestSchema = z.object({
   title: z.string().trim().min(1).max(200),
   kind: corpusSourceKindSchema,
   url: z.url({ protocol: /^https$/ }).max(2000),
-  articlePrefixes: z.array(z.string().min(1).max(20)).max(20).optional(),
+  articlePrefixes: articlePrefixes.optional(),
   compilesInto: sourceCode.optional(),
 });
 export const addedCorpusSourceSchema = z.object({ code: sourceCode });
@@ -172,6 +181,8 @@ export const guideFileQuerySchema = z.object({
   officialVersion: z.string().trim().min(1).max(10),
   fileName: z.string().trim().min(1).max(255),
 });
+// Without a body, the source keeps the articles it has.
+export const ingestionRequestSchema = z.object({ articlePrefixes }).nullish();
 export const requestedIngestionSchema = z.object({ ingestionId: z.uuid() });
 
 export const approveCorpusVersionRequestSchema = z.object({ effectiveFrom: calendarDate, note });
@@ -184,6 +195,11 @@ export const dismissCorpusVersionRequestSchema = z.object({ note });
 export const dismissedCorpusVersionSchema = z.object({ versionId: z.uuid(), sourceCode });
 export const retireCorpusSourceRequestSchema = z.object({ retiredFrom: calendarDate, note });
 export const retiredCorpusSourceSchema = z.object({ code: sourceCode, retiredFrom: calendarDate });
+export const reactivateCorpusSourceRequestSchema = z.object({ effectiveFrom: calendarDate, note });
+export const reactivatedCorpusSourceSchema = z.object({
+  code: sourceCode,
+  effectiveFrom: calendarDate,
+});
 
 const versionDetails = {
   versionId: z.uuid(),
@@ -200,7 +216,7 @@ export const corpusSourceOverviewSchema = z.object({
   title: z.string(),
   kind: corpusSourceKindSchema,
   url: z.string(),
-  articlePrefixes: z.array(z.string()),
+  articlePrefixes: articleNumbers,
   compilesInto: sourceCode.optional(),
   state: z.discriminatedUnion('status', [
     z.object({
@@ -234,6 +250,7 @@ export const corpusSourceOverviewSchema = z.object({
       id: z.uuid(),
       status: ingestionStatusSchema,
       failure: ingestionFailureSchema.optional(),
+      missingArticles: articleNumbers.optional(),
       versionId: z.uuid().optional(),
       startedAt: z.iso.datetime(),
       finishedAt: z.iso.datetime().optional(),
@@ -253,9 +270,16 @@ export const corpusVersionComparisonSchema = z.object({
   source: z.object({ code: sourceCode, title: z.string(), url: z.string() }),
   version: z.object({
     ...versionDetails,
+    articlePrefixes: articleNumbers,
     status: z.enum(['candidate', 'approved', 'dismissed']),
   }),
-  base: z.object({ versionId: z.uuid(), effectiveFrom: calendarDate }).optional(),
+  base: z
+    .object({
+      versionId: z.uuid(),
+      effectiveFrom: calendarDate,
+      articlePrefixes: articleNumbers,
+    })
+    .optional(),
   units: z.array(
     z.object({
       unit: comparedUnitSchema,
@@ -266,6 +290,78 @@ export const corpusVersionComparisonSchema = z.object({
   ),
 });
 
+// What the head of control sees: no name of who approved or answered.
+export const regulationInForceSchema = z.object({
+  code: sourceCode,
+  title: z.string(),
+  kind: corpusSourceKindSchema,
+  url: z.string(),
+  articlePrefixes: articleNumbers,
+  effectiveFrom: calendarDate,
+  officialVersion: z.string().optional(),
+});
+export const regulationsInForceSchema = z.object({
+  regulations: z.array(regulationInForceSchema),
+});
+
+export const createRegulationRequestSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('include'),
+    norm: z.string().trim().min(1).max(200),
+    articlePrefixes: articlePrefixes.optional(),
+    reason: note,
+  }),
+  z.object({
+    kind: z.literal('change'),
+    code: sourceCode,
+    articlePrefixes: articlePrefixes.optional(),
+    reason: note,
+  }),
+  z.object({ kind: z.literal('remove'), code: sourceCode, reason: note }),
+]);
+export const createdRegulationRequestSchema = z.object({ requestId: z.uuid() });
+
+const requestDetails = {
+  id: z.uuid(),
+  kind: z.enum(['include', 'change', 'remove']),
+  norm: z.string(),
+  sourceCode: sourceCode.optional(),
+  articlePrefixes: articleNumbers,
+  reason: z.string(),
+  requestedAt: z.iso.datetime(),
+};
+export const entityRegulationRequestSchema = z.object({
+  ...requestDetails,
+  status: z.enum(['pending', 'fulfilled', 'rejected', 'cancelled']),
+  closedAt: z.iso.datetime().optional(),
+  response: z.string().optional(),
+});
+export const entityRegulationRequestsSchema = z.object({
+  requests: z.array(entityRegulationRequestSchema),
+});
+export const pendingRegulationRequestSchema = z.object({
+  ...requestDetails,
+  entityId: z.uuid(),
+  entityName: z.string(),
+});
+export const pendingRegulationRequestsSchema = z.object({
+  requests: z.array(pendingRegulationRequestSchema),
+});
+export const resolveRegulationRequestSchema = z.object({
+  outcome: z.enum(['fulfilled', 'rejected']),
+  response: note,
+});
+export const closedRegulationRequestSchema = z.object({
+  requestId: z.uuid(),
+  status: z.enum(['fulfilled', 'rejected', 'cancelled']),
+});
+
+export type RegulationInForceDto = z.infer<typeof regulationInForceSchema>;
+export type CreateRegulationRequestDto = z.infer<typeof createRegulationRequestSchema>;
+export type EntityRegulationRequestDto = z.infer<typeof entityRegulationRequestSchema>;
+export type PendingRegulationRequestDto = z.infer<typeof pendingRegulationRequestSchema>;
+export type ResolveRegulationRequestDto = z.infer<typeof resolveRegulationRequestSchema>;
+export type ReactivateCorpusSourceRequestDto = z.infer<typeof reactivateCorpusSourceRequestSchema>;
 export type AddCorpusSourceRequestDto = z.infer<typeof addCorpusSourceRequestSchema>;
 export type ApproveCorpusVersionRequestDto = z.infer<typeof approveCorpusVersionRequestSchema>;
 export type DismissCorpusVersionRequestDto = z.infer<typeof dismissCorpusVersionRequestSchema>;

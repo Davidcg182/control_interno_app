@@ -1,4 +1,5 @@
 import type { Result } from '@app/kernel/result';
+import type { ArticlePrefixes } from '../domain/article-scope.ts';
 import type { CorpusChunk } from '../domain/chunking.ts';
 import type { Locator } from '../domain/citation.ts';
 import type { CorpusSource } from '../domain/corpus-source.ts';
@@ -11,6 +12,11 @@ import type { DocumentChunk, LayoutLine } from '../domain/document-layout.ts';
 import type { EntityDocument, EntityDocumentVersion } from '../domain/entity-document.ts';
 import type { CatalogEntry, ReferenceTarget, SectionCatalogEntry } from '../domain/references.ts';
 import type { IngestionFailure, RegulationIngestion } from '../domain/regulation-ingestion.ts';
+import type {
+  PendingRegulationRequest,
+  RegulationRequest,
+  RequestClosure,
+} from '../domain/regulation-request.ts';
 import type { RegulationText } from '../domain/regulation-text.ts';
 import type { Retirement } from '../domain/retirement.ts';
 import type { RegulationsActor } from './actor.ts';
@@ -92,6 +98,12 @@ export interface CorpusCandidate {
   readonly indexableCount: number;
 }
 
+// A source as it applies on a date: the scope is that of its version in force.
+export interface EffectiveSource extends CorpusSource {
+  readonly effectiveFrom: string;
+  readonly officialVersion?: string;
+}
+
 // The save methods of an event answer whether it was stored: two decisions on one source may arrive
 // together, and only the store can tell which one came first. A dismissed version is out of every
 // lookup but findVersion and listChunks.
@@ -100,9 +112,22 @@ export interface CorpusRepository {
   listSources(): Promise<CorpusSource[]>;
   // False when the code is already registered.
   saveSource(source: CorpusSource): Promise<boolean>;
-  findVersionByContent(sourceId: string, contentSha256: string): Promise<CorpusVersion | null>;
-  // One transaction: the version, its chunks and their vectors, or nothing. False when the source
-  // already holds that text.
+  // Only the last approved version or a live candidate: a text or scope already replaced can be
+  // loaded again.
+  findVersionByContent(
+    sourceId: string,
+    contentSha256: string,
+    articlePrefixes: ArticlePrefixes,
+  ): Promise<CorpusVersion | null>;
+  // One answer per text, null when missing. From any version of the source, dismissed or not: the
+  // vector depends only on the heading, the body and the model.
+  findEmbeddings(
+    sourceId: string,
+    model: string,
+    texts: readonly Pick<CorpusChunk, 'heading' | 'body'>[],
+  ): Promise<(readonly number[] | null)[]>;
+  // One transaction: the version, its chunks and their vectors, or nothing. False when
+  // findVersionByContent would answer another one.
   saveVersion(
     version: CorpusVersion,
     chunks: readonly StoredChunk[],
@@ -115,6 +140,8 @@ export interface CorpusRepository {
   listChunks(versionId: string): Promise<Pick<CorpusChunk, 'locator' | 'body'>[]>;
   listApprovals(sourceId: string): Promise<CorpusVersionApproval[]>;
   saveApproval(approval: CorpusVersionApproval): Promise<boolean>;
+  // Another approval of the last approved version, only while its source is retired.
+  saveReactivation(approval: CorpusVersionApproval): Promise<boolean>;
   findDismissal(versionId: string): Promise<CorpusVersionDismissal | null>;
   saveDismissal(dismissal: CorpusVersionDismissal): Promise<boolean>;
   listCandidates(): Promise<CorpusCandidate[]>;
@@ -124,12 +151,16 @@ export interface CorpusRepository {
   catalogEntries(filters: { asOf: string }): Promise<CatalogEntry[]>;
   // Sources whose last event on or before asOf is a retirement.
   retiredAt(filters: { asOf: string }): Promise<RetiredSource[]>;
-  listEffectiveSources(filters: { asOf: string }): Promise<CorpusSource[]>;
+  listEffectiveSources(filters: { asOf: string }): Promise<EffectiveSource[]>;
 }
 
 export type IngestionResult = { readonly finishedAt: string } & (
   | { readonly status: 'created' | 'unchanged'; readonly versionId: string }
-  | { readonly status: 'failed'; readonly failure: IngestionFailure }
+  | {
+      readonly status: 'failed';
+      readonly failure: IngestionFailure;
+      readonly missingArticles?: readonly string[];
+    }
 );
 
 // Scoped to the entity of the operator who asks, under its RLS context: an ingestion is work in
@@ -141,6 +172,20 @@ export interface RegulationIngestionRepository {
   // Only closes a running one: whoever arrives later changes nothing.
   finish(entityId: string, ingestionId: string, result: IngestionResult): Promise<void>;
   latestBySource(entityId: string): Promise<RegulationIngestion[]>;
+}
+
+// Scoped to one entity under its RLS context, but for listPending: the operator answers the
+// requests of all of them.
+export interface RegulationRequestRepository {
+  // False when the id is already stored.
+  save(request: PendingRegulationRequest): Promise<boolean>;
+  find(entityId: string, requestId: string): Promise<RegulationRequest | null>;
+  // The 100 most recent, latest first.
+  list(entityId: string): Promise<RegulationRequest[]>;
+  // Only a pending one: false when someone closed it before.
+  close(entityId: string, requestId: string, closure: RequestClosure): Promise<boolean>;
+  // The 200 oldest, oldest first.
+  listPending(): Promise<RegulationRequest[]>;
 }
 
 export interface IngestionJob {
@@ -161,10 +206,18 @@ export interface RegulationsActivity {
   action:
     | 'regulations:source:added'
     | 'regulations:source:retired'
+    | 'regulations:source:reactivated'
     | 'regulations:ingestion:requested'
     | 'regulations:version:approved'
-    | 'regulations:version:dismissed';
-  subject: { type: 'corpus_source' | 'corpus_version' | 'regulation_ingestion'; id: string };
+    | 'regulations:version:dismissed'
+    | 'regulations:request:created'
+    | 'regulations:request:cancelled'
+    | 'regulations:request:fulfilled'
+    | 'regulations:request:rejected';
+  subject: {
+    type: 'corpus_source' | 'corpus_version' | 'regulation_ingestion' | 'regulation_request';
+    id: string;
+  };
   correlationId?: string;
 }
 
@@ -172,6 +225,11 @@ export interface RegulationsActivity {
 // transaction, idempotent by entry id.
 export interface RegulationsActivityLog {
   record(entry: RegulationsActivity): Promise<void>;
+}
+
+// Consumer port of the platform: one call for every name, and an unknown entity is just missing.
+export interface RegulationsEntityNames {
+  namesOf(entityIds: readonly string[]): Promise<{ entityId: string; name: string }[]>;
 }
 
 export interface RegulationsAccessPolicy {

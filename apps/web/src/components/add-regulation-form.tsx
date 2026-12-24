@@ -1,12 +1,13 @@
 import type { AddCorpusSourceRequestDto, CorpusSourceKindDto } from '@app/regulations/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, type SubmitEvent, useId, useState } from 'react';
+import { type SubmitEvent, useId, useState } from 'react';
 import { addSource, regulationsQueryOptions } from '@/api/regulations';
 import { useAttemptKey } from '@/api/use-attempt-key';
+import { FormField } from '@/components/form-field';
 import { RegulationProblem } from '@/components/regulation-problem';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { parseArticles } from '@/lib/articles';
 
 const codeExamples: Record<CorpusSourceKindDto, string> = {
   law: 'LEY-87-1993',
@@ -31,10 +32,7 @@ export function AddRegulationForm() {
   });
   const onSubmit = (event: SubmitEvent) => {
     event.preventDefault();
-    const articlePrefixes = fields.prefixes
-      .split(',')
-      .map((prefix) => prefix.trim())
-      .filter(Boolean);
+    const articlePrefixes = parseArticles(fields.prefixes);
     const compilesInto = fields.compilesInto.trim();
     add.mutate({
       kind,
@@ -76,20 +74,25 @@ export function AddRegulationForm() {
           <option value="guide">Guía</option>
         </select>
       </div>
-      <Field label="Código" placeholder={codeExamples[kind]} maxLength={40} {...field('code')} />
-      <Field label="Título" maxLength={200} {...field('title')} />
-      <Field label="Enlace oficial" type="url" maxLength={2000} {...field('url')} />
+      <FormField
+        label="Código"
+        placeholder={codeExamples[kind]}
+        maxLength={40}
+        {...field('code')}
+      />
+      <FormField label="Título" maxLength={200} {...field('title')} />
+      <FormField label="Enlace oficial" type="url" maxLength={2000} {...field('url')} />
       {kind !== 'guide' && (
-        <Field
+        <FormField
           label="Artículos que se cargan (opcional)"
-          hint="Los comienzos de su numeración, separados por comas. Vacío: la norma completa."
-          placeholder="2.2.21., 2.2.22."
+          hint="Títulos, capítulos o artículos, separados por comas. Vacío: la norma completa."
+          placeholder="2.2.21, 2.2.22"
           optional
           {...field('prefixes')}
         />
       )}
       {kind === 'decree' && (
-        <Field
+        <FormField
           label="Decreto que lo compila (opcional)"
           placeholder="DEC-1083-2015"
           optional
@@ -101,38 +104,5 @@ export function AddRegulationForm() {
         Registrar norma
       </Button>
     </form>
-  );
-}
-
-function Field({
-  label,
-  hint,
-  optional = false,
-  onChange,
-  ...input
-}: {
-  label: string;
-  hint?: ReactNode;
-  optional?: boolean;
-  type?: 'url';
-  placeholder?: string;
-  maxLength?: number;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  const id = useId();
-  return (
-    <div className="flex flex-col gap-2">
-      <Label htmlFor={id}>{label}</Label>
-      <Input
-        id={id}
-        required={!optional}
-        {...input}
-        onChange={(event) => {
-          onChange(event.target.value);
-        }}
-      />
-      {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
-    </div>
   );
 }

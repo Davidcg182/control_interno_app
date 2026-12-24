@@ -76,7 +76,7 @@ describe('Drizzle corpus repository', () => {
     const source = newSource({
       kind: 'decree',
       code: `DEC-${String((Date.now() + 1) % 100000)}-2017`,
-      articlePrefixes: ['2.2.21.'],
+      articlePrefixes: ['2.2.21'],
       compilesInto: target.code,
     });
     await corpus.saveSource(target);
@@ -95,8 +95,10 @@ describe('Drizzle corpus repository', () => {
 
     expect(await countsOf(version.id)).toEqual({ versions: 1, chunks: 5, embeddings: 3 });
     expect(await corpus.findVersion(version.id)).toEqual(version);
-    expect(await corpus.findVersionByContent(source.id, version.contentSha256)).toEqual(version);
-    expect(await corpus.findVersionByContent(source.id, 'd'.repeat(64))).toBeNull();
+    expect(await corpus.findVersionByContent(source.id, version.contentSha256, [])).toEqual(
+      version,
+    );
+    expect(await corpus.findVersionByContent(source.id, 'd'.repeat(64), [])).toBeNull();
     const { rows } = await owner.query<{ model: string; dims: number }>(
       `select model, vector_dims(embedding) as dims from corpus_chunk_embeddings where chunk_id = $1`,
       [chunks[1]?.id],
@@ -149,14 +151,14 @@ describe('Drizzle corpus repository', () => {
     expect(await corpus.saveDismissal(dismissal)).toBe(false);
 
     expect(await corpus.findDismissal(version.id)).toEqual(dismissal);
-    expect(await corpus.findVersionByContent(source.id, version.contentSha256)).toBeNull();
+    expect(await corpus.findVersionByContent(source.id, version.contentSha256, [])).toBeNull();
     expect(await corpus.findLatestVersion(source.id)).toBeNull();
     expect((await corpus.listCandidates()).map((c) => c.versionId)).not.toContain(version.id);
     expect(await corpus.findVersion(version.id)).toEqual(version);
 
     const again = newVersion(source, version.contentSha256);
     expect(await corpus.saveVersion(again, [], 'm')).toBe(true);
-    expect((await corpus.findVersionByContent(source.id, version.contentSha256))?.id).toBe(
+    expect((await corpus.findVersionByContent(source.id, version.contentSha256, []))?.id).toBe(
       again.id,
     );
   });
@@ -370,6 +372,197 @@ describe('Drizzle corpus repository', () => {
       },
     ]);
     expect(await corpus.findLatestVersion(newSource().id)).toBeNull();
+  });
+
+  describe('the scope belongs to each version', () => {
+    const text = 'a'.repeat(64);
+
+    async function plantScoped(...scopes: string[][]) {
+      const source = newSource({ articlePrefixes: scopes[0] ?? [] });
+      await corpus.saveSource(source);
+      const versions = scopes.map((articlePrefixes) => ({
+        ...newVersion(source, text),
+        articlePrefixes,
+      }));
+      return { source, versions };
+    }
+
+    it('is the one of the source, without final dot, when the version has none (F0-10 rows)', async () => {
+      const [sourceId, versionId] = [newId(), newId()];
+      const { code, url } = newSource();
+      await owner.query(
+        `insert into corpus_sources (id, code, title, kind, url, article_prefixes)
+         values ($1, $2, 'Norma anterior', 'law', $3, '{2.2.21.,2.2.3.}')`,
+        [sourceId, code, url],
+      );
+      await owner.query(
+        `insert into corpus_versions
+           (id, source_id, content_sha256, raw_sha256, raw_object_key, retrieved_at, article_count)
+         values ($1, $2, $3, 'r', 'k', now(), 1)`,
+        [versionId, sourceId, text],
+      );
+
+      const scope = ['2.2.3', '2.2.21'];
+      expect((await corpus.findSource(code))?.articlePrefixes).toEqual(scope);
+      expect((await corpus.findVersion(versionId))?.articlePrefixes).toEqual(scope);
+      expect((await corpus.findVersionByContent(sourceId, text, scope))?.id).toBe(versionId);
+      expect(await corpus.findVersionByContent(sourceId, text, [])).toBeNull();
+      await approve(versionId, sourceId, '2026-12-09');
+      expect(
+        (await corpus.listEffectiveSources({ asOf: '2026-12-31' })).find((s) => s.code === code),
+      ).toMatchObject({ articlePrefixes: scope, effectiveFrom: '2026-12-09' });
+    });
+
+    it('tells the same text with another scope apart, and lists the scope in force (CA8)', async () => {
+      const { source, versions } = await plantScoped(['2.2.21'], ['2.2.5', '2.2.21']);
+      const [narrow, wide] = versions;
+      if (!narrow || !wide) throw new Error('two versions');
+      const inForce = async () =>
+        (await corpus.listEffectiveSources({ asOf: '2026-12-31' })).find(
+          (s) => s.code === source.code,
+        );
+
+      expect(await corpus.saveVersion(narrow, [], 'm')).toBe(true);
+      await approve(narrow.id, source.id, '2026-12-09');
+      expect(await corpus.saveVersion(wide, [], 'm')).toBe(true);
+
+      expect(await corpus.saveVersion({ ...wide, id: newId() }, [], 'm')).toBe(false);
+      expect(await corpus.findVersionByContent(source.id, text, ['2.2.5', '2.2.21'])).toEqual(wide);
+      expect((await corpus.findLatestVersion(source.id))?.articlePrefixes).toEqual([
+        '2.2.5',
+        '2.2.21',
+      ]);
+      expect((await inForce())?.articlePrefixes).toEqual(['2.2.21']);
+      await approve(wide.id, source.id, '2026-12-10');
+      expect(await inForce()).toMatchObject({
+        articlePrefixes: ['2.2.5', '2.2.21'],
+        effectiveFrom: '2026-12-10',
+      });
+    });
+
+    it('goes back to a scope already replaced, once (CA10)', async () => {
+      const { source, versions } = await plantScoped(['2.2.21'], ['2.2.5', '2.2.21'], ['2.2.21']);
+      const [narrow, wide, again] = versions;
+      if (!narrow || !wide || !again) throw new Error('three versions');
+      await corpus.saveVersion(narrow, [], 'm');
+      await approve(narrow.id, source.id, '2026-12-09');
+      await corpus.saveVersion(wide, [], 'm');
+      await approve(wide.id, source.id, '2026-12-10');
+
+      expect(await corpus.findVersionByContent(source.id, text, ['2.2.21'])).toBeNull();
+      const saved = await Promise.all(
+        [again, { ...again, id: newId() }].map((v) => corpus.saveVersion(v, [], 'm')),
+      );
+
+      expect(saved.filter(Boolean)).toHaveLength(1);
+    });
+  });
+
+  describe('reactivation', () => {
+    const reactivationOf = (versionId: string, sourceId: string, effectiveFrom: string) => ({
+      versionId,
+      sourceId,
+      effectiveFrom,
+      approvedBy: 'Operador',
+      approvedByUserId: newId(),
+      note: 'Se retiró por error',
+    });
+
+    async function plantRetired() {
+      const { source, version } = await plantVersion();
+      await approve(version.id, source.id, '2026-12-09');
+      await corpus.saveRetirement({
+        sourceId: source.id,
+        retiredFrom: '2027-01-01',
+        retiredBy: 'Operador',
+        note: 'Derogada',
+      });
+      return { source, version };
+    }
+
+    it('brings the last approved version back from its date (CA13)', async () => {
+      const { source, version } = await plantRetired();
+      const reactivation = reactivationOf(version.id, source.id, '2027-03-01');
+
+      expect(await corpus.saveReactivation(reactivation)).toBe(true);
+
+      expect(await corpus.listApprovals(source.id)).toMatchObject([
+        { versionId: version.id, effectiveFrom: '2026-12-09' },
+        reactivation,
+      ]);
+      expect(await catalogOf(source.code, '2027-02-28')).toEqual([]);
+      expect(await catalogOf(source.code, '2027-03-01')).toHaveLength(4);
+      expect((await corpus.listCandidates()).map((c) => c.versionId)).not.toContain(version.id);
+    });
+
+    it('is refused while in force, not after the retirement, or for another version', async () => {
+      const { source, version } = await plantVersion();
+      await approve(version.id, source.id, '2026-12-09');
+      expect(
+        await corpus.saveReactivation(reactivationOf(version.id, source.id, '2027-03-01')),
+      ).toBe(false);
+
+      const retired = await plantRetired();
+      const other = newVersion(retired.source, 'e'.repeat(64));
+      await corpus.saveVersion(other, [], 'm');
+      for (const [versionId, date] of [
+        [retired.version.id, '2027-01-01'],
+        [other.id, '2027-03-01'],
+      ] as const) {
+        expect(
+          await corpus.saveReactivation(reactivationOf(versionId, retired.source.id, date)),
+        ).toBe(false);
+      }
+    });
+
+    it('lets only one of two reactivations win when they arrive together', async () => {
+      for (let round = 0; round < 5; round++) {
+        const { source, version } = await plantRetired();
+
+        const saved = await Promise.all(
+          ['2027-03-01', '2027-04-01'].map((date) =>
+            corpus.saveReactivation(reactivationOf(version.id, source.id, date)),
+          ),
+        );
+
+        expect(saved.filter(Boolean)).toHaveLength(1);
+        expect(await corpus.listApprovals(source.id)).toHaveLength(2);
+      }
+    });
+  });
+
+  describe('findEmbeddings (CA11)', () => {
+    const model = 'gemini-embedding-2';
+    const textOf = ({ heading, body }: { heading: string; body: string }) => ({ heading, body });
+
+    it('answers in order the vectors of the same norm, null for a new or unindexed text', async () => {
+      const { source, chunks } = await plantVersion();
+      const [preamble, article, literal] = chunks;
+      if (!preamble || !article || !literal) throw new Error('chunks');
+
+      expect(
+        await corpus.findEmbeddings(source.id, model, [
+          textOf(literal),
+          { heading: article.heading, body: 'Texto nuevo' },
+          { heading: 'Otro título', body: article.body },
+          textOf(preamble),
+          textOf(article),
+          textOf(literal),
+        ]),
+      ).toEqual([axis(1), null, null, null, axis(0), axis(1)]);
+      expect(await corpus.findEmbeddings(source.id, model, [])).toEqual([]);
+    });
+
+    it('reads them from a dismissed version too, never from another norm or model', async () => {
+      const { source, version, chunks } = await plantVersion();
+      const stranger = await plantVersion();
+      const texts = chunks.slice(1, 2).map(textOf);
+      await corpus.saveDismissal(dismissalOf(version.id, source.id));
+
+      expect(await corpus.findEmbeddings(source.id, model, texts)).toEqual([axis(0)]);
+      expect(await corpus.findEmbeddings(source.id, 'otro-modelo', texts)).toEqual([null]);
+      expect(await corpus.findEmbeddings(stranger.source.id, model, texts)).toEqual([null]);
+    });
   });
 
   describe('the corpus tables are append-only (CA6)', () => {

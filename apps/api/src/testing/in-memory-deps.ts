@@ -22,6 +22,7 @@ import {
   inviteTenant,
   listActiveMembers,
   listEntities,
+  listEntityNames,
   listReminderNotices,
   listTeam,
   type Mailer,
@@ -45,15 +46,27 @@ import {
 import {
   addCorpusSource,
   approveCorpusVersion,
+  cancelRegulationRequest,
   compareCorpusVersion,
+  createRegulationRequest,
   dismissCorpusVersion,
   getCorpusOverview,
+  listPendingRegulationRequests,
+  listRegulationRequests,
+  listRegulationsInForce,
+  reactivateCorpusSource,
   requestIngestion,
+  resolveRegulationRequest,
   retireCorpusSource,
 } from '@app/regulations/application';
 import { createInMemoryRegulations } from '@app/regulations/application/testing';
 import type { AppDeps } from '../app.ts';
-import { auditTeamDirectoryOf, entityTimeZone, reminderSubjectsOf } from '../composition-root.ts';
+import {
+  auditTeamDirectoryOf,
+  entityTimeZone,
+  regulationsEntityNamesOf,
+  reminderSubjectsOf,
+} from '../composition-root.ts';
 import { todayIn } from '../today-in.ts';
 
 // Wires the in-memory fakes the way composition-root.ts wires the adapters.
@@ -97,9 +110,14 @@ export function inMemoryDeps(
     activityLog: {
       record: (entry) => recordActivity({ activityLog: platform.activityLog }, entry),
     },
+    entityNames: regulationsEntityNamesOf({
+      entityNames: (input) => listEntityNames(platform, input),
+    }),
     policy: accessPolicy,
     today: () => '2026-12-09',
-  } satisfies Parameters<typeof requestIngestion>[0] & Parameters<typeof getCorpusOverview>[0];
+  } satisfies Parameters<typeof requestIngestion>[0] &
+    Parameters<typeof getCorpusOverview>[0] &
+    Parameters<typeof listPendingRegulationRequests>[0];
   const reminderDeps = {
     reminders: platform.reminders,
     subjects: reminderSubjectsOf(auditUseCases),
@@ -133,6 +151,14 @@ export function inMemoryDeps(
       approveCorpusVersion: (input) => approveCorpusVersion(regulationDeps, input),
       dismissCorpusVersion: (input) => dismissCorpusVersion(regulationDeps, input),
       retireCorpusSource: (input) => retireCorpusSource(regulationDeps, input),
+      reactivateCorpusSource: (input) => reactivateCorpusSource(regulationDeps, input),
+      listRegulationsInForce: (input) => listRegulationsInForce(regulationDeps, input),
+      createRegulationRequest: (input) => createRegulationRequest(regulationDeps, input),
+      cancelRegulationRequest: (input) => cancelRegulationRequest(regulationDeps, input),
+      listRegulationRequests: (input) => listRegulationRequests(regulationDeps, input),
+      listPendingRegulationRequests: (input) =>
+        listPendingRegulationRequests(regulationDeps, input),
+      resolveRegulationRequest: (input) => resolveRegulationRequest(regulationDeps, input),
     },
     team: {
       claimIdempotencyKey: (input) =>

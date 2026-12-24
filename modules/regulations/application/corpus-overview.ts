@@ -22,6 +22,7 @@ export interface CorpusSourceOverview {
   title: string;
   kind: CorpusSource['kind'];
   url: string;
+  // Of the last version nobody dismissed: what a new load would bring.
   articlePrefixes: readonly string[];
   compilesInto?: string;
   state: CorpusSourceState;
@@ -30,7 +31,7 @@ export interface CorpusSourceOverview {
   candidates: Omit<CorpusCandidate, 'sourceCode' | 'sourceTitle' | 'contentSha256'>[];
   lastIngestion?: Pick<
     RegulationIngestion,
-    'id' | 'status' | 'failure' | 'versionId' | 'startedAt' | 'finishedAt'
+    'id' | 'status' | 'failure' | 'missingArticles' | 'versionId' | 'startedAt' | 'finishedAt'
   >;
   // Of a guide: what to compare with the version its official page offers.
   loadedOfficialVersion?: string;
@@ -60,11 +61,12 @@ export async function getCorpusOverview(
       const [approvals, retirements, latest] = await Promise.all([
         deps.corpus.listApprovals(source.id),
         deps.corpus.listRetirements(source.id),
-        source.kind === 'guide' ? deps.corpus.findLatestVersion(source.id) : null,
+        deps.corpus.findLatestVersion(source.id),
       ]);
       const ingestion = ingestions.find((i) => i.sourceId === source.id);
       return {
-        ...pick(source, 'code', 'title', 'kind', 'url', 'articlePrefixes', 'compilesInto'),
+        ...pick(source, 'code', 'title', 'kind', 'url', 'compilesInto'),
+        articlePrefixes: (latest ?? source).articlePrefixes,
         state: stateAt(approvals, retirements, asOf),
         approvals: approvals.map((a) =>
           pick(a, 'versionId', 'effectiveFrom', 'approvedBy', 'note'),
@@ -124,5 +126,14 @@ function ingestionView(
       failure: 'interrupted',
     };
   }
-  return pick(ingestion, 'id', 'status', 'failure', 'versionId', 'startedAt', 'finishedAt');
+  return pick(
+    ingestion,
+    'id',
+    'status',
+    'failure',
+    'missingArticles',
+    'versionId',
+    'startedAt',
+    'finishedAt',
+  );
 }

@@ -1,6 +1,6 @@
 import type { IngestionFailureDto } from '@app/regulations/contracts';
 import { ApiProblem } from '@/api/client';
-import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 const messages: Record<string, string> = {
   validation_failed: 'Revisa los datos: el código, el tipo y el enlace deben coincidir.',
@@ -20,6 +20,9 @@ const messages: Record<string, string> = {
   already_retired: 'Esta norma ya está retirada.',
   retired_from_not_after_current:
     'La fecha debe ser posterior a la última aprobación de esta norma.',
+  not_retired: 'Esta norma no está retirada.',
+  request_closed: 'Esta solicitud ya se cerró.',
+  regulation_not_in_force: 'Esa norma ya no está vigente. Recarga la página.',
   rate_limited: 'Demasiadas solicitudes seguidas. Espera un minuto.',
 };
 
@@ -55,11 +58,34 @@ const failures: Record<IngestionFailureDto, string> = {
   unexpected: 'La carga falló por un error inesperado. Si se repite, avisa al equipo técnico.',
 };
 
-export const ingestionFailureText = (failure: IngestionFailureDto | undefined): string =>
-  failures[failure ?? 'unexpected'];
+export const ingestionFailureText = (
+  failure: IngestionFailureDto | undefined,
+  missingArticles: readonly string[] = [],
+): string =>
+  missingArticles.length > 0
+    ? `La norma no tiene estos artículos: ${missingArticles.join(', ')}. No se cargó nada.`
+    : failures[failure ?? 'unexpected'];
 
-export function RegulationProblem({ error }: { error: Error }) {
-  const known = error instanceof ApiProblem ? messages[error.code] : undefined;
+export function RegulationsLoadProblem({ title, error }: { title: string; error: Error }) {
+  const correlationId = error instanceof ApiProblem ? error.correlationId : null;
+  return (
+    <Alert variant="destructive">
+      <AlertTitle>{title}</AlertTitle>
+      {correlationId && <AlertDescription>Código para soporte: {correlationId}</AlertDescription>}
+    </Alert>
+  );
+}
+
+export function RegulationProblem({
+  error,
+  invalidMessage = messages['validation_failed'],
+}: {
+  error: Error;
+  // What to check when the API refuses the data of this form.
+  invalidMessage?: string | undefined;
+}) {
+  const code = error instanceof ApiProblem ? error.code : '';
+  const known = code === 'validation_failed' ? invalidMessage : messages[code];
   return (
     <Alert variant="destructive">
       <AlertDescription>

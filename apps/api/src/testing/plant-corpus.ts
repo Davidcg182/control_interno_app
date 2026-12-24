@@ -27,6 +27,7 @@ export interface PlantedSource {
   title: string;
   kind: 'law' | 'decree' | 'guide';
   url: string;
+  articlePrefixes?: string[];
 }
 
 // The corpus as the operator builds it: a real operator account and the use cases of the screen,
@@ -84,12 +85,14 @@ export async function corpusPlanter(deps: {
   const load = async (
     code: string,
     file?: { officialVersion: string; sourceFile: string; bytes: Uint8Array },
+    articlePrefixes?: string[],
   ) => {
     const requested = await administration.requestIngestion({
       actor,
       ingestionId: newId(),
       code,
       ...(file ? { file } : {}),
+      ...(articlePrefixes ? { articlePrefixes } : {}),
     });
     if (!requested.ok) throw new Error(requested.error);
     const { status, versionId, failure } = await finished(code);

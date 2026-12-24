@@ -36,22 +36,34 @@ describe('default roles', () => {
     expect(above.length).toBeGreaterThan(capabilitiesOf(lower).length);
   });
 
-  it('gives the head of control every capability of every catalog', () => {
+  it('gives the head of control every capability that is not reserved to the operator (CA1)', () => {
     expect([...capabilitiesOf('Jefe de Control')].sort()).toEqual(
-      [...platformCatalog.capabilities, ...auditsCatalog.capabilities].sort(),
+      [
+        ...platformCatalog.capabilities,
+        ...auditsCatalog.capabilities,
+        'regulations:access',
+        'regulations:request:create',
+        'regulations:request:read',
+      ].sort(),
     );
+    expect(capabilitiesOf('Auditor').filter((c) => c.startsWith('regulations:'))).toEqual([]);
   });
 
   it('lets an assistant only read', () => {
     expect(capabilitiesOf('Auxiliar')).toEqual(['audits:access', 'audits:audit:read']);
   });
 
-  it('keeps the operator capabilities out of every entity role, and gives the operator no other', () => {
+  it('keeps the operator capabilities out of every entity role, and gives the operator only those and the access (CA2)', () => {
     const granted = defaultRoles.flatMap((role) => role.capabilities);
 
     const reserved = [...operatorCatalog.operatorOnly, ...regulationsCatalog.operatorOnly];
 
     expect(granted.filter((c) => (reserved as string[]).includes(c))).toEqual([]);
-    expect(operatorRole.capabilities).toEqual(reserved);
+    expect([...operatorRole.capabilities].sort()).toEqual(
+      ['regulations:access', ...reserved].sort(),
+    );
+    expect(regulationsCatalog.operatorOnly).toEqual(
+      expect.arrayContaining(['regulations:source:reactivate', 'regulations:request:resolve']),
+    );
   });
 });

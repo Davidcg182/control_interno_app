@@ -11,8 +11,8 @@ export async function saveCandidate(
   if (await deps.corpus.saveVersion(version, chunks, deps.embedder.model)) {
     return { status: 'created', versionId: version.id };
   }
-  const { sourceId, contentSha256 } = version;
-  const stored = await deps.corpus.findVersionByContent(sourceId, contentSha256);
+  const { sourceId, contentSha256, articlePrefixes } = version;
+  const stored = await deps.corpus.findVersionByContent(sourceId, contentSha256, articlePrefixes);
   if (!stored) throw new Error('The store refused a version whose text it does not have');
   return { status: 'unchanged', versionId: stored.id };
 }

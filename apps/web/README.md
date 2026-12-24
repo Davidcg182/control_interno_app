@@ -29,13 +29,14 @@ las reglas de seguridad: `docs/diseno/000-D0-6-seguridad-base.md`.
 | `src/api/team.ts` | `teamQueryOptions`, `inviteMember`, `revokeInvitation`, `changeMemberRole`, `setMemberStatus` y `memberStateLabel` |
 | `src/api/entities.ts` | `entitiesQueryOptions`, `inviteEntity`, `inviteHead`, `resendHeadInvitation`, `revokeHeadInvitation` (operador) |
 | `src/api/regulations.ts` | `regulationsQueryOptions` (consulta cada 5 s **solo** mientras haya una carga en curso), `versionComparisonQueryOptions(id)` y las acciones del operador sobre las normas |
+| `src/api/entity-regulations.ts` | Las del Jefe: `regulationsInForceQueryOptions`, `regulationRequestsQueryOptions`, `createRequest` y `cancelRequest` |
 | `src/api/use-attempt-key.ts` | `useAttemptKey()`: la misma `Idempotency-Key` al reintentar los mismos datos, otra si cambian |
 | `src/api/reminders.ts` | `reminderNoticesQueryOptions` (clave `['reminders']`, sin consultas en bucle ni al enfocar), `reminderQueryOptions(subject)` (un 404 es `null`), `scheduleReminder`, `completeReminder` y `noticeText` |
 | `src/api/session.ts` | `meQueryOptions` (`GET /api/me`, sin consultas en bucle ni al enfocar la ventana), `useActor()` y `logout()` |
 | `src/lib/format-day.ts` | `formatDay`: una fecha `YYYY-MM-DD` en español, en UTC para que no se corra un día |
 | `src/routes/` | Rutas por archivo; el plugin genera `src/routeTree.gen.ts` (versionado, fuera de ESLint y Prettier) |
 | `src/modules/registry.ts` | `moduleRegistry`: clave del módulo → etiqueta, ícono y ruta |
-| `src/components/` | Marco (`AppShell`, `ModuleNav`, `ReminderBell`, `LogoutButton`), `ReminderDialog`, `AuditParticipants`, `TeamProblem`, `InvitationEmailStatus`, los de "Normas" (`AddRegulationForm`, `RegulationCard`, `RegulationDecisionDialog`, `RegulationProblem`), `NoAccess`, `SessionError`; `ui/` son los de shadcn |
+| `src/components/` | Marco (`AppShell`, `ModuleNav`, `ReminderBell`, `LogoutButton`), `ReminderDialog`, `AuditParticipants`, `TeamProblem`, `InvitationEmailStatus`, los de "Normas" (`AddRegulationForm`, `RegulationCard`, `RegulationDecisionDialog`, `RegulationProblem`; `CorpusAdministration`, `PendingRequests` y `ChangeArticlesDialog` del operador; `EntityRegulations` del Jefe), `FormField`, `NoAccess`, `SessionError`; `ui/` son los de shadcn |
 | `e2e/` | Playwright contra Keycloak, Postgres, API y Vite reales (`pnpm e2e`) |
 
 ## Rutas
@@ -50,8 +51,8 @@ las reglas de seguridad: `docs/diseno/000-D0-6-seguridad-base.md`.
 | `/audits/$auditId` | Título, tipo, papel del actor y fecha; un 404 muestra "No encontramos esta auditoría.". Botón "Programar recordatorio" o "Recordatorio: vence el …", que abre `ReminderDialog`; lista de participantes y, para quien puede compartir, agregar y quitar. Quien solo lee ve "No participas" |
 | `/team` | "Equipo": invitar (con la pista del correo oficial), miembros e invitaciones, cambiar rol, anular, deshabilitar y reactivar. Cada control sale solo con su capacidad; "Sin acceso" sin el módulo `platform` |
 | `/entities` | "Entidades" (operador): invitar una entidad con su primer Jefe; por entidad, sus Jefes con el estado de la invitación y del correo, invitar otro Jefe, reenviar y anular. "Sin acceso" sin el módulo `operator` |
-| `/regulations` | "Normas" (operador): "Por revisar", registrar una norma y una tarjeta por norma con su estado, historial, última carga y acciones (buscar cambios o subir el PDF, retirar) |
-| `/regulations/versions/$versionId` | Qué cambia una versión frente a la última aprobada, artículo por artículo, y aprobar o descartar. El texto de la norma se pinta como texto, nunca como HTML |
+| `/regulations` | "Normas". **Jefe:** normas vigentes, "Solicitar un cambio" y "Mis solicitudes". **Operador** (`regulations:source:read`): "Solicitudes pendientes", "Por revisar", registrar una norma y una tarjeta por norma con su estado, historial, última carga y acciones (buscar cambios, cambiar artículos o subir el PDF, retirar, reactivar). `?recalibrate=<código>` avisa que falta recalibrar la búsqueda |
+| `/regulations/versions/$versionId` | Solo con `regulations:source:read`. Qué cambia una versión frente a la última aprobada, artículo por artículo, y aprobar o descartar. El texto de la norma se pinta como texto, nunca como HTML |
 
 Las tres rutas de `/audits` pintan "Sin acceso" si `audits` no está en `actor.modules`.
 
@@ -82,13 +83,13 @@ verificación CSRF. `PUBLIC_ORIGIN` debe ser `http://localhost:5173`. Componente
 
 ## Probar
 
-- `src/app.test.tsx`, `src/audits.test.tsx`, `src/reminders.test.tsx`, `src/team.test.tsx`, `src/entities.test.tsx` y `src/regulations.test.tsx` (proyecto `web` de Vitest, jsdom): monta el router real con
+- `src/app.test.tsx`, `src/audits.test.tsx`, `src/reminders.test.tsx`, `src/team.test.tsx`, `src/entities.test.tsx`, `src/regulations.test.tsx` y `src/entity-regulations.test.tsx` (proyecto `web` de Vitest, jsdom): monta el router real con
   `createMemoryHistory` y responde la API con MSW (`src/test/setup.ts`, `server.use(...)` en cada
   prueba; `GET /api/reminders` responde `{ notices: [] }` por defecto). Se prueba lo que el usuario ve y la solicitud que salió, no los componentes internos.
 - `pnpm e2e`: el recorrido de sesión (`e2e/session.spec.ts`) el de crear una auditoría vacía
   (`e2e/audits.spec.ts`, criterio de salida de la Fase 0) y el de programar un recordatorio y marcarlo
   como hecho desde la campana (`e2e/reminders.spec.ts`) y el del equipo: invitar, compartir y
-  no registrado (`e2e/team.spec.ts`) y el del operador (`e2e/operator.spec.ts`; de las normas, solo lectura: el corpus es inmutable), con Keycloak real. Antes: `pnpm dev:up && pnpm db:setup &&
+  no registrado (`e2e/team.spec.ts`) y el del operador (`e2e/operator.spec.ts`; de las normas, solo lectura, porque el corpus es inmutable; el Jefe solicita una y la anula), con Keycloak real. Antes: `pnpm dev:up && pnpm db:setup &&
   pnpm db:seed` y, una vez, `pnpm --filter @app/web exec playwright install chromium`. Levanta la
   API y Vite si no están arriba. Lee `KEYCLOAK_AUDITOR_PASSWORD` del `.env`. No corre en
   `pnpm check` ni en la integración continua (necesita Keycloak).

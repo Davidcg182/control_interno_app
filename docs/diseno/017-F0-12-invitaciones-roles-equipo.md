@@ -72,7 +72,7 @@ rol de la aplicación.
 - Envío de correo y registro propio en el proveedor: **F0-15**, necesario antes de invitar a una entidad
   real.
 - Cuenta y panel del operador, con sus acciones (`tenant:invite`) en la bitácora: **F0-16**. Gestión de
-  normas por el Jefe: **F0-17**.
+  normas por el Jefe: resuelto en **F0-17** (`022-F0-17-solicitudes-alcance-normas.md`), por solicitud al operador.
 - El cierre de la sesión del proveedor tras un rechazo no es parte del estándar OIDC (probado en
   Keycloak): **F0-15** debe comprobarlo en el proveedor definitivo.
 - La bitácora no guarda a quién se agregó a una auditoría, solo la auditoría.

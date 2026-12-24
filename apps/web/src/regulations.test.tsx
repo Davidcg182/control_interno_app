@@ -2,6 +2,7 @@ import type { ActorDto } from '@app/platform/contracts';
 import type {
   CorpusSourceOverviewDto,
   CorpusVersionComparisonDto,
+  PendingRegulationRequestDto,
 } from '@app/regulations/contracts';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { render, screen, within } from '@testing-library/react';
@@ -19,6 +20,8 @@ const allCapabilities = [
   'regulations:source:read',
   'regulations:source:create',
   'regulations:source:retire',
+  'regulations:source:reactivate',
+  'regulations:request:resolve',
   'regulations:version:ingest',
   'regulations:version:approve',
   'regulations:version:dismiss',
@@ -77,8 +80,9 @@ const comparison: CorpusVersionComparisonDto = {
     status: 'candidate',
     retrievedAt: candidate.retrievedAt,
     articleCount: 34,
+    articlePrefixes: ['12', '13'],
   },
-  base: { versionId: id(1), effectiveFrom: '2026-12-09' },
+  base: { versionId: id(1), effectiveFrom: '2026-12-09', articlePrefixes: [] },
   units: [
     { unit: { kind: 'article', article: '1' }, change: 'same', before: 'Igual', after: 'Igual' },
     {
@@ -101,6 +105,34 @@ const signedInWith = (capabilities = allCapabilities, modules = ['operator', 're
     modules,
   };
   server.use(http.get('/api/me', () => HttpResponse.json(actor)));
+  pendingRespond([]);
+};
+
+const pendingRequest = (
+  overrides: Partial<PendingRegulationRequestDto> = {},
+): PendingRegulationRequestDto => ({
+  id: id(5),
+  entityId: id(6),
+  entityName: 'Alcaldía de Itagüí',
+  kind: 'change',
+  norm: 'Ley 87 de 1993',
+  sourceCode: 'LEY-87-1993',
+  articlePrefixes: ['5', '12'],
+  reason: 'Auditoría de Talento Humano',
+  requestedAt: '2026-12-23T15:00:00.000Z',
+  ...overrides,
+});
+
+const pendingRespond = (...answers: PendingRegulationRequestDto[][]) => {
+  const requests = vi.fn();
+  server.use(
+    http.get(`${base}/requests`, () => {
+      const answer = answers[Math.min(requests.mock.calls.length, answers.length - 1)];
+      requests();
+      return HttpResponse.json({ requests: answer });
+    }),
+  );
+  return requests;
 };
 
 // Each answer once; the last one keeps answering.
@@ -400,7 +432,9 @@ describe('regulations page', () => {
 
     await user.click((await card('Ley 87 de 1993')).getByRole('button', { name: 'Retirar' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Retirar Ley 87 de 1993' }));
-    expect(dialog.getByText(/no se puede deshacer.*todas las entidades/)).toBeTruthy();
+    expect(
+      dialog.getByText(/afecta a todas las entidades.*Se puede reactivar después/),
+    ).toBeTruthy();
     expect(sent).toEqual([]);
     await user.type(dialog.getByLabelText('Retirada desde'), '2027-01-01');
     await user.type(dialog.getByLabelText('Motivo'), 'Derogada');
@@ -418,6 +452,179 @@ describe('regulations page', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  const retiredLaw = (overrides: Partial<CorpusSourceOverviewDto> = {}) =>
+    law({
+      state: { status: 'retired', retiredFrom: '2026-12-10' },
+      retirements: [{ retiredFrom: '2026-12-10', retiredBy: 'Olga Operadora', note: 'Error' }],
+      ...overrides,
+    });
+
+  it('reactivates a retired norm, and says that the search awaits calibration (CA13, CA14)', async () => {
+    signedInWith();
+    const listed = sourcesRespond([retiredLaw()], [law()]);
+    const sent = accept('post', '/sources/:code/reactivations', 201, {
+      code: 'LEY-87-1993',
+      effectiveFrom: '2026-12-20',
+    });
+    const { user } = renderApp();
+    const norm = await card('Ley 87 de 1993');
+    expect(norm.queryByRole('button', { name: 'Retirar' })).toBeNull();
+
+    await user.click(norm.getByRole('button', { name: 'Reactivar' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Reactivar Ley 87 de 1993' }));
+    await user.type(dialog.getByLabelText('Rige desde'), '2026-12-20');
+    await user.type(dialog.getByLabelText('Motivo'), 'Se retiró por error');
+    await user.click(dialog.getByRole('button', { name: 'Reactivar norma' }));
+
+    const notice = await screen.findByText(/Falta recalibrar la búsqueda/);
+    expect(notice.textContent).toContain('LEY-87-1993');
+    expect(listed).toHaveBeenCalledTimes(2);
+    expect(sent).toEqual([
+      {
+        path: '/sources/LEY-87-1993/reactivations',
+        key: expect.stringMatching(uuidPattern) as string,
+        body: { effectiveFrom: '2026-12-20', note: 'Se retiró por error' },
+      },
+    ]);
+  });
+
+  it('does not offer it again when a later reactivation is already scheduled', async () => {
+    signedInWith();
+    const [approval] = law().approvals;
+    if (!approval) throw new Error('approval');
+    sourcesRespond([
+      retiredLaw({ approvals: [approval, { ...approval, effectiveFrom: '2027-03-01' }] }),
+    ]);
+    renderApp();
+
+    const norm = await card('Ley 87 de 1993');
+    expect(norm.getByText(/rige desde el 1 de marzo de 2027/)).toBeTruthy();
+    expect(norm.queryByRole('button', { name: 'Reactivar' })).toBeNull();
+  });
+
+  it('changes the articles starting from the ones loaded (CA8)', async () => {
+    signedInWith();
+    const listed = sourcesRespond([law({ articlePrefixes: ['5', '12'] }), guide()]);
+    const sent = accept('post', '/sources/:code/ingestions', 202, { ingestionId: id(3) });
+    const { user } = renderApp();
+    const norm = await card('Ley 87 de 1993');
+    expect(norm.getByText('Artículos cargados: 5, 12')).toBeTruthy();
+    expect(
+      (await card('Guía del DAFP')).queryByRole('button', { name: 'Cambiar artículos' }),
+    ).toBeNull();
+
+    await user.click(norm.getByRole('button', { name: 'Cambiar artículos' }));
+    const dialog = within(
+      await screen.findByRole('dialog', { name: 'Cambiar los artículos de Ley 87 de 1993' }),
+    );
+    expect(dialog.getByText(/dejará de citarse.*cuota del día/)).toBeTruthy();
+    const field = dialog.getByLabelText<HTMLInputElement>('Artículos');
+    expect(field.value).toBe('5, 12');
+    await user.clear(field);
+    await user.type(field, '5, 12, 13');
+    await user.click(dialog.getByRole('button', { name: 'Cargar estos artículos' }));
+
+    await vi.waitFor(() => {
+      expect(listed).toHaveBeenCalledTimes(2);
+    });
+    expect(sent).toEqual([
+      {
+        path: '/sources/LEY-87-1993/ingestions',
+        key: expect.stringMatching(uuidPattern) as string,
+        body: { articlePrefixes: ['5', '12', '13'] },
+      },
+    ]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('explains articles that are not numbers', async () => {
+    signedInWith();
+    sourcesRespond([law()]);
+    server.use(
+      http.post(`${base}/sources/:code/ingestions`, () => problem(400, 'validation_failed')),
+    );
+    const { user } = renderApp();
+
+    await user.click(
+      (await card('Ley 87 de 1993')).getByRole('button', { name: 'Cambiar artículos' }),
+    );
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.type(dialog.getByLabelText('Artículos'), 'art. 5');
+    await user.click(dialog.getByRole('button', { name: 'Cargar estos artículos' }));
+
+    expect(await dialog.findByText(/Escribe solo los números/)).toBeTruthy();
+  });
+
+  it('names the articles that the norm does not have (CA9)', async () => {
+    signedInWith();
+    sourcesRespond([
+      law({
+        lastIngestion: ingestion({
+          status: 'failed',
+          failure: 'no_articles_in_scope',
+          missingArticles: ['99', '2.2.6'],
+        }),
+      }),
+    ]);
+    renderApp();
+
+    expect(
+      (await card('Ley 87 de 1993')).getByText(/La norma no tiene estos artículos: 99, 2\.2\.6/),
+    ).toBeTruthy();
+  });
+
+  it.each([
+    ['Atendida', 'fulfilled'],
+    ['Rechazar', 'rejected'],
+  ])('answers the request of an entity: %s (CA5)', async (action, outcome) => {
+    signedInWith();
+    sourcesRespond([law()]);
+    const pending = pendingRespond([pendingRequest()], []);
+    const sent = accept('put', '/requests/:entityId/:requestId/resolution', 200, {
+      requestId: id(5),
+      status: outcome,
+    });
+    const { user } = renderApp();
+    const request = within(
+      await screen.findByRole('listitem', { name: 'Ley 87 de 1993, Alcaldía de Itagüí' }),
+    );
+    expect(request.getByText(/Cambiar los artículos: 5, 12/)).toBeTruthy();
+    expect(request.getByText(/Auditoría de Talento Humano/)).toBeTruthy();
+
+    await user.click(request.getByRole('button', { name: action }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.type(dialog.getByLabelText('Respuesta'), 'Rige desde enero');
+    await user.click(dialog.getByRole('button', { name: 'Enviar respuesta' }));
+
+    expect(await screen.findByText('No hay solicitudes pendientes.')).toBeTruthy();
+    expect(pending).toHaveBeenCalledTimes(2);
+    expect(sent).toMatchObject([
+      {
+        path: `/requests/${id(6)}/${id(5)}/resolution`,
+        body: { outcome, response: 'Rige desde enero' },
+      },
+    ]);
+  });
+
+  it('explains a request that the entity cancelled in the meantime (CA6)', async () => {
+    signedInWith();
+    sourcesRespond([law()]);
+    pendingRespond([pendingRequest()]);
+    server.use(
+      http.put(`${base}/requests/:entityId/:requestId/resolution`, () =>
+        problem(409, 'request_closed'),
+      ),
+    );
+    const { user } = renderApp();
+
+    await user.click(await screen.findByRole('button', { name: 'Atendida' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.type(dialog.getByLabelText('Respuesta'), 'Lista');
+    await user.click(dialog.getByRole('button', { name: 'Enviar respuesta' }));
+
+    expect(await dialog.findByText('Esta solicitud ya se cerró.')).toBeTruthy();
+  });
+
   it('offers no action to who can only read', async () => {
     signedInWith(['regulations:access', 'regulations:source:read']);
     sourcesRespond([law({ candidates: [candidate] }), guide()]);
@@ -425,7 +632,8 @@ describe('regulations page', () => {
 
     await card('Ley 87 de 1993');
     expect(screen.queryByRole('form', { name: 'Registrar norma' })).toBeNull();
-    for (const name of ['Buscar cambios', 'Retirar', 'Cargar PDF']) {
+    expect(screen.queryByText('Solicitudes pendientes')).toBeNull();
+    for (const name of ['Buscar cambios', 'Cambiar artículos', 'Retirar', 'Cargar PDF']) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
   });
@@ -482,6 +690,7 @@ describe('version review page', () => {
 
     await card('Ley 87 de 1993');
     expect(router.state.location.pathname).toBe('/regulations');
+    expect(screen.getByText(/Falta recalibrar la búsqueda: avisa al equipo técnico/)).toBeTruthy();
     expect(sent).toMatchObject([
       {
         path: `/versions/${id(2)}/approval`,
@@ -559,6 +768,23 @@ describe('version review page', () => {
     expect(screen.getByRole('region', { name: 'Preámbulo' }).textContent).toContain(
       'El Congreso de Colombia',
     );
+  });
+
+  it('says which articles it loads and which ones the version in force had (CA8)', async () => {
+    signedInWith();
+    compared();
+    renderApp(path);
+
+    expect(
+      await screen.findByText('Artículos cargados: 12, 13. La versión vigente: norma completa.'),
+    ).toBeTruthy();
+  });
+
+  it('is closed to a head of control, who has the module but not the corpus (CA2)', async () => {
+    signedInWith(['regulations:access', 'regulations:request:read'], ['regulations']);
+    renderApp(path);
+
+    expect(await screen.findByText('Sin acceso')).toBeTruthy();
   });
 
   it('says when the version does not exist', async () => {

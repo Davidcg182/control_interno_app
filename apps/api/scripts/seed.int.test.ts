@@ -32,7 +32,7 @@ describe('development seed', () => {
       [developmentEntityId],
     );
     expect(rows).toEqual([
-      { name: 'Alcaldía de desarrollo', role: 'Jefe de Control', capabilities: 12 },
+      { name: 'Alcaldía de desarrollo', role: 'Jefe de Control', capabilities: 15 },
       { name: 'Alcaldía de desarrollo', role: 'Auditor', capabilities: 5 },
       { name: 'Alcaldía de desarrollo', role: 'Auxiliar', capabilities: 2 },
     ]);

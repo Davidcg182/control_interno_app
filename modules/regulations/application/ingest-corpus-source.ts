@@ -1,8 +1,10 @@
 import { newId } from '@app/kernel/id';
 import { err, ok, type Result } from '@app/kernel/result';
+import { type ArticlePrefixes, prefixesWithoutArticle } from '../domain/article-scope.ts';
 import { chunkRegulation, embeddingTextOf } from '../domain/chunking.ts';
 import { rawObjectKey } from '../domain/corpus-version.ts';
 import { sha256Hex } from './content-hash.ts';
+import { embedMissing } from './embed-missing.ts';
 import type {
   CorpusRepository,
   EmbeddingModel,
@@ -37,20 +39,18 @@ export type IngestOutcome =
 export type IngestResult =
   | Result<
       IngestOutcome,
-      | 'source_not_found'
-      | 'source_needs_file'
-      | 'no_articles_in_scope'
-      | 'embedding_unavailable'
-      | 'time_limit_exceeded'
+      'source_not_found' | 'source_needs_file' | 'embedding_unavailable' | 'time_limit_exceeded'
     >
+  | { ok: false; error: 'no_articles_in_scope'; missingArticles: string[] }
   | { ok: false; error: 'fetch_failed'; failure: FetchFailure }
   | { ok: false; error: 'parse_failed'; failure: ParseFailure };
 
 // All or nothing: the version, its chunks and their vectors are stored in one write after every
-// step succeeded and before the signal expires. An unchanged text stores no copy at all.
+// step succeeded and before the signal expires. An unchanged text stores no copy at all. Without a
+// scope, it keeps that of the last version nobody dismissed.
 export async function ingestCorpusSource(
   deps: IngestDeps,
-  input: { code: string },
+  input: { code: string; articlePrefixes?: ArticlePrefixes },
   signal?: AbortSignal,
 ): Promise<IngestResult> {
   const source = await deps.corpus.findSource(input.code);
@@ -62,20 +62,32 @@ export async function ingestCorpusSource(
   const parsed = deps.parser.parse(fetched.value);
   if (!parsed.ok) return { ok: false, error: 'parse_failed', failure: parsed.error };
 
-  const existing = await deps.corpus.findVersionByContent(source.id, parsed.value.contentSha256);
+  const { text, contentSha256 } = parsed.value;
+  const articlePrefixes =
+    input.articlePrefixes ??
+    (await deps.corpus.findLatestVersion(source.id))?.articlePrefixes ??
+    source.articlePrefixes;
+  const missingArticles = prefixesWithoutArticle(
+    articlePrefixes,
+    text.articles.map((a) => a.number),
+  );
+  if (text.articles.length === 0 || missingArticles.length > 0) {
+    return { ok: false, error: 'no_articles_in_scope', missingArticles };
+  }
+
+  const existing = await deps.corpus.findVersionByContent(
+    source.id,
+    contentSha256,
+    articlePrefixes,
+  );
   if (existing) return ok({ status: 'unchanged', versionId: existing.id });
 
-  const chunks = chunkRegulation(source, parsed.value.text);
+  const chunks = chunkRegulation({ ...source, articlePrefixes }, text);
   const articleCount = new Set(
     chunks.flatMap((c) => (c.locator.kind === 'article' ? [c.locator.article] : [])),
   ).size;
-  if (articleCount === 0) return err('no_articles_in_scope');
-
   const indexable = chunks.filter((c) => c.indexable);
-  const vectors = await deps.embedder.embedDocuments(
-    indexable.map((c) => ({ title: c.heading, text: embeddingTextOf(c.body) })),
-    signal,
-  );
+  const vectors = await embedMissing(deps, source.id, indexable, embeddingTextOf, signal);
   if (signal?.aborted) return err('time_limit_exceeded');
   if (!vectors.ok) return vectors;
 
@@ -84,7 +96,7 @@ export async function ingestCorpusSource(
     id: newId(),
     sourceId: source.id,
     sourceCode: source.code,
-    contentSha256: parsed.value.contentSha256,
+    contentSha256,
     rawSha256,
     rawObjectKey: rawObjectKey(source.code, rawSha256),
     retrievedAt,
@@ -92,6 +104,7 @@ export async function ingestCorpusSource(
       ? { publisherUpdatedOn: parsed.value.publisherUpdatedOn }
       : {}),
     articleCount,
+    articlePrefixes,
   };
   const vectorOf = new Map(indexable.map((c, i) => [c, vectors.value[i] ?? null]));
   const stored: StoredChunk[] = chunks.map((c) => ({

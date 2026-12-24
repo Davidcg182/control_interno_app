@@ -2,6 +2,8 @@ import { newId } from '@app/kernel/id';
 import { describe, expect, it } from 'vitest';
 import type { RegulationText } from '../domain/regulation-text.ts';
 import { addCorpusSource } from './add-corpus-source.ts';
+import { approveCorpusVersion } from './approve-corpus-version.ts';
+import { dismissCorpusVersion } from './dismiss-corpus-version.ts';
 import { ingestCorpusSource } from './ingest-corpus-source.ts';
 import {
   createInMemoryRegulations,
@@ -192,7 +194,11 @@ describe('ingestCorpusSource', () => {
     const { regulations, ingest } = await setup();
     regulations.serve(url, regulationText({}));
 
-    expect(await ingest()).toEqual({ ok: false, error: 'no_articles_in_scope' });
+    expect(await ingest()).toEqual({
+      ok: false,
+      error: 'no_articles_in_scope',
+      missingArticles: [],
+    });
     expect(await ingestCorpusSource(regulations.deps, { code: 'LEY-80-1993' })).toEqual({
       ok: false,
       error: 'source_not_found',
@@ -205,6 +211,145 @@ describe('ingestCorpusSource', () => {
 
     expect(await ingest()).toEqual({ ok: false, error: 'source_needs_file' });
     expect(regulations.store.versions).toEqual([]);
+  });
+});
+
+describe('the scope of a load', () => {
+  const decree = {
+    code: 'DEC-1083-2015',
+    title: 'Decreto 1083 de 2015',
+    kind: 'decree',
+    url,
+    articlePrefixes: ['2.2.21'],
+  } as const;
+  const decreeText = regulationText({
+    '2.2.5.1.1': ['Nombramiento.'],
+    '2.2.5.1.2': ['Posesión.'],
+    '2.2.21.4.9': ['Informes.'],
+    '2.2.50.1': ['Otra materia.'],
+  });
+
+  async function plantDecree() {
+    const { regulations } = await setup(decree);
+    regulations.serve(url, decreeText);
+    let day = 9;
+    const load = async (articlePrefixes?: string[]) => {
+      const result = await ingestCorpusSource(regulations.deps, {
+        code: decree.code,
+        ...(articlePrefixes ? { articlePrefixes } : {}),
+      });
+      if (!result.ok) throw new Error(result.error);
+      return result.value;
+    };
+    const approve = async (versionId: string) => {
+      const approved = await approveCorpusVersion(regulations.deps, {
+        actor: testOperator,
+        versionId,
+        effectiveFrom: `2026-12-${String(day++).padStart(2, '0')}`,
+        note: 'Carga',
+      });
+      if (!approved.ok) throw new Error(approved.error);
+    };
+    return {
+      regulations,
+      load,
+      approve,
+      scopes: () => regulations.store.versions.map((v) => v.articlePrefixes),
+      articlesOf: (versionId: string) =>
+        regulations.store.chunks
+          .filter((c) => c.versionId === versionId)
+          .map((c) => c.locator.kind === 'article' && c.locator.article),
+      // What the model received since the last call.
+      sentToModel: () => regulations.store.embeddedTexts.splice(0),
+    };
+  }
+
+  it('is the one asked for, and the same text makes another candidate (CA8, CA11)', async () => {
+    const s = await plantDecree();
+    const first = await s.load();
+    await s.approve(first.versionId);
+    expect(s.sentToModel()).toEqual(['Informes.']);
+
+    const wider = await s.load(['2.2.5', '2.2.21']);
+
+    expect(wider.status).toBe('created');
+    expect(s.articlesOf(wider.versionId)).toEqual(['2.2.5.1.1', '2.2.5.1.2', '2.2.21.4.9']);
+    expect(s.scopes()).toEqual([['2.2.21'], ['2.2.5', '2.2.21']]);
+    expect(s.sentToModel()).toEqual(['Nombramiento.', 'Posesión.']);
+    const vectorOf = (versionId: string) =>
+      s.regulations.store.chunks.find((c) => c.versionId === versionId && c.body === 'Informes.')
+        ?.embedding;
+    expect(vectorOf(wider.versionId)).toEqual(vectorOf(first.versionId));
+    expect(s.regulations.store.approvals).toHaveLength(1);
+  });
+
+  it('is by default that of the last version, unless it was dismissed (CA12)', async () => {
+    const s = await plantDecree();
+    await s.approve((await s.load()).versionId);
+    const wider = await s.load(['2.2.5', '2.2.21']);
+
+    expect(await s.load()).toEqual({ status: 'unchanged', versionId: wider.versionId });
+    await dismissCorpusVersion(s.regulations.deps, {
+      actor: testOperator,
+      versionId: wider.versionId,
+      note: 'No hacía falta',
+    });
+    s.regulations.serve(url, regulationText({ '2.2.21.4.9': ['Informes trimestrales.'] }));
+    await s.load();
+
+    expect(s.scopes().at(-1)).toEqual(['2.2.21']);
+  });
+
+  it('can become the whole norm', async () => {
+    const s = await plantDecree();
+    await s.load();
+
+    const whole = await s.load([]);
+
+    expect(s.articlesOf(whole.versionId)).toHaveLength(4);
+    expect(await s.load()).toEqual({ status: 'unchanged', versionId: whole.versionId });
+  });
+
+  it('goes back to an earlier one without calling the model (CA10, CA11)', async () => {
+    const s = await plantDecree();
+    await s.approve((await s.load()).versionId);
+    await s.approve((await s.load(['2.2.5', '2.2.21'])).versionId);
+    const calls = s.regulations.store.embeddingCalls;
+
+    const back = await s.load(['2.2.21']);
+
+    expect(back.status).toBe('created');
+    expect(s.articlesOf(back.versionId)).toEqual(['2.2.21.4.9']);
+    expect(s.regulations.store.embeddingCalls).toBe(calls);
+    expect(s.regulations.store.chunks.at(-1)?.embedding).not.toBeNull();
+  });
+
+  it('goes back to an earlier text (CA10)', async () => {
+    const s = await plantDecree();
+    await s.approve((await s.load()).versionId);
+    s.regulations.serve(url, regulationText({ '2.2.21.4.9': ['Informes trimestrales.'] }));
+    await s.approve((await s.load()).versionId);
+    s.regulations.serve(url, decreeText);
+
+    expect((await s.load()).status).toBe('created');
+    expect(s.regulations.store.versions).toHaveLength(3);
+  });
+
+  it('fails whole when the norm lacks an article asked for, and says which (CA9)', async () => {
+    const s = await plantDecree();
+
+    expect(
+      await ingestCorpusSource(s.regulations.deps, {
+        code: decree.code,
+        articlePrefixes: ['2.2.5.1.1', '2.2.6', '2.2.21.9'],
+      }),
+    ).toEqual({
+      ok: false,
+      error: 'no_articles_in_scope',
+      missingArticles: ['2.2.6', '2.2.21.9'],
+    });
+    expect(s.regulations.store.versions).toEqual([]);
+    expect(s.regulations.store.embeddingCalls).toBe(0);
   });
 });
 

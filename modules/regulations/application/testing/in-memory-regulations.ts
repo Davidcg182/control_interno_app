@@ -1,11 +1,13 @@
 import { createHash } from 'node:crypto';
 import { newId } from '@app/kernel/id';
 import { err, ok } from '@app/kernel/result';
+import { type ArticlePrefixes, sameArticlePrefixes } from '../../domain/article-scope.ts';
 import type { CorpusSource } from '../../domain/corpus-source.ts';
-import type {
-  CorpusVersion,
-  CorpusVersionApproval,
-  CorpusVersionDismissal,
+import {
+  type CorpusVersion,
+  type CorpusVersionApproval,
+  type CorpusVersionDismissal,
+  latestApproval,
 } from '../../domain/corpus-version.ts';
 import type { LayoutLine } from '../../domain/document-layout.ts';
 import type { EntityDocument, EntityDocumentVersion } from '../../domain/entity-document.ts';
@@ -17,6 +19,7 @@ import type {
 } from '../../domain/references.ts';
 import { paragraphOf, type RegulationText } from '../../domain/regulation-text.ts';
 import type { RegulationIngestion } from '../../domain/regulation-ingestion.ts';
+import type { RegulationRequest } from '../../domain/regulation-request.ts';
 import { effectiveAt, type Retirement } from '../../domain/retirement.ts';
 import type {
   ChunkFilters,
@@ -34,9 +37,11 @@ import type {
   RawSourceStore,
   RegulationIngestionRepository,
   RegulationParser,
+  RegulationRequestRepository,
   RegulationsAccessPolicy,
   RegulationsActivity,
   RegulationsActivityLog,
+  RegulationsEntityNames,
   RetrievedChunk,
   SourceFetcher,
   StoredChunk,
@@ -138,6 +143,7 @@ export function createInMemoryRegulations(
     approvals: [] as CorpusVersionApproval[],
     dismissals: [] as CorpusVersionDismissal[],
     ingestions: [] as RegulationIngestion[],
+    requests: [] as RegulationRequest[],
     activityEntries: [] as RegulationsActivity[],
     retirements: [] as Retirement[],
     entityDocuments: [] as EntityDocument[],
@@ -193,6 +199,20 @@ export function createInMemoryRegulations(
   const approvalsOf = (sourceId: string) => store.approvals.filter((a) => a.sourceId === sourceId);
   const retirementsOf = (sourceId: string) =>
     store.retirements.filter((r) => r.sourceId === sourceId);
+  const versionByContent = (
+    sourceId: string,
+    contentSha256: string,
+    articlePrefixes: ArticlePrefixes,
+  ) =>
+    store.versions.find(
+      (v) =>
+        v.sourceId === sourceId &&
+        v.contentSha256 === contentSha256 &&
+        sameArticlePrefixes(v.articlePrefixes, articlePrefixes) &&
+        isLive(v) &&
+        (!store.approvals.some((a) => a.versionId === v.id) ||
+          latestApproval(approvalsOf(sourceId))?.versionId === v.id),
+    ) ?? null;
   // Stores the event only if it is still allowed, like the adapters under their lock.
   const saveIf = <T>(allowed: boolean, events: T[], event: T): Promise<boolean> => {
     if (allowed) events.push(event);
@@ -204,17 +224,25 @@ export function createInMemoryRegulations(
     listSources: () => Promise.resolve([...store.sources]),
     saveSource: (source) =>
       saveIf(!store.sources.some((s) => s.code === source.code), store.sources, source),
-    findVersionByContent: (sourceId, contentSha256) =>
+    findVersionByContent: (sourceId, contentSha256, articlePrefixes) =>
+      Promise.resolve(versionByContent(sourceId, contentSha256, articlePrefixes)),
+    // One model only: what tells models apart is tested against the adapter.
+    findEmbeddings: (sourceId, _model, texts) =>
       Promise.resolve(
-        store.versions.find(
-          (v) => v.sourceId === sourceId && v.contentSha256 === contentSha256 && isLive(v),
-        ) ?? null,
+        texts.map(({ heading, body }) => {
+          const stored = store.chunks.find(
+            (c) =>
+              c.heading === heading &&
+              c.body === body &&
+              c.embedding &&
+              store.versions.some((v) => v.id === c.versionId && v.sourceId === sourceId),
+          );
+          return stored?.embedding ?? null;
+        }),
       ),
     saveVersion: (version, chunks) => {
-      const { sourceId, contentSha256 } = version;
-      const same = store.versions.some(
-        (v) => v.sourceId === sourceId && v.contentSha256 === contentSha256 && isLive(v),
-      );
+      const { sourceId, contentSha256, articlePrefixes } = version;
+      const same = versionByContent(sourceId, contentSha256, articlePrefixes) !== null;
       if (!same) store.chunks.push(...chunks);
       return saveIf(!same, store.versions, version);
     },
@@ -235,6 +263,16 @@ export function createInMemoryRegulations(
           (a) => a.versionId === versionId || a.effectiveFrom >= effectiveFrom,
         ) &&
         !retirementsOf(sourceId).some((r) => r.retiredFrom >= effectiveFrom);
+      return saveIf(allowed, store.approvals, approval);
+    },
+    saveReactivation: (approval) => {
+      const { sourceId, versionId, effectiveFrom } = approval;
+      const last = latestApproval(approvalsOf(sourceId));
+      const retirements = retirementsOf(sourceId);
+      const allowed =
+        last?.versionId === versionId &&
+        retirements.some((r) => r.retiredFrom > last.effectiveFrom) &&
+        !retirements.some((r) => r.retiredFrom >= effectiveFrom);
       return saveIf(allowed, store.approvals, approval);
     },
     findDismissal: (versionId) =>
@@ -290,7 +328,22 @@ export function createInMemoryRegulations(
         }),
       ),
     listEffectiveSources: ({ asOf }) =>
-      Promise.resolve(effectiveVersions(asOf).map(({ source }) => source)),
+      Promise.resolve(
+        effectiveVersions(asOf).flatMap(({ source, approval }) => {
+          const version = store.versions.find((v) => v.id === approval.versionId);
+          if (!version) return [];
+          const { articlePrefixes, officialVersion } = version;
+          const { effectiveFrom } = approval;
+          return [
+            {
+              ...source,
+              articlePrefixes,
+              effectiveFrom,
+              ...(officialVersion ? { officialVersion } : {}),
+            },
+          ];
+        }),
+      ),
     catalogEntries: ({ asOf }) =>
       Promise.resolve(
         effectiveVersions(asOf).flatMap(({ source, approval }) =>
@@ -329,6 +382,26 @@ export function createInMemoryRegulations(
     },
   };
 
+  const requests: RegulationRequestRepository = {
+    save: (request) =>
+      saveIf(!store.requests.some((r) => r.id === request.id), store.requests, request),
+    find: (entityId, requestId) =>
+      Promise.resolve(
+        store.requests.find((r) => r.entityId === entityId && r.id === requestId) ?? null,
+      ),
+    list: (entityId) =>
+      Promise.resolve(store.requests.filter((r) => r.entityId === entityId).reverse()),
+    close: (entityId, requestId, closure) => {
+      const index = store.requests.findIndex(
+        (r) => r.entityId === entityId && r.id === requestId && r.status === 'pending',
+      );
+      const pending = store.requests[index];
+      if (pending) store.requests[index] = { ...pending, ...closure };
+      return Promise.resolve(pending !== undefined);
+    },
+    listPending: () => Promise.resolve(store.requests.filter((r) => r.status === 'pending')),
+  };
+
   const launcher: IngestionLauncher = {
     launch: (job) => {
       store.launched.push(job);
@@ -348,6 +421,11 @@ export function createInMemoryRegulations(
       if (!store.activityEntries.some((e) => e.id === entry.id)) store.activityEntries.push(entry);
       return Promise.resolve();
     },
+  };
+
+  const entities: { entityId: string; name: string }[] = [];
+  const entityNames: RegulationsEntityNames = {
+    namesOf: (ids) => Promise.resolve(entities.filter((e) => ids.includes(e.entityId))),
   };
 
   const policy: RegulationsAccessPolicy = {
@@ -561,8 +639,10 @@ export function createInMemoryRegulations(
       parser,
       rawSources,
       ingestions,
+      requests,
       launcher,
       activityLog,
+      entityNames,
       policy,
       now: () => currentTime,
     },
@@ -593,6 +673,11 @@ export function createInMemoryRegulations(
       const user = { entityId, userId: newId() };
       users.push(user);
       return user;
+    },
+    plantEntity: (name: string) => {
+      const entityId = newId();
+      entities.push({ entityId, name });
+      return entityId;
     },
     // Only the next entry fails, so a retry can complete what it left out.
     activityLogFails: () => {

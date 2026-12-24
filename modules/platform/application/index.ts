@@ -35,6 +35,7 @@ export { inviteMember } from './invite-member.ts';
 export { inviteTenant } from './invite-tenant.ts';
 export { type ActiveMember, listActiveMembers } from './list-active-members.ts';
 export { type EntityView, listEntities } from './list-entities.ts';
+export { listEntityNames } from './list-entity-names.ts';
 export { listTeam, type TeamView } from './list-team.ts';
 export { revokeHeadInvitation } from './revoke-head-invitation.ts';
 export { revokeInvitation } from './revoke-invitation.ts';

@@ -7,6 +7,11 @@ import type {
   CorpusVersion,
   StoredChunk,
 } from '../application/index.ts';
+import {
+  type ArticlePrefixes,
+  normalizeArticlePrefixes,
+  sameArticlePrefixes,
+} from '../domain/article-scope.ts';
 import { effectiveVersions } from './effective-versions.ts';
 import {
   corpusChunkEmbeddings,
@@ -19,7 +24,17 @@ import {
 } from './regulations.schema.ts';
 
 type SourceRow = typeof corpusSources.$inferSelect;
-type VersionRow = Omit<typeof corpusVersions.$inferSelect, 'createdAt'>;
+type VersionRow = Omit<typeof corpusVersions.$inferSelect, 'createdAt'> & {
+  sourceCode: string;
+  sourcePrefixes: string[];
+};
+
+// The first scopes were stored ending in a dot, and those rows cannot be updated.
+function scopeOf(stored: readonly string[]): string[] {
+  const scope = normalizeArticlePrefixes(stored);
+  if (!scope.ok) throw new Error(`Stored scope: ${scope.error}`);
+  return scope.value;
+}
 
 const toSource = (row: SourceRow): CorpusSource => ({
   id: row.id,
@@ -27,11 +42,11 @@ const toSource = (row: SourceRow): CorpusSource => ({
   title: row.title,
   kind: row.kind,
   url: row.url,
-  articlePrefixes: row.articlePrefixes,
+  articlePrefixes: scopeOf(row.articlePrefixes),
   ...(row.compilesInto ? { compilesInto: row.compilesInto } : {}),
 });
 
-const toVersion = (row: VersionRow & { sourceCode: string }): CorpusVersion => ({
+const toVersion = (row: VersionRow): CorpusVersion => ({
   id: row.id,
   sourceId: row.sourceId,
   sourceCode: row.sourceCode,
@@ -41,6 +56,7 @@ const toVersion = (row: VersionRow & { sourceCode: string }): CorpusVersion => (
   retrievedAt: row.retrievedAt.toISOString(),
   ...(row.publisherUpdatedOn ? { publisherUpdatedOn: row.publisherUpdatedOn } : {}),
   articleCount: row.articleCount,
+  articlePrefixes: scopeOf(row.articlePrefixes ?? row.sourcePrefixes),
   ...(row.officialVersion ? { officialVersion: row.officialVersion } : {}),
   ...(row.sourceFile ? { sourceFile: row.sourceFile } : {}),
   ...(row.pageCount ? { pageCount: row.pageCount } : {}),
@@ -102,6 +118,16 @@ interface RetiredRow extends Record<string, unknown> {
   retiredFrom: string;
 }
 
+interface EffectiveSourceRow extends SourceRow, Record<string, unknown> {
+  effectiveFrom: string;
+  officialVersion: string | null;
+}
+
+interface EmbeddingRow extends Record<string, unknown> {
+  position: number;
+  embedding: string;
+}
+
 interface CandidateRow extends Record<string, unknown> {
   versionId: string;
   sourceCode: string;
@@ -119,8 +145,8 @@ interface CandidateRow extends Record<string, unknown> {
 
 // No entity context: the corpus tables have no entity_id and no RLS (see regulations.schema.ts).
 export function createDrizzleCorpusRepository(db: Database): CorpusRepository {
-  const versionQuery = () =>
-    db
+  const versionQuery = (executor: Database | EntityTransaction = db) =>
+    executor
       .select({
         id: corpusVersions.id,
         sourceId: corpusVersions.sourceId,
@@ -131,6 +157,8 @@ export function createDrizzleCorpusRepository(db: Database): CorpusRepository {
         retrievedAt: corpusVersions.retrievedAt,
         publisherUpdatedOn: corpusVersions.publisherUpdatedOn,
         articleCount: corpusVersions.articleCount,
+        articlePrefixes: corpusVersions.articlePrefixes,
+        sourcePrefixes: corpusSources.articlePrefixes,
         officialVersion: corpusVersions.officialVersion,
         sourceFile: corpusVersions.sourceFile,
         pageCount: corpusVersions.pageCount,
@@ -144,6 +172,30 @@ export function createDrizzleCorpusRepository(db: Database): CorpusRepository {
       .from(corpusVersionDismissals)
       .where(eq(corpusVersionDismissals.versionId, corpusVersions.id)),
   );
+
+  const candidateOrLastApproved = sql`(
+    not exists (select 1 from corpus_version_approvals a where a.version_id = ${corpusVersions.id})
+    or ${corpusVersions.id} = (select a.version_id from corpus_version_approvals a
+                                where a.source_id = ${corpusVersions.sourceId}
+                                order by a.effective_from desc limit 1))`;
+
+  const versionByContent = async (
+    executor: Database | EntityTransaction,
+    sourceId: string,
+    contentSha256: string,
+    articlePrefixes: ArticlePrefixes,
+  ): Promise<CorpusVersion | null> => {
+    const rows = await versionQuery(executor).where(
+      and(
+        eq(corpusVersions.sourceId, sourceId),
+        eq(corpusVersions.contentSha256, contentSha256),
+        live,
+        candidateOrLastApproved,
+      ),
+    );
+    const sameText = rows.map(toVersion);
+    return sameText.find((v) => sameArticlePrefixes(v.articlePrefixes, articlePrefixes)) ?? null;
+  };
 
   // One decision on a source at a time: each write checks again under the lock, because the app
   // cannot lock the rows themselves (FOR UPDATE needs an UPDATE privilege the corpus revokes).
@@ -181,29 +233,27 @@ export function createDrizzleCorpusRepository(db: Database): CorpusRepository {
         .returning({ id: corpusSources.id });
       return saved.length > 0;
     },
-    findVersionByContent: async (sourceId, contentSha256) => {
-      const [row] = await versionQuery().where(
-        and(
-          eq(corpusVersions.sourceId, sourceId),
-          eq(corpusVersions.contentSha256, contentSha256),
-          live,
-        ),
+    findVersionByContent: (sourceId, contentSha256, articlePrefixes) =>
+      versionByContent(db, sourceId, contentSha256, articlePrefixes),
+    findEmbeddings: async (sourceId, model, texts) => {
+      const wanted = texts.map(({ heading, body }, position) => ({ position, heading, body }));
+      const rows = await db.execute<EmbeddingRow>(
+        sql`select distinct on (t.position) t.position, e.embedding::text as embedding
+              from jsonb_to_recordset(${JSON.stringify(wanted)}::jsonb)
+                   as t(position int, heading text, body text)
+              join corpus_chunks c on c.heading = t.heading and c.body = t.body
+              join corpus_versions v on v.id = c.version_id and v.source_id = ${sourceId}
+              join corpus_chunk_embeddings e on e.chunk_id = c.id and e.model = ${model}
+             order by t.position`,
+        'objects',
       );
-      return row ? toVersion(row) : null;
+      const found = new Map(rows.map((r) => [r.position, JSON.parse(r.embedding) as number[]]));
+      return texts.map((_text, position) => found.get(position) ?? null);
     },
     saveVersion: (version, chunks, model) =>
       decide(version.sourceId, async (tx) => {
-        const [same] = await tx
-          .select({ id: corpusVersions.id })
-          .from(corpusVersions)
-          .where(
-            and(
-              eq(corpusVersions.sourceId, version.sourceId),
-              eq(corpusVersions.contentSha256, version.contentSha256),
-              live,
-            ),
-          );
-        if (same) return false;
+        const { sourceId, contentSha256, articlePrefixes } = version;
+        if (await versionByContent(tx, sourceId, contentSha256, articlePrefixes)) return false;
         await tx.insert(corpusVersions).values({
           id: version.id,
           sourceId: version.sourceId,
@@ -213,6 +263,7 @@ export function createDrizzleCorpusRepository(db: Database): CorpusRepository {
           retrievedAt: new Date(version.retrievedAt),
           publisherUpdatedOn: version.publisherUpdatedOn ?? null,
           articleCount: version.articleCount,
+          articlePrefixes: [...version.articlePrefixes],
           officialVersion: version.officialVersion ?? null,
           sourceFile: version.sourceFile ?? null,
           pageCount: version.pageCount ?? null,
@@ -288,6 +339,25 @@ export function createDrizzleCorpusRepository(db: Database): CorpusRepository {
                  and not exists (select 1 from corpus_source_retirements
                                   where source_id = ${approval.sourceId}
                                     and retired_from >= ${approval.effectiveFrom}::date)
+              returning version_id`,
+        ),
+      ),
+    saveReactivation: (approval) =>
+      decide(approval.sourceId, (tx) =>
+        stored(
+          tx,
+          sql`insert into corpus_version_approvals
+                (version_id, source_id, effective_from, approved_by, approved_by_user_id, note)
+              select l.version_id, l.source_id, ${approval.effectiveFrom}::date,
+                     ${approval.approvedBy}, ${approval.approvedByUserId ?? null}::uuid, ${approval.note}
+                from (select * from corpus_version_approvals
+                       where source_id = ${approval.sourceId}
+                       order by effective_from desc limit 1) l
+                join (select max(retired_from) as retired_from from corpus_source_retirements
+                       where source_id = ${approval.sourceId}) r
+                  on r.retired_from > l.effective_from
+               where l.version_id = ${approval.versionId}
+                 and ${approval.effectiveFrom}::date > r.retired_from
               returning version_id`,
         ),
       ),
@@ -391,16 +461,23 @@ export function createDrizzleCorpusRepository(db: Database): CorpusRepository {
         'objects',
       ),
     listEffectiveSources: async ({ asOf }) => {
-      const rows = await db.execute<SourceRow>(
+      const rows = await db.execute<EffectiveSourceRow>(
         sql`with ${effectiveVersions(asOf)}
-            select s.id, s.code, s.title, s.kind, s.url, s.article_prefixes as "articlePrefixes",
-                   s.compiles_into as "compilesInto", s.created_at as "createdAt"
+            select s.id, s.code, s.title, s.kind, s.url, s.compiles_into as "compilesInto",
+                   coalesce(v.article_prefixes, s.article_prefixes) as "articlePrefixes",
+                   e.effective_from::text as "effectiveFrom",
+                   v.official_version as "officialVersion", s.created_at as "createdAt"
               from effective e
               join corpus_sources s on s.id = e.source_id
+              join corpus_versions v on v.id = e.version_id
              order by s.code`,
         'objects',
       );
-      return rows.map(toSource);
+      return rows.map((row) => ({
+        ...toSource(row),
+        effectiveFrom: row.effectiveFrom,
+        ...(row.officialVersion ? { officialVersion: row.officialVersion } : {}),
+      }));
     },
     catalogEntries: async ({ asOf }) => {
       const rows = await db.execute<CatalogRow>(

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { newEntityId, ownerPool, runtimeDatabase } from '@app/database/testing';
 import { makePdf, text } from '@app/documents/testing/pdf';
-import { ok } from '@app/kernel/result';
+import { err, ok } from '@app/kernel/result';
 import type { SourceFetcher } from '@app/regulations/application';
 import { testObjectStorage } from '@app/storage/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -42,7 +42,11 @@ const fetcher: SourceFetcher = {
     ['https://cancilleria.gov.co/', 'https://www.funcionpublica.gov.co/'].some((host) =>
       u.startsWith(host),
     ),
-  fetch: () => Promise.resolve(ok({ bytes: served, contentType: 'text/html' })),
+  // watch reads every source of the shared database: only this file's has a page.
+  fetch: (u) =>
+    Promise.resolve(
+      u === url ? ok({ bytes: served, contentType: 'text/html' }) : err('http_status'),
+    ),
 };
 const run = async (...argv: string[]) => {
   const outcome = await runRegulations(argv, {

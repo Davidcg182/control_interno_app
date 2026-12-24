@@ -5,7 +5,10 @@ import type {
   compareCorpusVersion,
   dismissCorpusVersion,
   getCorpusOverview,
+  listPendingRegulationRequests,
+  reactivateCorpusSource,
   requestIngestion,
+  resolveRegulationRequest,
   retireCorpusSource,
 } from '@app/regulations/application';
 import {
@@ -13,13 +16,19 @@ import {
   addedCorpusSourceSchema,
   approveCorpusVersionRequestSchema,
   approvedCorpusVersionSchema,
+  closedRegulationRequestSchema,
   corpusOverviewSchema,
   corpusVersionComparisonSchema,
   dismissCorpusVersionRequestSchema,
   dismissedCorpusVersionSchema,
   guideFileQuerySchema,
+  ingestionRequestSchema,
   maxGuideFileBytes,
+  pendingRegulationRequestsSchema,
+  reactivateCorpusSourceRequestSchema,
+  reactivatedCorpusSourceSchema,
   requestedIngestionSchema,
+  resolveRegulationRequestSchema,
   retireCorpusSourceRequestSchema,
   retiredCorpusSourceSchema,
 } from '@app/regulations/contracts';
@@ -43,6 +52,9 @@ export interface OperatorRegulationRouteUseCases {
   approveCorpusVersion: UseCase<typeof approveCorpusVersion>;
   dismissCorpusVersion: UseCase<typeof dismissCorpusVersion>;
   retireCorpusSource: UseCase<typeof retireCorpusSource>;
+  reactivateCorpusSource: UseCase<typeof reactivateCorpusSource>;
+  listPendingRegulationRequests: UseCase<typeof listPendingRegulationRequests>;
+  resolveRegulationRequest: UseCase<typeof resolveRegulationRequest>;
 }
 
 const invalid = (detail: string) => [400, 'validation_failed', detail] as const;
@@ -50,6 +62,7 @@ const invalid = (detail: string) => [400, 'validation_failed', detail] as const;
 const problems = {
   forbidden: [403, 'forbidden', 'You are not allowed to do this'],
   source_not_found: [404, 'not_found', 'No such source'],
+  request_not_found: [404, 'not_found', 'No such request'],
   version_not_found: [404, 'not_found', 'No such version'],
   invalid_code: invalid('The code is not valid'),
   invalid_title: invalid('The title is not valid'),
@@ -60,6 +73,7 @@ const problems = {
   invalid_official_version: invalid('The official version is not valid'),
   invalid_source_file: invalid('The file name is not valid'),
   invalid_note: invalid('The note is not valid'),
+  invalid_response: invalid('The response is not valid'),
   invalid_approved_by: invalid('The signature is not valid'),
   invalid_retired_by: invalid('The signature is not valid'),
   invalid_effective_date: invalid('The effective date is not valid'),
@@ -79,6 +93,8 @@ const problems = {
     'The date must be after the last approval or retirement of the source',
   ],
   nothing_to_retire: [409, 'nothing_to_retire', 'The source has no approved version'],
+  not_retired: [409, 'not_retired', 'The source is not retired'],
+  request_closed: [409, 'request_closed', 'The request is already closed'],
   already_retired: [409, 'already_retired', 'The source is already retired'],
   retired_from_not_after_current: [
     409,
@@ -94,6 +110,7 @@ const problemOf = (error: keyof typeof problems) => {
 
 const root = '/api/operator/regulations';
 const sourceParams = z.object({ code: z.string().min(1).max(40) });
+const requestParams = z.object({ entityId: z.uuid(), requestId: z.uuid() });
 const versionParams = z.object({ versionId: z.uuid() });
 // Each ingestion downloads a page and spends the embedding quota.
 const ingestionRateLimit = { max: 10, timeWindow: '1 minute' };
@@ -117,12 +134,7 @@ export const operatorRegulationRoutes: FastifyPluginAsyncZod<Options> = async (
     async (request) => {
       const overview = await regulations.getCorpusOverview({ actor: actorOf(request) });
       if (!overview.ok) throw problemOf(overview.error);
-      return {
-        sources: overview.value.map((source) => ({
-          ...source,
-          articlePrefixes: [...source.articlePrefixes],
-        })),
-      };
+      return { sources: overview.value };
     },
   );
 
@@ -165,16 +177,17 @@ export const operatorRegulationRoutes: FastifyPluginAsyncZod<Options> = async (
       schema: {
         params: sourceParams,
         headers: idempotencyHeaders,
+        body: ingestionRequestSchema,
         response: { 202: requestedIngestionSchema },
       },
     },
     async (request, reply) => {
-      const { code } = request.params;
+      const input = { ...request.params, ...request.body };
       const operation = 'regulations:version:ingest';
       const requested = await regulations.requestIngestion({
         actor: actorOf(request),
-        ingestionId: await claimResourceId(claim, request, operation, { code }),
-        code,
+        ingestionId: await claimResourceId(claim, request, operation, input),
+        ...input,
         correlationId: request.id,
       });
       if (!requested.ok) throw problemOf(requested.error);
@@ -205,6 +218,66 @@ export const operatorRegulationRoutes: FastifyPluginAsyncZod<Options> = async (
       });
       if (!retired.ok) throw problemOf(retired.error);
       return reply.code(201).send(retired.value);
+    },
+  );
+
+  app.post(
+    `${root}/sources/:code/reactivations`,
+    {
+      preValidation: app.requireCapability('regulations:source:reactivate'),
+      schema: {
+        params: sourceParams,
+        headers: idempotencyHeaders,
+        body: reactivateCorpusSourceRequestSchema,
+        response: { 201: reactivatedCorpusSourceSchema },
+      },
+    },
+    async (request, reply) => {
+      const input = { ...request.params, ...request.body };
+      const operation = 'regulations:source:reactivate';
+      const reactivated = await regulations.reactivateCorpusSource({
+        actor: actorOf(request),
+        reactivationId: await claimResourceId(claim, request, operation, input),
+        ...input,
+        correlationId: request.id,
+      });
+      if (!reactivated.ok) throw problemOf(reactivated.error);
+      return reply.code(201).send(reactivated.value);
+    },
+  );
+
+  app.get(
+    `${root}/requests`,
+    {
+      preValidation: app.requireCapability('regulations:request:resolve'),
+      schema: { response: { 200: pendingRegulationRequestsSchema } },
+    },
+    async (request) => {
+      const listed = await regulations.listPendingRegulationRequests({ actor: actorOf(request) });
+      if (!listed.ok) throw problemOf(listed.error);
+      return { requests: listed.value };
+    },
+  );
+
+  app.put(
+    `${root}/requests/:entityId/:requestId/resolution`,
+    {
+      preValidation: app.requireCapability('regulations:request:resolve'),
+      schema: {
+        params: requestParams,
+        body: resolveRegulationRequestSchema,
+        response: { 200: closedRegulationRequestSchema },
+      },
+    },
+    async (request) => {
+      const resolved = await regulations.resolveRegulationRequest({
+        actor: actorOf(request),
+        ...request.params,
+        ...request.body,
+        correlationId: request.id,
+      });
+      if (!resolved.ok) throw problemOf(resolved.error);
+      return resolved.value;
     },
   );
 

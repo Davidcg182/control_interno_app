@@ -8,6 +8,7 @@ import {
 } from '../domain/corpus-version.ts';
 import { chunkGuide } from '../domain/guide-chunking.ts';
 import { sectionsContentHash } from './content-hash.ts';
+import { embedMissing } from './embed-missing.ts';
 import type {
   CorpusRepository,
   DocumentLayoutReader,
@@ -72,14 +73,11 @@ export async function ingestCorpusFile(
   if (indexable.length === 0) return err('no_sections');
 
   const contentSha256 = await sectionsContentHash(chunks);
-  const existing = await deps.corpus.findVersionByContent(source.id, contentSha256);
+  const existing = await deps.corpus.findVersionByContent(source.id, contentSha256, []);
   if (existing) return ok({ status: 'unchanged', versionId: existing.id });
 
   // Not embeddingTextOf: it drops <…> publisher notes, and the Guide writes "(>= 70% y < 90%)".
-  const vectors = await deps.embedder.embedDocuments(
-    indexable.map((c) => ({ title: c.heading, text: c.body })),
-    signal,
-  );
+  const vectors = await embedMissing(deps, source.id, indexable, (body) => body, signal);
   if (signal?.aborted) return err('time_limit_exceeded');
   if (!vectors.ok) return vectors;
 
@@ -95,6 +93,7 @@ export async function ingestCorpusFile(
     ...file.value,
     pageCount,
     articleCount: 0,
+    articlePrefixes: [],
   };
   const vectorOf = new Map(indexable.map((c, i) => [c, vectors.value[i] ?? null]));
   const stored: StoredChunk[] = chunks.map((c) => ({

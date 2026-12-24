@@ -149,6 +149,32 @@ describe('resolveActor', () => {
     expect(actor.value.modules).toEqual(modules);
   });
 
+  it('gives a head of control the norms of its module, and nothing reserved to the operator (CA2)', async () => {
+    const platform = createInMemoryPlatform();
+    const entityId = await plantEntity(platform, 'A');
+    const role = await createRole(
+      { roles: platform.roles, catalogs: testCatalogs },
+      {
+        entityId,
+        name: 'Jefe con reservadas',
+        capabilities: [
+          'regulations:access',
+          'regulations:request:create',
+          'regulations:request:resolve',
+          'regulations:source:reactivate',
+        ],
+      },
+    );
+    if (!role.ok) throw new Error(role.error);
+    await plantUser(platform, entityId, 'sub-jefe', role.value.roleId);
+
+    const actor = await resolve(platform, 'sub-jefe');
+
+    if (!actor.ok) throw new Error(actor.error);
+    expect(actor.value.capabilities).toEqual(['regulations:access', 'regulations:request:create']);
+    expect(actor.value.modules).toEqual(['regulations']);
+  });
+
   it.each([
     ['nothing outside the internal entity', newId(), ['procurement:access'], ['procurement']],
     [

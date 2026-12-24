@@ -39,20 +39,27 @@ export const operatorCatalog = {
   operatorOnly: operatorCapabilities,
 };
 
-const regulationsCapabilities = [
+const headRegulationsCapabilities = [
   'regulations:access',
+  'regulations:request:create',
+  'regulations:request:read',
+];
+
+const operatorRegulationsCapabilities = [
   'regulations:source:read',
   'regulations:source:create',
   'regulations:source:retire',
+  'regulations:source:reactivate',
   'regulations:version:ingest',
   'regulations:version:approve',
   'regulations:version:dismiss',
+  'regulations:request:resolve',
 ];
 
 export const regulationsCatalog = {
   module: 'regulations',
-  capabilities: regulationsCapabilities,
-  operatorOnly: regulationsCapabilities,
+  capabilities: [...headRegulationsCapabilities, ...operatorRegulationsCapabilities],
+  operatorOnly: operatorRegulationsCapabilities,
 };
 
 export const testCatalogs: readonly ModuleCatalog[] = [
@@ -81,12 +88,16 @@ export const auditorTemplate: RoleTemplate = {
 
 export const headTemplate: RoleTemplate = {
   name: 'Jefe de Control',
-  capabilities: [...auditsCatalog.capabilities, ...platformCatalog.capabilities],
+  capabilities: [
+    ...auditsCatalog.capabilities,
+    ...platformCatalog.capabilities,
+    ...headRegulationsCapabilities,
+  ],
 };
 
 export const testRoleTemplates = [headTemplate, auditorTemplate, assistantTemplate];
 
 export const operatorTemplate: RoleTemplate = {
   name: 'Operador',
-  capabilities: [...operatorCapabilities, ...regulationsCapabilities],
+  capabilities: [...operatorCapabilities, 'regulations:access', ...operatorRegulationsCapabilities],
 };

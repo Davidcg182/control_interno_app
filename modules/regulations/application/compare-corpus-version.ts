@@ -16,8 +16,9 @@ export interface CorpusVersionComparison {
     | 'sourceFile'
     | 'pageCount'
     | 'articleCount'
+    | 'articlePrefixes'
   >;
-  base?: { versionId: string; effectiveFrom: string };
+  base?: { versionId: string; effectiveFrom: string } & Pick<CorpusVersion, 'articlePrefixes'>;
   units: UnitComparison[];
 }
 
@@ -38,7 +39,8 @@ export async function compareCorpusVersion(
   ]);
   const own = approvals.find((a) => a.versionId === version.id);
   const base = approvals.filter((a) => !own || a.effectiveFrom < own.effectiveFrom).at(-1);
-  const [before, after] = await Promise.all([
+  const [baseVersion, before, after] = await Promise.all([
+    base ? corpus.findVersion(base.versionId) : null,
     base ? corpus.listChunks(base.versionId) : [],
     corpus.listChunks(version.id),
   ]);
@@ -55,9 +57,17 @@ export async function compareCorpusVersion(
         'sourceFile',
         'pageCount',
         'articleCount',
+        'articlePrefixes',
       ),
     },
-    ...(base ? { base: pick(base, 'versionId', 'effectiveFrom') } : {}),
+    ...(base && baseVersion
+      ? {
+          base: {
+            ...pick(base, 'versionId', 'effectiveFrom'),
+            ...pick(baseVersion, 'articlePrefixes'),
+          },
+        }
+      : {}),
     units: compareVersions(before, after),
   });
 }

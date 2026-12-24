@@ -119,7 +119,7 @@ describe('chunkRegulation', () => {
     const decree = {
       code: 'DEC-1083-2015',
       title: 'Decreto 1083 de 2015',
-      articlePrefixes: ['2.2.21.', '2.2.23.'],
+      articlePrefixes: ['2.2.21', '2.2.23'],
     };
     const article = (number: string) => ({
       number,

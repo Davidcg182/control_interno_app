@@ -83,7 +83,19 @@ describe('requestIngestion', () => {
     expect(regulations.store.launched).toHaveLength(1);
   });
 
+  it('keeps the scope asked for, normalized; an empty one is the whole norm (CA7, CA8)', async () => {
+    const { regulations, request } = await setup();
+
+    await request({ articlePrefixes: ['12.', '5', '5'] });
+    regulations.passMinutes(16);
+    await request({ articlePrefixes: [] });
+
+    expect(regulations.store.ingestions.map((i) => i.articlePrefixes)).toEqual([['5', '12'], []]);
+  });
+
   it.each([
+    ['invalid_article_prefix', { articlePrefixes: ['art. 5'] }],
+    ['invalid_article_prefix', { code: testGuide.code, file: guideFile, articlePrefixes: ['5'] }],
     ['forbidden', { actor: { ...testOperator, capabilities: [] } }],
     ['source_not_found', { code: 'LEY-1-1900' }],
     ['source_needs_url', { file: guideFile }],

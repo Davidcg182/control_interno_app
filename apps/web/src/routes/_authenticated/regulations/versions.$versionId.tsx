@@ -15,6 +15,7 @@ import { NoAccess } from '@/components/no-access';
 import { RegulationDecisionDialog } from '@/components/regulation-decision-dialog';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Label } from '@/components/ui/label';
+import { articlesText } from '@/lib/articles';
 import { formatDay } from '@/lib/format-day';
 
 export const Route = createFileRoute('/_authenticated/regulations/versions/$versionId')({
@@ -25,9 +26,9 @@ type UnitComparison = CorpusVersionComparisonDto['units'][number];
 type Change = UnitComparison['change'];
 
 function VersionPage() {
-  const { modules } = useActor();
+  const { capabilities } = useActor();
   const { versionId } = Route.useParams();
-  if (!modules.includes('regulations')) return <NoAccess />;
+  if (!capabilities.includes('regulations:source:read')) return <NoAccess />;
   return (
     <section className="flex flex-col gap-6">
       <Link to="/regulations" className="text-sm text-muted-foreground hover:underline">
@@ -73,6 +74,12 @@ function VersionReview({ versionId }: { versionId: string }) {
           ? `Se compara con la versión que rige desde el ${formatDay(base.effectiveFrom)}.`
           : 'Esta norma no tiene otra versión aprobada: todo el texto es nuevo.'}
       </p>
+      {(version.articlePrefixes.length > 0 || (base?.articlePrefixes.length ?? 0) > 0) && (
+        <p>
+          Artículos cargados: {articlesText(version.articlePrefixes)}.
+          {base && ` La versión vigente: ${articlesText(base.articlePrefixes)}.`}
+        </p>
+      )}
       <Decisions comparison={comparison.data} />
       <Units units={units} />
     </article>
@@ -90,10 +97,10 @@ function Decisions({
   const { versionId, status } = version;
   if (status === 'approved') return <p>Esta versión ya está aprobada.</p>;
   if (status === 'dismissed') return <p>Esta versión se descartó.</p>;
-  const onDecided = async () => {
+  const goBack = async (search: { recalibrate?: string } = {}) => {
     queryClient.removeQueries({ queryKey: versionComparisonQueryOptions(versionId).queryKey });
     await queryClient.invalidateQueries({ queryKey: regulationsQueryOptions.queryKey });
-    await navigate({ to: '/regulations' });
+    await navigate({ to: '/regulations', search });
   };
   return (
     <div className="flex gap-2">
@@ -106,7 +113,7 @@ function Decisions({
           dateLabel="Rige desde"
           submitLabel="Aprobar versión"
           decide={({ date, note }) => approveVersion(versionId, { effectiveFrom: date, note })}
-          onDecided={onDecided}
+          onDecided={() => goBack({ recalibrate: source.code })}
         />
       )}
       {capabilities.includes('regulations:version:dismiss') && (
@@ -116,7 +123,7 @@ function Decisions({
           warning="Esta versión no se podrá aprobar. Si vuelves a cargar el mismo texto, aparecerá como una versión nueva por revisar."
           submitLabel="Descartar versión"
           decide={({ note }) => dismissVersion(versionId, { note })}
-          onDecided={onDecided}
+          onDecided={() => goBack()}
         />
       )}
     </div>

@@ -9,9 +9,11 @@ export const testOperator: RegulationsActor = {
     'regulations:source:read',
     'regulations:source:create',
     'regulations:source:retire',
+    'regulations:source:reactivate',
     'regulations:version:ingest',
     'regulations:version:approve',
     'regulations:version:dismiss',
+    'regulations:request:resolve',
   ],
   modules: ['regulations'],
 };

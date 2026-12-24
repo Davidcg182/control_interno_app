@@ -103,6 +103,7 @@ const problem = (response: LightMyRequestResponse) => [
 ];
 const approval = { effectiveFrom: '2026-12-09', note: 'Carga inicial' };
 const retirement = { retiredFrom: '2027-01-01', note: 'Derogada' };
+const reactivation = { effectiveFrom: '2027-03-01', note: 'Se retiró por error' };
 
 const anyId = newId();
 const routes: [Method, string, SendOptions][] = [
@@ -115,6 +116,13 @@ const routes: [Method, string, SendOptions][] = [
     { payload: pdf, contentType: 'application/pdf' },
   ],
   ['POST', `/sources/${law.code}/retirements`, { payload: retirement }],
+  ['POST', `/sources/${law.code}/reactivations`, { payload: reactivation }],
+  ['GET', '/requests', {}],
+  [
+    'PUT',
+    `/requests/${anyId}/${anyId}/resolution`,
+    { payload: { outcome: 'fulfilled', response: 'Lista' } },
+  ],
   ['GET', `/versions/${anyId}/comparison`, {}],
   ['PUT', `/versions/${anyId}/approval`, { payload: approval }],
   ['PUT', `/versions/${anyId}/dismissal`, { payload: { note: 'Mal leída' } }],
@@ -226,6 +234,28 @@ describe('ingestions', () => {
     expect(new Set(s.regulations.store.launched.map((job) => job.ingestionId))).toEqual(
       new Set([ingestionId]),
     );
+  });
+
+  it('takes the articles to load, which are part of the request (CA7, CA8)', async () => {
+    const s = await setup();
+    await s.add();
+    await s.add(testGuide);
+    const key = newId();
+    const ingest = (articlePrefixes: unknown, code: string = law.code, ingestionKey = newId()) =>
+      s.send('POST', `/sources/${code}/ingestions`, {
+        key: ingestionKey,
+        payload: { articlePrefixes },
+      });
+
+    expect(problem(await ingest(['art. 5']))).toEqual([400, 'validation_failed']);
+    expect(problem(await ingest(Array.from({ length: 21 }, String)))).toEqual([
+      400,
+      'validation_failed',
+    ]);
+    expect(problem(await ingest(['5'], testGuide.code))).toEqual([400, 'validation_failed']);
+    expect((await ingest(['12.', '5'], law.code, key)).statusCode).toBe(202);
+    expect(problem(await ingest(['5'], law.code, key))).toEqual([422, 'idempotency_key_reused']);
+    expect(s.regulations.store.ingestions).toMatchObject([{ articlePrefixes: ['5', '12'] }]);
   });
 
   it('answers 404 for an unknown source and 409 for a guide without its file', async () => {
@@ -435,5 +465,49 @@ describe('retirements', () => {
       ),
     ).toEqual([404, 'not_found']);
     expect(s.activity().filter((e) => e.action === 'regulations:source:retired')).toHaveLength(1);
+  });
+});
+
+describe('reactivations', () => {
+  it('brings a retired source back once, from after its retirement (CA13)', async () => {
+    const s = await setup();
+    await s.add();
+    const url = `/sources/${law.code}/reactivations`;
+    const reactivate = (payload: object = reactivation, key = newId()) =>
+      s.send('POST', url, { key, payload });
+    const versionId = await s.candidate('Funciones.');
+    await s.send('PUT', `/versions/${versionId}/approval`, { payload: approval });
+
+    expect(problem(await reactivate())).toEqual([409, 'not_retired']);
+    await s.send('POST', `/sources/${law.code}/retirements`, { key: newId(), payload: retirement });
+    expect(
+      problem(await reactivate({ ...reactivation, effectiveFrom: retirement.retiredFrom })),
+    ).toEqual([409, 'effective_from_not_after_current']);
+    expect(problem(await reactivate({ ...reactivation, note: '' }))).toEqual([
+      400,
+      'validation_failed',
+    ]);
+    const key = newId();
+    const reactivated = await reactivate(reactivation, key);
+
+    expect([reactivated.statusCode, reactivated.json()]).toEqual([
+      201,
+      { code: law.code, effectiveFrom: reactivation.effectiveFrom },
+    ]);
+    expect((await reactivate(reactivation, key)).statusCode).toBe(201);
+    expect(
+      problem(await reactivate({ ...reactivation, effectiveFrom: '2027-04-01' }, key)),
+    ).toEqual([422, 'idempotency_key_reused']);
+    expect(
+      problem(
+        await s.send('POST', '/sources/LEY-1-1900/reactivations', {
+          key: newId(),
+          payload: reactivation,
+        }),
+      ),
+    ).toEqual([404, 'not_found']);
+    expect(s.activity().filter((e) => e.action === 'regulations:source:reactivated')).toHaveLength(
+      1,
+    );
   });
 });

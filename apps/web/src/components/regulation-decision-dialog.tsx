@@ -26,13 +26,14 @@ interface DecisionDialogProps {
   title: string;
   warning: string;
   dateLabel?: string;
+  noteLabel?: string;
   submitLabel: string;
   variant?: 'default' | 'outline';
   decide: (decision: Decision, idempotencyKey: string) => Promise<unknown>;
   onDecided: () => Promise<unknown>;
 }
 
-/** Approve, dismiss or retire: nothing is sent before the operator reads what it entails. */
+/** Approve, dismiss, retire, reactivate or answer a request: nothing is sent before the operator reads what it entails. */
 export function RegulationDecisionDialog(props: DecisionDialogProps) {
   const [open, setOpen] = useState(false);
   return (
@@ -58,6 +59,7 @@ function DecisionForm({
   title,
   warning,
   dateLabel,
+  noteLabel = 'Motivo',
   submitLabel,
   decide,
   onDecided,
@@ -100,7 +102,7 @@ function DecisionForm({
         </div>
       )}
       <div className="flex flex-col gap-2">
-        <Label htmlFor={`${fieldId}-note`}>Motivo</Label>
+        <Label htmlFor={`${fieldId}-note`}>{noteLabel}</Label>
         <Input
           id={`${fieldId}-note`}
           required
