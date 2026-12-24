@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { documentStatuses } from '../application/list-entity-documents.ts';
 import { noSourceReasonCodes } from '../domain/no-source.ts';
 import { corpusSourceKinds } from '../domain/corpus-source.ts';
 import { entityDocumentKinds } from '../domain/entity-document.ts';
@@ -8,6 +9,7 @@ import {
   corpusCitationSchema,
   corpusSearchResultSchema,
   corpusSourceKindSchema,
+  documentStatusSchema,
   entityDocumentKindSchema,
   ingestionFailureSchema,
   ingestionStatusSchema,
@@ -23,6 +25,7 @@ describe('regulations contracts', () => {
     ]);
     expect(corpusSourceKindSchema.options).toEqual([...corpusSourceKinds]);
     expect(entityDocumentKindSchema.options).toEqual([...entityDocumentKinds]);
+    expect(documentStatusSchema.options).toEqual([...documentStatuses]);
   });
 
   it('lists the same ingestion states, failures and changes as the domain', () => {

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import { childrenOf } from '../test/isolation/children.ts';
 import { letterSize, makePdf, type PdfPageSpec, text } from '../test/make-pdf.ts';
 import { pdfReadLimits, readPdfLayout } from './pdf-layout-reader.ts';
 
@@ -269,6 +270,17 @@ describe('readPdfLayout', () => {
         ok: false,
         error: 'timeout',
       });
+    });
+
+    it('answers busy when another read does not end in time, and leaves no process (CA10)', async () => {
+      const pdf = await makePdf([{ lines: [text(57, 100, 'texto')] }]);
+
+      const first = readPdfLayout(pdf);
+      const second = readPdfLayout(pdf, { ...pdfReadLimits, turnTimeoutMs: 1 });
+
+      expect(await second).toEqual({ ok: false, error: 'busy' });
+      expect((await first).ok).toBe(true);
+      expect(childrenOf(process.pid)).toEqual([]);
     });
   });
 });

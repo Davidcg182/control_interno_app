@@ -1,21 +1,22 @@
 import { describe, expect, it } from 'vitest';
+import { annulEntityDocumentEvent } from './annul-entity-document-event.ts';
 import type { RegulationText } from '../domain/regulation-text.ts';
 import { newId } from '@app/kernel/id';
 import { addCorpusSource } from './add-corpus-source.ts';
 import { approveCorpusVersion } from './approve-corpus-version.ts';
 import { ingestCorpusFile } from './ingest-corpus-file.ts';
 import { ingestCorpusSource } from './ingest-corpus-source.ts';
-import { registerEntityDocument } from './register-entity-document.ts';
 import { retireCorpusSource } from './retire-corpus-source.ts';
-import { retireEntityDocument } from './retire-entity-document.ts';
 import type { CorpusRetrievalProfile } from './retrieval-profile.ts';
 import { searchCorpus } from './search-corpus.ts';
 import {
+  documentActions,
   guideFindingsSection,
   guideLines,
   type InMemoryRegulations,
   layoutBytes,
   plantCandidates,
+  plantHead,
   procedureLines,
   regulationText,
   statuteLines,
@@ -330,23 +331,17 @@ const codesOf = (result: Awaited<ReturnType<typeof searchCorpus>>) =>
 describe('searchCorpus with the entity scope', () => {
   async function entitySetup() {
     const { regulations, search } = await setup();
-    const entityId = newId();
-    const otherEntity = newId();
-    for (const [owner, document, lines] of [
-      [entityId, testDocuments.procedure, procedureLines],
-      [entityId, testDocuments.statute, statuteLines],
-      [otherEntity, { ...testDocuments.procedure, code: 'PR-EM-77' }, procedureLines],
-    ] as const) {
-      const registered = await registerEntityDocument(regulations.deps, {
-        entityId: owner,
-        ...document,
-        bytes: layoutBytes(lines),
-      });
-      if (!registered.ok) throw new Error(registered.error);
-    }
+    const head = plantHead(regulations);
+    const otherHead = plantHead(regulations);
+    const { entityId } = head;
+    const otherEntity = otherHead.entityId;
+    const { planted, retire } = documentActions(regulations, head);
+    await planted();
+    await planted({ ...testDocuments.statute, bytes: layoutBytes(statuteLines) });
+    await documentActions(regulations, otherHead).planted({ code: 'PR-EM-77' });
     const scoped = (query: string, input: Partial<Parameters<typeof searchCorpus>[1]> = {}) =>
       search(query, { scope: { entityId }, ...input });
-    return { regulations, entityId, otherEntity, search, scoped };
+    return { regulations, head, retire, entityId, otherEntity, search, scoped };
   }
 
   it('finds the entity documents with the national norms, cited by file and version', async () => {
@@ -476,14 +471,9 @@ describe('searchCorpus with the entity scope', () => {
   });
 
   it('keeps a retired entity document before its date and answers retired from it (CA6)', async () => {
-    const { regulations, entityId, scoped } = await entitySetup();
-    await retireEntityDocument(regulations.deps, {
-      entityId,
-      code: 'PR-EM-01',
-      retiredFrom: '2027-01-01',
-      retiredBy: 'Operador',
-      note: 'Reemplazado',
-    });
+    const { regulations, head, retire, scoped } = await entitySetup();
+    const retired = await retire({ retiredFrom: '2027-01-01' });
+    if (!retired.ok) throw new Error(retired.error);
     const query = 'auditor presenta los hallazgos en la reunión de cierre';
 
     expect(sourceOf(await scoped(query, { asOf: '2026-12-31' }))[0]?.citation.documentCode).toBe(
@@ -497,6 +487,13 @@ describe('searchCorpus with the entity scope', () => {
         reason: { code: 'retired', document: 'PR-EM-01', retiredFrom: '2027-01-01' },
       },
     });
+
+    await annulEntityDocumentEvent(regulations.deps, {
+      actor: head,
+      event: { type: 'retirement', id: retired.value.retirementId },
+      note: 'Fecha equivocada',
+    });
+    expect(codesOf(await scoped(query, { asOf: '2027-01-01' }))).toContain('PR-EM-01');
   });
 });
 

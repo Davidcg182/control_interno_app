@@ -16,7 +16,13 @@ import {
 } from './corpus-test-data.ts';
 import { createDrizzleCorpusRepository } from './drizzle-corpus-repository.ts';
 import { createDrizzleEntityDocumentRepository } from './drizzle-entity-document-repository.ts';
-import { newDocument, newDocumentChunk, newDocumentVersion } from './entity-document-test-data.ts';
+import {
+  newDocument,
+  newDocumentAnnulment,
+  newDocumentChunk,
+  newDocumentRetirement,
+  newDocumentVersion,
+} from './entity-document-test-data.ts';
 import { createPgvectorChunkRetriever, similarChunksQuery } from './pgvector-chunk-retriever.ts';
 
 const { db, close } = runtimeDatabase();
@@ -364,13 +370,8 @@ describe('pgvector chunk retriever', () => {
         retiredBy: 'Operador',
         note: 'Derogada',
       });
-      await documents.saveRetirement({
-        entityId,
-        sourceId: document.id,
-        retiredFrom: '2027-02-01',
-        retiredBy: 'Operador',
-        note: 'Reemplazado',
-      });
+      const retirement = newDocumentRetirement(document, '2027-02-01');
+      await documents.saveRetirement(document, retirement);
       const codesOn = async (date: string) =>
         (
           await retriever.searchSimilar(query, {
@@ -384,6 +385,11 @@ describe('pgvector chunk retriever', () => {
       expect(new Set(await codesOn('2026-12-31'))).toEqual(new Set([source.code, document.code]));
       expect(await codesOn('2027-01-01')).toEqual([document.code]);
       expect(await codesOn('2027-02-01')).toEqual([]);
+      await documents.saveAnnulment(
+        document,
+        newDocumentAnnulment(document, { type: 'retirement', id: retirement.id }),
+      );
+      expect(await codesOn('2027-02-01')).toEqual([document.code]);
     });
 
     it('has its own HNSW index of S0-03', async () => {

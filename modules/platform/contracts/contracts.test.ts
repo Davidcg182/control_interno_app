@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { formVersionStatuses } from '../application/list-form-templates.ts';
 import { emailStatuses } from '../domain/email-delivery.ts';
 import { formFieldKinds } from '../domain/form-schema.ts';
 import {
@@ -10,7 +11,7 @@ import {
   earlyNoticeDaysSchema,
   emailStatusSchema,
   formFieldKindSchema,
-  formSchemaInputSchema,
+  formVersionStatusSchema,
   reminderNoticeSchema,
   reminderSubjectTypeSchema,
   scheduleReminderRequestSchema,
@@ -25,22 +26,8 @@ describe('platform contracts', () => {
     expect(formFieldKindSchema.options).toEqual([...formFieldKinds]);
   });
 
-  it('reads a nested form schema and rejects unknown keys, so a typo does not pass silently', () => {
-    const schema = {
-      fields: [
-        { name: 'auditTitle', kind: 'text', label: 'Título' },
-        { name: 'findings', kind: 'list', fields: [{ name: 'title', kind: 'text' }] },
-      ],
-    };
-
-    expect(formSchemaInputSchema.parse(schema)).toEqual(schema);
-    expect(
-      formSchemaInputSchema.safeParse({ fields: [{ name: 'x', kind: 'text', feilds: [] }] })
-        .success,
-    ).toBe(false);
-    expect(formSchemaInputSchema.safeParse({ fields: [{ name: 'x', kind: 'date' }] }).success).toBe(
-      false,
-    );
+  it('lists the same form version statuses as the use case', () => {
+    expect(formVersionStatusSchema.options).toEqual([...formVersionStatuses]);
   });
 
   it('lists the same reminder subject types, early notice days and notices as the domain', () => {

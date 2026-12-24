@@ -20,8 +20,9 @@ export type FormSchemaError =
 
 // A field name is a docxtemplater tag: no spaces, dashes or accents, so a typo cannot hide.
 const fieldName = /^[a-z][a-zA-Z0-9]*$/;
-const maxDepth = 3;
-const maxFields = 300;
+export const formLimits = { maxDepth: 3, maxFields: 300 } as const;
+
+export const isFieldName = (name: string): boolean => fieldName.test(name);
 
 export class FormSchema {
   readonly fields: readonly FormField[];
@@ -36,11 +37,11 @@ export class FormSchema {
       fields: readonly FormField[],
       depth: number,
     ): FormSchemaError | undefined => {
-      if (depth > maxDepth) return 'too_deep';
+      if (depth > formLimits.maxDepth) return 'too_deep';
       const names = new Set<string>();
       for (const field of fields) {
         count += 1;
-        if (!fieldName.test(field.name)) return 'invalid_field_name';
+        if (!isFieldName(field.name)) return 'invalid_field_name';
         if (names.has(field.name)) return 'duplicate_field_name';
         names.add(field.name);
         if (field.kind !== 'list') {
@@ -55,7 +56,45 @@ export class FormSchema {
     };
     const error = checkLevel(input.fields, 1);
     if (error) return err(error);
-    if (count > maxFields) return err('too_many_fields');
+    if (count > formLimits.maxFields) return err('too_many_fields');
     return ok(new FormSchema(input.fields));
   }
+}
+
+export interface FormSchemaChanges {
+  readonly added: readonly string[];
+  readonly removed: readonly string[];
+  readonly changed: readonly {
+    readonly path: string;
+    readonly from: FormFieldKind;
+    readonly to: FormFieldKind;
+  }[];
+}
+
+// A list that appears, goes away or stops repeating counts once, without its fields.
+export function compareFormSchemas(
+  before: readonly FormField[],
+  after: readonly FormField[],
+  prefix = '',
+): FormSchemaChanges {
+  const pathOf = (field: FormField) => `${prefix}${field.name}`;
+  const missingFrom = (others: readonly FormField[]) => (field: FormField) =>
+    !others.some((other) => other.name === field.name);
+  const nested: FormSchemaChanges[] = [];
+  const changed: { path: string; from: FormFieldKind; to: FormFieldKind }[] = [];
+  for (const field of after) {
+    const old = before.find((f) => f.name === field.name);
+    if (!old) continue;
+    const path = pathOf(field);
+    if (old.kind !== field.kind) changed.push({ path, from: old.kind, to: field.kind });
+    else nested.push(compareFormSchemas(old.fields ?? [], field.fields ?? [], `${path}.`));
+  }
+  return {
+    added: [...nested.flatMap((n) => n.added), ...after.filter(missingFrom(before)).map(pathOf)],
+    removed: [
+      ...nested.flatMap((n) => n.removed),
+      ...before.filter(missingFrom(after)).map(pathOf),
+    ],
+    changed: [...changed, ...nested.flatMap((n) => n.changed)],
+  };
 }

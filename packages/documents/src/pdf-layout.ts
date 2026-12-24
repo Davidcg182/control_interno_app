@@ -1,8 +1,14 @@
-import { parentPort, workerData } from 'node:worker_threads';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 
 export type PdfReadFailure =
-  'not_a_pdf' | 'too_large' | 'encrypted' | 'too_many_pages' | 'no_text' | 'timeout' | 'unreadable';
+  | 'not_a_pdf'
+  | 'too_large'
+  | 'encrypted'
+  | 'too_many_pages'
+  | 'no_text'
+  | 'busy'
+  | 'timeout'
+  | 'unreadable';
 
 export interface PdfRun {
   readonly x0: number;
@@ -31,7 +37,13 @@ export interface PdfPage {
   readonly lines: readonly PdfLine[];
 }
 
-export type WorkerAnswer = { ok: true; pages: PdfPage[] } | { ok: false; error: PdfReadFailure };
+export interface PdfRequest {
+  readonly bytes: Uint8Array;
+  readonly maxPages: number;
+  readonly tables: boolean;
+}
+
+export type PdfAnswer = { ok: true; pages: PdfPage[] } | { ok: false; error: PdfReadFailure };
 
 interface PlacedRun extends PdfRun {
   readonly top: number;
@@ -172,9 +184,9 @@ interface MarkedContent {
   readonly tag?: string;
 }
 
-async function read(data: Uint8Array, maxPages: number, tables: boolean): Promise<WorkerAnswer> {
+async function read({ bytes, maxPages, tables }: PdfRequest): Promise<PdfAnswer> {
   const document = await getDocument({
-    data,
+    data: new Uint8Array(bytes),
     disableFontFace: true,
     useSystemFonts: false,
     fontExtraProperties: true,
@@ -234,11 +246,9 @@ async function read(data: Uint8Array, maxPages: number, tables: boolean): Promis
 const isPasswordError = (error: unknown) =>
   error instanceof Error && error.name === 'PasswordException';
 
-const input = workerData as { data: Uint8Array; maxPages: number; tables: boolean };
-read(input.data, input.maxPages, input.tables)
-  .catch((error: unknown): WorkerAnswer => ({
+// Only the reason leaves: pdf.js messages may quote the file.
+export const readPdfPages = (request: PdfRequest): Promise<PdfAnswer> =>
+  read(request).catch((error: unknown): PdfAnswer => ({
     ok: false,
     error: isPasswordError(error) ? 'encrypted' : 'unreadable',
-  }))
-  .then((answer) => parentPort?.postMessage(answer))
-  .catch(() => undefined);
+  }));

@@ -10,14 +10,15 @@ Adaptador HTTP (Fastify 5) del núcleo y raíz de composición. Las reglas de se
 |---|---|
 | `src/server.ts` | Arranque: `loadConfig` → `createDatabase` → `buildApp` → `listen`; `SIGTERM` cierra la app y el pool |
 | `src/app.ts` | `buildApp(deps)`: crea la instancia sin escuchar (las pruebas usan `inject()`) |
-| `src/config.ts` | `loadConfig(env)`: esquema Zod de las variables; falla al arrancar nombrando cada variable inválida. `loadObjectStorageConfig(env)`: las `OBJECT_STORAGE_*`, solo para lo que guarda objetos. `loadMailConfig(env)`: `PUBLIC_ORIGIN` y las `SMTP_*` y `MAIL_FROM`, para lo que envía correo (`SMTP_SECURITY=none` solo hacia *loopback*) |
-| `src/composition-root.ts` | Único archivo que importa `infrastructure/` de los módulos: arma los casos de uso (`composePlatform(db, mail)`, `composeFormTemplates`, `composeAudits`, `composeReminders(db, audits, mail)`; `smtpMail(config)` o `noMail`, que falla cerrado, para lo que no envía) y conecta los puertos consumidores: los de `audits` a la fachada de `platform` (`auditActivityLogOf`, `accessPolicy`) y `ReminderSubjects` de `platform` a `getAudit` (`reminderSubjectsOf`). `entityTimeZone` (`America/Bogota`) fija el "hoy" de los recordatorios |
+| `src/config.ts` | `loadConfig(env)`: esquema Zod de las variables; falla al arrancar nombrando cada variable inválida. `loadRegulationsConfig(env)`: además, las `OBJECT_STORAGE_*` y las del modelo de vectores. `loadMailConfig(env)`: `PUBLIC_ORIGIN` y las `SMTP_*` y `MAIL_FROM`, para lo que envía correo (`SMTP_SECURITY=none` solo hacia *loopback*) |
+| `src/composition-root.ts` | Único archivo que importa `infrastructure/` de los módulos: arma los casos de uso (`composePlatform(db, mail)`, `composeFormTemplates`, `composeEntityDocuments`, `composeAudits`, `composeReminders(db, audits, mail)`; `smtpMail(config)` o `noMail`, que falla cerrado, para lo que no envía) y conecta los puertos consumidores: los de `audits` a la fachada de `platform` (`auditActivityLogOf`, `accessPolicy`) y `ReminderSubjects` de `platform` a `getAudit` (`reminderSubjectsOf`). `entityTimeZone` (`America/Bogota`) fija el "hoy" de los recordatorios |
+| `src/binary-body.ts` | `binaryBodyParser(app, contentType, maxBytes)`: el cuerpo de una ruta con archivo. Va en su propio plugin, con el permiso en `onRequest`: se niega antes de leer el archivo |
 | `src/today-in.ts` | `todayIn(timeZone, now?)`: la fecha `YYYY-MM-DD` en una zona horaria |
 | `src/plugins/` | Plugins comunes (tabla siguiente) |
 | `src/identity/` | Puerto `IdentityProvider` (OIDC), adaptador `openid-client` y su falso en `testing/` |
 | `src/modules/<m>/` | Rutas de cada módulo; solo importan su `application` y sus `contracts` |
 | `src/testing/` | `inMemoryDeps(platform, now)`: los falsos cableados como la raíz cablea los adaptadores |
-| `scripts/` | `seed.ts` (`pnpm db:seed`), `purge-sessions.ts` (`pnpm sessions:purge`), `purge-idempotency-keys.ts` (`pnpm idempotency:purge`) `register-form-template.ts` (`pnpm form-template:register`) `operator.ts` (`pnpm operator:invite` y `operator:disable`) `send-reminders.ts` (`pnpm reminders:send`) `regulations.ts` (`pnpm regulations:*`) y `evaluate.ts` (`pnpm evaluation:*`, el ejecutor del conjunto de evaluación de `evaluation/`) |
+| `scripts/` | `seed.ts` (`pnpm db:seed`), `purge-sessions.ts` (`pnpm sessions:purge`), `purge-idempotency-keys.ts` (`pnpm idempotency:purge`) `operator.ts` (`pnpm operator:invite` y `operator:disable`) `send-reminders.ts` (`pnpm reminders:send`) `regulations.ts` (`pnpm regulations:*`) y `evaluate.ts` (`pnpm evaluation:*`, el ejecutor del conjunto de evaluación de `evaluation/`) |
 
 ## Plugins, en orden de registro
 
@@ -120,26 +121,20 @@ ya son idempotentes.
 
 El título del objeto y las fechas no van a los logs: la URL solo lleva tipo e id.
 
-## Registrar una plantilla (operador)
+## Formatos
 
-```bash
-pnpm form-template:register --entity <uuid> --code FO-EM-05 --form-version 02 \
-  --title "Informe de auditoría" --effective-from 2024-09-09 \
-  --design ruta/fo-em-05.docx --schema ruta/fo-em-05.schema.json
-```
+El Jefe de Control administra los formatos de su entidad. Rutas bajo `/api/form-templates`
+(`src/modules/platform/form-template-routes.ts`):
 
-El esquema es un JSON `{ "fields": [{ "name": "auditTitle", "kind": "text" }, …] }` (ver
-`modules/platform/README.md` § Plantillas). Necesita `DATABASE_URL` y las `OBJECT_STORAGE_*` (con
-`pnpm dev:up`, el Garage local). Salida y código:
-
-| Código | Cuándo | Qué imprime |
+| Ruta | Capacidad | Respuestas |
 |---|---|---|
-| 0 | Registrada | Id de la versión, SHA-256 y tamaño del diseño |
-| 1 | Rechazada por una regla | `Rejected: <error>` y, si aplica, una línea por diferencia (`kind_mismatch auditTitle (schema: text, design: raw_xml)`, `unknown_tag`, `unused_field`) o por error de sintaxis (`unclosed_loop findings`). Errores: `design_mismatch`, `invalid_template_syntax`, `not_a_docx`, `macro_enabled`, `too_large`, los del esquema (`invalid_field_name`…), los de los datos (`invalid_code`…), `duplicate_version`, `duplicate_effective_date` |
-| 2 | El archivo de esquema no tiene la forma | `Invalid schema file:` y una línea por campo |
+| `GET /` | `platform:form_template:read` | 200 `{ formTemplates }`: por código, sus versiones de la más nueva a la más vieja, con estado de hoy, firma y anulación |
+| `POST /inspections?code=&fileName=&optionalSections=` (.docx, hasta 10 MB; 30/min) | `platform:form_template:register` | 200 `{ fields, comparison }` sin guardar nada; 400 `unsupported_file_extension`, `not_a_docx`, `macro_enabled`, `invalid_template` con `issues` (hasta 50); 413; 415; 503 `reader_busy` |
+| `POST /?code=&formVersion=&title=&effectiveFrom=&fileName=&optionalSections=` (.docx; `Idempotency-Key`; 10/min) | `platform:form_template:register` | 201 `{ versionId, code, formVersion, effectiveFrom }`; los 400 anteriores y `validation_failed`; 409 `duplicate_version`, `duplicate_effective_date`; 413; 415; 422; 503 |
+| `PUT /versions/:versionId/annulment` (`{ note }`) | `platform:form_template:annul` | 200 `{ versionId, code }`; 404; 409 `not_latest` |
 
-Repetirlo con los mismos datos responde `duplicate_version` y no duplica nada. Si el almacenamiento no
-responde (`OBJECT_STORAGE_TIMEOUT_MS`, 10 s por defecto), el comando falla sin dejar fila.
+`optionalSections` son rutas separadas por comas: vacío es "ninguna"; ausente, que nadie ha elegido, y se
+proponen las de la versión anterior.
 
 ## Corpus normativo (operador)
 
@@ -151,7 +146,7 @@ artículos, revisar, aprobar, descartar, retirar, reactivar y responder las soli
 | `GET /` | `regulations:source:read` | 200 `{ sources }`: estado de hoy, historial, candidatas y última carga de cada norma |
 | `POST /sources` (`Idempotency-Key`) | `regulations:source:create` | 201 `{ code }`; 400 `validation_failed`, `source_host_not_allowed`, `unknown_compiles_into`; 409 `source_already_registered`; 422 |
 | `POST /sources/:code/ingestions` (cuerpo opcional `{ articlePrefixes }`: sin él, conserva los artículos; `[]`, la norma completa; `Idempotency-Key`; 10/min) | `regulations:version:ingest` | 202 `{ ingestionId }`; 400 si un artículo no es un número o es una guía; 404; 409 `ingestion_in_progress`, `source_needs_file`; 422 |
-| `POST /sources/:code/files?officialVersion=&fileName=` (`application/pdf`, hasta 20 MB; `Idempotency-Key`; 10/min) | `regulations:version:ingest` | 202 como la anterior; 400 `not_a_pdf`; 404; 409 `ingestion_in_progress`, `source_needs_url`; 413 `payload_too_large`; 415 `unsupported_media_type`; 422 |
+| `POST /sources/:code/files?officialVersion=&fileName=` (`application/pdf`, hasta 20 MB; `Idempotency-Key`; 10/min) | `regulations:version:ingest` | 202 como la anterior; 400 `not_a_pdf`, `unsupported_file_extension`; 404; 409 `ingestion_in_progress`, `source_needs_url`; 413 `payload_too_large`; 415 `unsupported_media_type`; 422 |
 | `POST /sources/:code/retirements` (`{ retiredFrom, note }`, `Idempotency-Key`) | `regulations:source:retire` | 201 `{ code, retiredFrom }`; 404; 409 `nothing_to_retire`, `already_retired`, `retired_from_not_after_current`; 422 |
 | `POST /sources/:code/reactivations` (`{ effectiveFrom, note }`, `Idempotency-Key`) | `regulations:source:reactivate` | 201 `{ code, effectiveFrom }`; 404; 409 `not_retired`, `effective_from_not_after_current`; 422 |
 | `GET /requests` | `regulations:request:resolve` | 200 `{ requests }`: las 200 pendientes más antiguas de todas las entidades, con el nombre de la entidad |
@@ -169,6 +164,19 @@ El Jefe de Control usa las suyas (`src/modules/regulations/regulation-routes.ts`
 | `POST /requests` (`{ kind: include, norm }`, `{ kind: change, code }` o `{ kind: remove, code }`, más `reason` y, salvo en `remove`, `articlePrefixes?`; `Idempotency-Key`; 10/min) | `regulations:request:create` | 201 `{ requestId }`; 400; 409 `regulation_not_in_force`; 422 |
 | `PUT /requests/:requestId/cancellation` | `regulations:request:create` | 200 `{ requestId, status }`; 404; 409 `request_closed` |
 
+Y administra los documentos de su entidad (`entity-document-routes.ts`), bajo `/api/regulations/documents`:
+
+| Ruta | Capacidad | Respuestas |
+|---|---|---|
+| `GET /` | `regulations:document:read` | 200 `{ documents }`: estado de hoy, si se puede retirar e historial (versiones, retiros y anulaciones) |
+| `POST /?code=&title=&kind=&officialVersion=&effectiveFrom=&note=&fileName=` (`application/pdf`, hasta 20 MB; `Idempotency-Key`; 10/min) | `regulations:document:register` | 201 `{ status: created \| unchanged, versionId, pageCount, sectionCount }`; 400 `validation_failed`, `unsupported_file_extension`, `no_sections`, `document_unreadable` con `reason`; 409 `document_conflict`, `effective_from_not_after_current`; 413; 415; 422; 503 `embedding_unavailable`, `time_limit_exceeded` (100 s), `reader_busy` |
+| `POST /:code/retirements` (`{ retiredFrom, note }`, `Idempotency-Key`) | `regulations:document:retire` | 201 `{ retirementId, code, retiredFrom }`; 404; 409 `nothing_to_retire`, `already_retired`, `retired_from_not_after_current`; 422 |
+| `PUT /versions/:id/annulment` y `PUT /retirements/:id/annulment` (`{ note }`) | `regulations:document:annul` | 200 `{ code }`; 404; 409 `not_latest` |
+
+Un registro espera la respuesta: lee el PDF en un proceso aparte (`packages/documents`) y pide los vectores.
+La vigencia es la "Fecha actualización" del encabezado del PR-EM (si no trae día, el primero del mes) y la
+versión, la oficial ("Versión: 09").
+
 Una carga corre dentro del proceso de la API y la pantalla consulta su estado: tope de 10 minutos, y a los 15
 sin terminar cuenta como interrumpida. Al detener la API, las que estaban en curso quedan `interrupted`. Por
 eso el servidor exige las `OBJECT_STORAGE_*` y `GEMINI_API_KEY` al arrancar.
@@ -179,17 +187,11 @@ Por comando (`apps/api/scripts/regulations.ts`) queda lo que no tiene pantalla. 
 | Comando | Qué hace |
 |---|---|
 | `pnpm regulations:watch` | Busca cambios en todas las normas; un texto nuevo queda por revisar en la pantalla, y una que falla no detiene las demás. Una guía no se descarga: `manual_review, check <url> (loaded <versión>, v5)` para que el operador compare la página con lo cargado |
-| `pnpm regulations:document:register --entity <uuid> --code PR-EM-01 --title "<título>" --kind procedure\|statute --version 09 --effective-from AAAA-MM-DD --by "<nombre>" --note "<motivo>" --file <documento.pdf>` | Lee el PDF, guarda la copia y registra la versión con sus secciones y vectores, o responde `unchanged`; un PDF inválido es `Rejected: read_failed: <motivo>` |
-| `pnpm regulations:document:retire --entity <uuid> --code <código> --retired-from AAAA-MM-DD --by "<nombre>" --note "<motivo>"` | Retira un documento de la entidad desde esa fecha |
 | `pnpm regulations:search --query "<texto>" [--as-of AAAA-MM-DD] [--codes A,B] [--entity <uuid>] [--k 5]` | Busca en lo vigente (hoy en Bogotá por defecto), con los documentos de la entidad si se da `--entity`, y muestra citas o el motivo de "sin fuente" |
 
 Códigos de salida: 0 hecho o `unchanged`; 1 rechazado por una regla (`Rejected: <error>`), una fuente que
 falló en `watch`; 2 argumentos inválidos. La calibración del umbral la hace `pnpm evaluation:retrieval
 --entity <uuid>` (`evaluation/retrieval/README.md`).
-
-Documentos de la entidad: la vigencia es la "Fecha actualización" del encabezado del PR-EM (si el documento
-no trae día, el primero del mes que trae) y la versión, la oficial ("Versión: 09"). Reemplazar y retirar:
-`docs/diseno/016-F0-13-documentos-entidad-normas.md` § Reemplazar y retirar.
 
 Alta del corpus base, desde "Registrar norma" (enlaces de la Cancillería,
 `https://cancilleria.gov.co/sites/default/files/Normograma/docs/…`, sin `www`, que responde 403), en este orden:
@@ -244,7 +246,7 @@ responde 500 y no entrega la cookie.
 
 ## Probar
 
-- Rutas: `src/app.test.ts`, `src/audit-routes.test.ts`, `src/operator-routes.test.ts`, `src/operator-regulation-routes.test.ts` y `src/reminder-routes.test.ts` con `buildApp`, `inject()`,
+- Rutas: `src/app.test.ts`, `src/audit-routes.test.ts`, `src/operator-routes.test.ts`, `src/operator-regulation-routes.test.ts`, `src/form-template-routes.test.ts`, `src/entity-document-routes.test.ts` y `src/reminder-routes.test.ts` con `buildApp`, `inject()`,
   `createInMemoryPlatform()` (`@app/platform/application/testing`), `inMemoryDeps()` y
   `createFakeIdentityProvider()`. Una ruta de prueba se
   registra en la propia prueba antes del primer `inject()`.
@@ -253,7 +255,8 @@ responde 500 y no entrega la cookie.
   el adaptador de la raíz (`src/regulations-activity-log.contract.int.test.ts`, el de `RegulationsActivityLog`; `src/regulations-entity-names.contract.int.test.ts`, el de `RegulationsEntityNames`), y `src/reminder-subjects.contract.int.test.ts` el de `ReminderSubjects`
   contra `reminderSubjectsOf(composeAudits(…))`.
 - Una prueba que necesita normas las carga como el operador, con `corpusPlanter`
-  (`src/testing/plant-corpus.ts`).
+  (`src/testing/plant-corpus.ts`); los documentos de una entidad, como su Jefe, con `documentPlanter`
+  (`src/testing/plant-documents.ts`).
 - Correo: los que envían la API y Keycloak llegan a Mailpit (<http://localhost:8025>, también su API
   `/api/v1`); `src/team-routes.test.ts` usa el correo falso (`createFakeMailer`) por `inMemoryDeps`.
 - Con la beta local (ZITADEL y Brevo): `node --env-file=.env.beta apps/api/src/server.ts` y `pnpm dev:web`

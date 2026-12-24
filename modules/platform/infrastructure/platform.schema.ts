@@ -207,7 +207,8 @@ export const idempotencyKeys = entityScopedTable(
 );
 
 // Append-only, like the activity log (migration form-template-versions-append-only): a correction is
-// a new version. The (code, effective_from) pair is unique so the effective version is never ambiguous.
+// a new version or an annulment. Version and date are unique only among the live ones, which the
+// repository checks under a lock: a constraint would count the annulled ones too.
 export const formTemplateVersions = entityScopedTable(
   'form_template_versions',
   {
@@ -220,15 +221,40 @@ export const formTemplateVersions = entityScopedTable(
     designObjectKey: text('design_object_key').notNull(),
     designSha256: text('design_sha256').notNull(),
     designSizeBytes: integer('design_size_bytes').notNull(),
+    // Missing in the versions registered by command, before F0-21.
+    sourceFile: text('source_file'),
+    registeredBy: text('registered_by'),
+    registeredByUserId: uuid('registered_by_user_id'),
     registeredAt: timestamp('registered_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    unique('form_template_versions_code_version_unique').on(t.entityId, t.code, t.formVersion),
-    unique('form_template_versions_code_effective_unique').on(t.entityId, t.code, t.effectiveFrom),
+    index('form_template_versions_code_effective_idx').on(t.entityId, t.code, t.effectiveFrom),
+    unique('form_template_versions_id_entity_unique').on(t.id, t.entityId),
     foreignKey({
       name: 'form_template_versions_entity_fk',
       columns: [t.entityId],
       foreignColumns: [entities.entityId],
+    }),
+  ],
+);
+
+// Append-only too: an annulled version is uploaded again as another one.
+export const formTemplateAnnulments = entityScopedTable(
+  'form_template_annulments',
+  {
+    id: uuid('id').primaryKey(),
+    versionId: uuid('version_id').notNull(),
+    annulledBy: text('annulled_by').notNull(),
+    annulledByUserId: uuid('annulled_by_user_id').notNull(),
+    note: text('note').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique('form_template_annulments_version_unique').on(t.versionId),
+    foreignKey({
+      name: 'form_template_annulments_version_fk',
+      columns: [t.versionId, t.entityId],
+      foreignColumns: [formTemplateVersions.id, formTemplateVersions.entityId],
     }),
   ],
 );

@@ -1,7 +1,12 @@
 import { createHash } from 'node:crypto';
-import { err, ok } from '@app/kernel/result';
+import { ok } from '@app/kernel/result';
 import type { DesignTag } from '../../domain/form-design.ts';
-import type { FormTemplateVersion } from '../../domain/form-template-version.ts';
+import {
+  checkFormAnnulment,
+  checkFormRegistration,
+  type FormTemplateAnnulment,
+  type FormTemplateVersion,
+} from '../../domain/form-template-version.ts';
 import type {
   DesignInspection,
   FormDesignInspector,
@@ -13,6 +18,7 @@ import type {
 export interface InMemoryFormTemplates {
   store: {
     versions: FormTemplateVersion[];
+    annulments: FormTemplateAnnulment[];
     objects: Map<string, Uint8Array>;
     inspected: Uint8Array[];
   };
@@ -27,7 +33,10 @@ export interface InMemoryFormTemplates {
 export const sha256Of = (bytes: Uint8Array): string =>
   createHash('sha256').update(bytes).digest('hex');
 
-const viewOf = (version: FormTemplateVersion): FormTemplateVersionView => ({
+const viewOf = (
+  version: FormTemplateVersion,
+  annulment: FormTemplateAnnulment | undefined,
+): FormTemplateVersionView => ({
   id: version.id,
   entityId: version.entityId,
   code: version.code,
@@ -36,40 +45,63 @@ const viewOf = (version: FormTemplateVersion): FormTemplateVersionView => ({
   effectiveFrom: version.effectiveFrom,
   schema: { fields: version.schema.fields },
   design: version.design,
+  sourceFile: version.sourceFile,
+  registeredBy: version.registeredBy,
+  registeredByUserId: version.registeredByUserId,
+  ...(annulment ? { annulment } : {}),
 });
 
 const sameBytes = (a: Uint8Array, b: Uint8Array) => sha256Of(a) === sha256Of(b);
 
-// Behaves like the adapters: reads are scoped to the entity (as the RLS does), the unique
-// constraints of form_template_versions hold, and a put never overwrites different bytes.
+// Behaves like the adapters: reads are scoped to the entity (as the RLS does), the rules
+// are checked again when saving, and a put never overwrites different bytes.
 // The inspector answers with the tags the test prepares instead of reading a real .docx.
 export function createInMemoryFormTemplates(): InMemoryFormTemplates {
-  const store: InMemoryFormTemplates['store'] = { versions: [], objects: new Map(), inspected: [] };
+  const store: InMemoryFormTemplates['store'] = {
+    versions: [],
+    annulments: [],
+    objects: new Map(),
+    inspected: [],
+  };
   let inspection = (bytes: Uint8Array): DesignInspection =>
     ok({ tags: [], sha256: sha256Of(bytes), sizeBytes: bytes.byteLength });
   let storageError: Error | undefined;
 
-  const repository: FormTemplateRepository = {
-    save: (version) => {
-      const sameCode = store.versions.filter(
-        (v) => v.entityId === version.entityId && v.code === version.code,
+  const list = (entityId: string, code?: string): FormTemplateVersionView[] =>
+    store.versions
+      .filter((v) => v.entityId === entityId && (code === undefined || v.code === code))
+      .map((v) =>
+        viewOf(
+          v,
+          store.annulments.find((a) => a.versionId === v.id),
+        ),
+      )
+      .sort(
+        (a, b) => a.code.localeCompare(b.code) || a.effectiveFrom.localeCompare(b.effectiveFrom),
       );
+
+  const repository: FormTemplateRepository = {
+    list: (entityId, code) => Promise.resolve(list(entityId, code)),
+    find: (entityId, versionId) =>
+      Promise.resolve(list(entityId).find((v) => v.id === versionId) ?? null),
+    save: (version) => {
       if (store.versions.some((v) => v.id === version.id)) return Promise.resolve(ok(undefined));
-      if (sameCode.some((v) => v.formVersion === version.formVersion)) {
-        return Promise.resolve(err('duplicate_version'));
-      }
-      if (sameCode.some((v) => v.effectiveFrom === version.effectiveFrom)) {
-        return Promise.resolve(err('duplicate_effective_date'));
-      }
-      store.versions.push(version);
-      return Promise.resolve(ok(undefined));
+      const allowed = checkFormRegistration(list(version.entityId, version.code), version);
+      if (allowed.ok) store.versions.push(version);
+      return Promise.resolve(allowed);
     },
-    findEffective: (entityId, code, on) => {
-      const effective = store.versions
-        .filter((v) => v.entityId === entityId && v.code === code && v.effectiveFrom <= on)
-        .sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom))[0];
-      return Promise.resolve(effective ? viewOf(effective) : null);
+    saveAnnulment: (annulment) => {
+      const version = list(annulment.entityId).find((v) => v.id === annulment.versionId);
+      if (!version) return Promise.resolve(false);
+      const checked = checkFormAnnulment(list(annulment.entityId, version.code), annulment);
+      if (!checked.ok || checked.value.status === 'repeated') return Promise.resolve(false);
+      store.annulments.push(annulment);
+      return Promise.resolve(true);
     },
+    findEffective: (entityId, code, on) =>
+      Promise.resolve(
+        list(entityId, code).findLast((v) => !v.annulment && v.effectiveFrom <= on) ?? null,
+      ),
   };
 
   const designs: FormDesignStore = {

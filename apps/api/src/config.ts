@@ -101,12 +101,6 @@ const objectStorageOf = (e: z.infer<typeof objectStorageEnvironmentSchema>) => (
   forcePathStyle: true,
 });
 
-// Read only by what stores objects (today the form-template:register command), not by the server.
-export function loadObjectStorageConfig(env: Record<string, string | undefined>) {
-  const e = parseEnvironment(objectStorageEnvironmentSchema, env);
-  return { databaseUrl: e.DATABASE_URL, objectStorage: objectStorageOf(e) };
-}
-
 const hostList = z
   .string()
   .transform((value) =>

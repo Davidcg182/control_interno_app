@@ -1,4 +1,12 @@
+import { newId } from '@app/kernel/id';
 import type { LayoutLine } from '../../domain/document-layout.ts';
+import type { RegulationsActor } from '../actor.ts';
+import {
+  registerEntityDocument,
+  type RegisterEntityDocumentInput,
+} from '../register-entity-document.ts';
+import { retireEntityDocument, type RetireEntityDocumentInput } from '../retire-entity-document.ts';
+import type { InMemoryRegulations } from './in-memory-regulations.ts';
 
 let top = 100;
 const line = (page: number, text: string, bold: string | null = null): LayoutLine => {
@@ -42,7 +50,6 @@ export const testDocuments = {
     kind: 'procedure',
     officialVersion: '09',
     effectiveFrom: '2024-09-09',
-    registeredBy: 'Operador',
     note: 'Carga inicial',
     sourceFile: 'PR-EM-01 Procedimiento para las Auditorias Internas.pdf',
   },
@@ -52,8 +59,35 @@ export const testDocuments = {
     kind: 'statute',
     officialVersion: '2',
     effectiveFrom: '2022-03-01',
-    registeredBy: 'Operador',
     note: 'Carga inicial',
     sourceFile: 'estatuto-de-auditoria-interna-2022.pdf',
   },
 } as const;
+
+// The PR-EM-01 as its head of control registers and retires it.
+export function documentActions(regulations: InMemoryRegulations, actor: RegulationsActor) {
+  const register = (overrides: Partial<RegisterEntityDocumentInput> = {}) =>
+    registerEntityDocument(regulations.deps, {
+      actor,
+      versionId: newId(),
+      ...testDocuments.procedure,
+      bytes: layoutBytes(procedureLines),
+      signal: new AbortController().signal,
+      ...overrides,
+    });
+  const planted = async (overrides: Partial<RegisterEntityDocumentInput> = {}) => {
+    const registered = await register(overrides);
+    if (!registered.ok) throw new Error(registered.error);
+    return registered.value.versionId;
+  };
+  const retire = (overrides: Partial<RetireEntityDocumentInput> = {}) =>
+    retireEntityDocument(regulations.deps, {
+      actor,
+      retirementId: newId(),
+      code: testDocuments.procedure.code,
+      retiredFrom: '2026-12-15',
+      note: ' Reemplazado por otro procedimiento ',
+      ...overrides,
+    });
+  return { register, planted, retire };
+}

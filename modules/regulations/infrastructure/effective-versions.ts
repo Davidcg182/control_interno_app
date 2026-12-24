@@ -26,6 +26,10 @@ export const effectiveVersions = (asOf: string, documentCodes?: readonly string[
           and r.retired_from > l.effective_from)
   )`;
 
+// An annulled event of an entity document counts nowhere.
+export const isLive = (entityId: string, sameEvent: SQL): SQL => sql`not exists (
+  select 1 from entity_document_annulments a where a.entity_id = ${entityId} and ${sameEvent})`;
+
 // The same rule for the documents of one entity, whose versions carry their own effective date.
 // The explicit entity_id filter is the first barrier; RLS under withEntityContext is the second.
 export const effectiveDocumentVersions = (
@@ -39,6 +43,7 @@ export const effectiveDocumentVersions = (
       from entity_document_versions v
       join entity_documents d on d.id = v.document_id and d.entity_id = v.entity_id
      where v.entity_id = ${entityId} and v.effective_from <= ${asOf}::date
+       and ${isLive(entityId, sql`a.version_id = v.id`)}
        ${codeFilter(sql`d.code`, documentCodes)}
      order by v.document_id, v.effective_from desc
   ),
@@ -47,5 +52,6 @@ export const effectiveDocumentVersions = (
      where not exists (
        select 1 from entity_document_retirements r
         where r.entity_id = ${entityId} and r.document_id = l.document_id
-          and r.retired_from <= ${asOf}::date and r.retired_from > l.effective_from)
+          and r.retired_from <= ${asOf}::date and r.retired_from > l.effective_from
+          and ${isLive(entityId, sql`a.retirement_id = r.id`)})
   )`;

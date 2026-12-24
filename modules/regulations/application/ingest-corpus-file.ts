@@ -16,6 +16,7 @@ import type {
   EmbeddingModel,
   RawSourceStore,
   StoredChunk,
+  EmbeddingFailure,
 } from './ports.ts';
 import { saveCandidate } from './save-candidate.ts';
 
@@ -43,7 +44,7 @@ export type IngestCorpusFileResult =
       | 'source_not_found'
       | 'source_needs_url'
       | 'no_sections'
-      | 'embedding_unavailable'
+      | EmbeddingFailure
       | 'time_limit_exceeded'
     >
   | { ok: false; error: 'read_failed'; failure: DocumentReadFailure };
@@ -77,7 +78,13 @@ export async function ingestCorpusFile(
   if (existing) return ok({ status: 'unchanged', versionId: existing.id });
 
   // Not embeddingTextOf: it drops <…> publisher notes, and the Guide writes "(>= 70% y < 90%)".
-  const vectors = await embedMissing(deps, source.id, indexable, (body) => body, signal);
+  const vectors = await embedMissing(
+    deps.embedder,
+    (model) => deps.corpus.findEmbeddings(source.id, model, indexable),
+    indexable,
+    (body) => body,
+    signal,
+  );
   if (signal?.aborted) return err('time_limit_exceeded');
   if (!vectors.ok) return vectors;
 

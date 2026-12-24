@@ -12,21 +12,25 @@ import { createInMemoryAudits } from '@app/audits/application/testing';
 import {
   acceptInvitation,
   type AccessPolicy,
+  annulFormTemplateVersion,
   changeMemberRole,
   claimIdempotencyKey,
   completeReminder,
   endSession,
   getReminder,
+  inspectFormDesign,
   inviteHead,
   inviteMember,
   inviteTenant,
   listActiveMembers,
   listEntities,
   listEntityNames,
+  listFormTemplates,
   listReminderNotices,
   listTeam,
   type Mailer,
   recordActivity,
+  registerFormTemplateVersion,
   resendHeadInvitation,
   resendInvitation,
   resumeSession,
@@ -38,6 +42,7 @@ import {
 } from '@app/platform/application';
 import {
   createFakeMailer,
+  createInMemoryFormTemplates,
   type InMemoryPlatform,
   testCatalogs,
   testMailContext,
@@ -45,19 +50,23 @@ import {
 } from '@app/platform/application/testing';
 import {
   addCorpusSource,
+  annulEntityDocumentEvent,
   approveCorpusVersion,
   cancelRegulationRequest,
   compareCorpusVersion,
   createRegulationRequest,
   dismissCorpusVersion,
   getCorpusOverview,
+  listEntityDocuments,
   listPendingRegulationRequests,
   listRegulationRequests,
   listRegulationsInForce,
   reactivateCorpusSource,
+  registerEntityDocument,
   requestIngestion,
   resolveRegulationRequest,
   retireCorpusSource,
+  retireEntityDocument,
 } from '@app/regulations/application';
 import { createInMemoryRegulations } from '@app/regulations/application/testing';
 import type { AppDeps } from '../app.ts';
@@ -130,6 +139,15 @@ export function inMemoryDeps(
     mail: { mailer, ...testMailContext },
     now,
   };
+  const formTemplates = createInMemoryFormTemplates();
+  const formDeps = {
+    templates: formTemplates.repository,
+    designs: formTemplates.designs,
+    inspector: formTemplates.inspector,
+    activityLog: platform.activityLog,
+    policy: accessPolicy,
+    today: () => '2026-12-09',
+  };
   const operatorDeps = { ...teamDeps, defaultRoles: testRoleTemplates };
   const deps = {
     operator: {
@@ -140,6 +158,14 @@ export function inMemoryDeps(
       inviteHead: (input) => inviteHead(teamDeps, input),
       resendHeadInvitation: (input) => resendHeadInvitation(teamDeps, input),
       revokeHeadInvitation: (input) => revokeHeadInvitation(teamDeps, input),
+    },
+    formTemplates: {
+      claimIdempotencyKey: (input) =>
+        claimIdempotencyKey({ keys: platform.idempotencyKeys }, input),
+      listFormTemplates: (input) => listFormTemplates(formDeps, input),
+      inspectFormDesign: (input) => inspectFormDesign(formDeps, input),
+      registerFormTemplateVersion: (input) => registerFormTemplateVersion(formDeps, input),
+      annulFormTemplateVersion: (input) => annulFormTemplateVersion(formDeps, input),
     },
     regulations: {
       claimIdempotencyKey: (input) =>
@@ -159,6 +185,14 @@ export function inMemoryDeps(
       listPendingRegulationRequests: (input) =>
         listPendingRegulationRequests(regulationDeps, input),
       resolveRegulationRequest: (input) => resolveRegulationRequest(regulationDeps, input),
+    },
+    documents: {
+      claimIdempotencyKey: (input) =>
+        claimIdempotencyKey({ keys: platform.idempotencyKeys }, input),
+      listEntityDocuments: (input) => listEntityDocuments(regulationDeps, input),
+      registerEntityDocument: (input) => registerEntityDocument(regulationDeps, input),
+      retireEntityDocument: (input) => retireEntityDocument(regulationDeps, input),
+      annulEntityDocumentEvent: (input) => annulEntityDocumentEvent(regulationDeps, input),
     },
     team: {
       claimIdempotencyKey: (input) =>
@@ -186,7 +220,15 @@ export function inMemoryDeps(
     },
   } satisfies Pick<
     AppDeps,
-    'sessions' | 'accessPolicy' | 'audits' | 'reminders' | 'team' | 'operator' | 'regulations'
+    | 'sessions'
+    | 'accessPolicy'
+    | 'audits'
+    | 'reminders'
+    | 'team'
+    | 'operator'
+    | 'formTemplates'
+    | 'regulations'
+    | 'documents'
   >;
-  return { deps, auditStore: fakeAudits.store, regulations };
+  return { deps, auditStore: fakeAudits.store, regulations, formTemplates };
 }

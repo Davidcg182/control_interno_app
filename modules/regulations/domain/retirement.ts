@@ -8,7 +8,7 @@ export interface Retirement {
   readonly sourceId: string;
   readonly retiredFrom: string;
   readonly retiredBy: string;
-  // Missing in the entity documents and in what was signed before the operator had an account.
+  // Missing in what was signed by command, before its author had an account.
   readonly retiredByUserId?: string;
   readonly note: string;
 }
@@ -49,15 +49,18 @@ export type RetirementError =
   | 'already_retired'
   | 'retired_from_not_after_current';
 
-export type RetirementCheck = { status: 'new' | 'repeated'; retirement: Retirement };
+export type RetirementCheck<T extends Retirement = Retirement> = {
+  status: 'new' | 'repeated';
+  retirement: T;
+};
 
 // Same rule as approvals: the past is never rewritten, so a retirement takes effect after every
 // event of its source, and retiring twice in a row is refused unless it is the same retirement.
-export function checkRetirement(
+export function checkRetirement<T extends Retirement>(
   entries: readonly { readonly effectiveFrom: string }[],
-  retirements: readonly Retirement[],
-  requested: Retirement,
-): Result<RetirementCheck, RetirementError> {
+  retirements: readonly T[],
+  requested: T,
+): Result<RetirementCheck<T>, RetirementError> {
   if (!isCalendarDate(requested.retiredFrom)) return err('invalid_retired_from');
   const retiredBy = requested.retiredBy.trim();
   if (!isSignature(retiredBy)) return err('invalid_retired_by');
@@ -65,7 +68,7 @@ export function checkRetirement(
   if (!isNote(note)) return err('invalid_note');
   if (entries.length === 0) return err('nothing_to_retire');
   const lastEntry = entries.reduce((max, e) => (e.effectiveFrom > max ? e.effectiveFrom : max), '');
-  const lastRetirement = retirements.reduce<Retirement | undefined>(
+  const lastRetirement = retirements.reduce<T | undefined>(
     (max, r) => (!max || r.retiredFrom > max.retiredFrom ? r : max),
     undefined,
   );

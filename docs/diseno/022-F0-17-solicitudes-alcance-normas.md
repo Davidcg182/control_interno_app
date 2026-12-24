@@ -71,4 +71,4 @@ Registros `014`, `017`, `020` y `021`; documento de decisiones § 5.
 - **El reuso de vectores no nota un cambio en `embeddingTextOf`:** hay que excluirlos si ese texto cambia (`014`,
   § Reprocesar el corpus).
 - El operador no recibe aviso de una solicitud nueva: la ve al abrir la pantalla.
-- Formatos y documentos de la entidad: **F0-21**.
+- Formatos y documentos de la entidad: resuelto en **F0-21** (`023-F0-21-formatos-documentos-entidad.md`).

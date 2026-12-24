@@ -1,15 +1,19 @@
-import type { GeminiEmbedder } from '@app/ai/gemini-embedder';
+import { GeminiDailyQuotaError, type GeminiEmbedder } from '@app/ai/gemini-embedder';
 import { err, ok } from '@app/kernel/result';
 import type { EmbeddingModel } from '../application/index.ts';
 
-// The provider's failures (quota, timeout, network) collapse into one closed reason: the use case
-// fails closed and never sees the cause, which the embedder keeps free of the key and the texts.
+// The provider's failures collapse into two closed reasons, because only a spent daily quota makes
+// trying again useless. The use case never sees the cause itself.
 export function createGeminiEmbeddingModel(embedder: GeminiEmbedder): EmbeddingModel {
   const guarded = async <T>(call: () => Promise<T>) => {
     try {
       return ok(await call());
-    } catch {
-      return err('embedding_unavailable' as const);
+    } catch (error) {
+      return err(
+        error instanceof GeminiDailyQuotaError
+          ? ('embedding_quota_exhausted' as const)
+          : ('embedding_unavailable' as const),
+      );
     }
   };
   return {

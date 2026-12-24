@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type FormField, FormSchema } from './form-schema.ts';
+import { compareFormSchemas, type FormField, FormSchema } from './form-schema.ts';
 
 const text = (name: string): FormField => ({ name, kind: 'text' });
 const list = (name: string, fields: FormField[]): FormField => ({ name, kind: 'list', fields });
@@ -88,6 +88,53 @@ describe('FormSchema.create', () => {
     expect(FormSchema.create({ fields: overLimit })).toEqual({
       ok: false,
       error: 'too_many_fields',
+    });
+  });
+});
+
+describe('compareFormSchemas', () => {
+  it('finds nothing in two equal schemas, whatever their order', () => {
+    const fields = [text('title'), list('findings', [text('cause'), text('effect')])];
+
+    expect(
+      compareFormSchemas(fields, [
+        list('findings', [text('effect'), text('cause')]),
+        text('title'),
+      ]),
+    ).toEqual({ added: [], removed: [], changed: [] });
+  });
+
+  it('gives what was added, removed and changed of kind, with its path', () => {
+    const before = [
+      text('title'),
+      text('scope'),
+      list('findings', [text('cause'), text('effect')]),
+      list('annexes', [text('name')]),
+    ];
+    const after: FormField[] = [
+      text('title'),
+      { name: 'scope', kind: 'condition' },
+      list('findings', [text('cause'), { name: 'photos', kind: 'photos' }]),
+      list('team', [text('name')]),
+    ];
+
+    expect(compareFormSchemas(before, after)).toEqual({
+      added: ['findings.photos', 'team'],
+      removed: ['findings.effect', 'annexes'],
+      changed: [{ path: 'scope', from: 'text', to: 'condition' }],
+    });
+  });
+
+  it('gives a list that stops repeating as one change, without its fields', () => {
+    expect(
+      compareFormSchemas(
+        [list('findings', [text('cause')])],
+        [{ name: 'findings', kind: 'condition' }],
+      ),
+    ).toEqual({
+      added: [],
+      removed: [],
+      changed: [{ path: 'findings', from: 'list', to: 'condition' }],
     });
   });
 });

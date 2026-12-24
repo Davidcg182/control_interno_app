@@ -107,8 +107,8 @@ RLS, así que se escriben acotadas y en una migración a mano:
 ## Tablas de solo escritura
 
 Una tabla que nadie debe editar ni borrar (hoy, `activity_log_entries`,
-`form_template_versions`, las siete `corpus_*` del corpus normativo, retiros incluidos, y las cinco
-`entity_document*` de los documentos de la entidad) se crea con
+`form_template_versions` y sus anulaciones, las siete `corpus_*` del corpus normativo, retiros incluidos, y
+las seis `entity_document*` de los documentos de la entidad) se crea con
 `entityScopedTable` (o `pgTable` si es una tabla sin entidad) y, en una migración a mano aparte, se
 cierra así:
 

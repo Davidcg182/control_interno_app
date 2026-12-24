@@ -1,0 +1,446 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "a5e103a3-bb96-407c-b96b-9c47f5991526",
+  "prevIds": ["4598ec36-2991-447d-986e-4db2ed64faf2"],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "form_template_annulments"],
+      "writes": [
+        "s|tbl|public.form_template_annulments",
+        "n|tbl|public.form_template_annulments",
+        "e|tbl|public.form_template_annulments",
+        "n|rel|public.form_template_annulments",
+        "n|type|public.form_template_annulments",
+        "n|rel|public.form_template_annulments_pkey",
+        "n|rel|public.form_template_annulments_version_unique"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "drop_unique",
+      "statementTarget": ["table", "public", "form_template_versions"],
+      "writes": [
+        "s|uq|public.form_template_versions.form_template_versions_code_version_unique",
+        "n|uq|public.form_template_versions.form_template_versions_code_version_unique",
+        "e|uq|public.form_template_versions.form_template_versions_code_version_unique",
+        "n|con|public.form_template_versions.form_template_versions_code_version_unique",
+        "n|rel|public.form_template_versions_code_version_unique"
+      ],
+      "reads": [
+        "n|tbl|public.form_template_versions",
+        "n|sch|public",
+        "e|col|public.form_template_versions.entity_id",
+        "e|col|public.form_template_versions.code",
+        "e|col|public.form_template_versions.form_version"
+      ],
+      "sharedWrites": ["e|uniqueness|public.form_template_versions.code.entity_id.form_version"]
+    },
+    {
+      "statementType": "drop_unique",
+      "statementTarget": ["table", "public", "form_template_versions"],
+      "writes": [
+        "s|uq|public.form_template_versions.form_template_versions_code_effective_unique",
+        "n|uq|public.form_template_versions.form_template_versions_code_effective_unique",
+        "e|uq|public.form_template_versions.form_template_versions_code_effective_unique",
+        "n|con|public.form_template_versions.form_template_versions_code_effective_unique",
+        "n|rel|public.form_template_versions_code_effective_unique"
+      ],
+      "reads": [
+        "n|tbl|public.form_template_versions",
+        "n|sch|public",
+        "e|col|public.form_template_versions.entity_id",
+        "e|col|public.form_template_versions.code",
+        "e|col|public.form_template_versions.effective_from"
+      ],
+      "sharedWrites": ["e|uniqueness|public.form_template_versions.code.effective_from.entity_id"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "form_template_versions", "source_file"],
+      "writes": [
+        "s|col|public.form_template_versions.source_file",
+        "n|col|public.form_template_versions.source_file",
+        "e|col|public.form_template_versions.source_file"
+      ],
+      "reads": ["n|tbl|public.form_template_versions", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "form_template_versions", "registered_by"],
+      "writes": [
+        "s|col|public.form_template_versions.registered_by",
+        "n|col|public.form_template_versions.registered_by",
+        "e|col|public.form_template_versions.registered_by"
+      ],
+      "reads": ["n|tbl|public.form_template_versions", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "form_template_versions", "registered_by_user_id"],
+      "writes": [
+        "s|col|public.form_template_versions.registered_by_user_id",
+        "n|col|public.form_template_versions.registered_by_user_id",
+        "e|col|public.form_template_versions.registered_by_user_id"
+      ],
+      "reads": ["n|tbl|public.form_template_versions", "n|sch|public"]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": ["table", "public", "form_template_versions"],
+      "writes": [
+        "s|uq|public.form_template_versions.form_template_versions_id_entity_unique",
+        "n|uq|public.form_template_versions.form_template_versions_id_entity_unique",
+        "e|uq|public.form_template_versions.form_template_versions_id_entity_unique",
+        "n|con|public.form_template_versions.form_template_versions_id_entity_unique",
+        "n|rel|public.form_template_versions_id_entity_unique"
+      ],
+      "reads": [
+        "n|tbl|public.form_template_versions",
+        "n|sch|public",
+        "n|col|public.form_template_versions.id",
+        "n|col|public.form_template_versions.entity_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "form_template_versions",
+        "form_template_versions_code_effective_idx"
+      ],
+      "writes": [
+        "s|idx|public.form_template_versions_code_effective_idx",
+        "n|idx|public.form_template_versions_code_effective_idx",
+        "e|idx|public.form_template_versions_code_effective_idx",
+        "n|rel|public.form_template_versions_code_effective_idx"
+      ],
+      "reads": [
+        "n|tbl|public.form_template_versions",
+        "n|sch|public",
+        "n|col|public.form_template_versions.entity_id",
+        "n|col|public.form_template_versions.code",
+        "n|col|public.form_template_versions.effective_from"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "form_template_annulments"],
+      "writes": [
+        "s|fk|public.form_template_annulments.form_template_annulments_version_fk",
+        "n|fk|public.form_template_annulments.form_template_annulments_version_fk",
+        "e|fk|public.form_template_annulments.form_template_annulments_version_fk",
+        "n|con|public.form_template_annulments.form_template_annulments_version_fk"
+      ],
+      "reads": [
+        "n|tbl|public.form_template_annulments",
+        "n|sch|public",
+        "n|tbl|public.form_template_versions",
+        "n|sch|public",
+        "n|col|public.form_template_annulments.version_id",
+        "n|col|public.form_template_annulments.entity_id",
+        "n|col|public.form_template_versions.id",
+        "n|col|public.form_template_versions.entity_id",
+        "e|uniqueness|public.form_template_versions.entity_id.id"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": ["table", "public", "form_template_annulments"],
+      "writes": [
+        "s|pol|public.form_template_annulments.entity_isolation",
+        "n|pol|public.form_template_annulments.entity_isolation",
+        "e|pol|public.form_template_annulments.entity_isolation"
+      ],
+      "reads": [
+        "n|tbl|public.form_template_annulments",
+        "n|sch|public",
+        "e|rls|public.form_template_annulments"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "form_template_annulments",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "form_template_annulments",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "form_template_annulments",
+        "name": "version_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "form_template_annulments",
+        "name": "annulled_by",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "form_template_annulments",
+        "name": "annulled_by_user_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "form_template_annulments",
+        "name": "note",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "form_template_annulments",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "form_template_annulments",
+        "name": "entity_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "form_template_versions",
+        "name": "source_file",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "form_template_versions",
+        "name": "registered_by",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "form_template_versions",
+        "name": "registered_by_user_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "form_template_versions",
+        "name": "form_template_versions_code_effective_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "entity_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "code",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "effective_from",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "form_template_annulments",
+        "name": "form_template_annulments_version_fk",
+        "nameExplicit": true,
+        "columns": ["version_id", "entity_id"],
+        "schemaTo": "public",
+        "tableTo": "form_template_versions",
+        "columnsTo": ["id", "entity_id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "form_template_annulments",
+        "name": "form_template_annulments_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "form_template_annulments",
+        "name": "form_template_annulments_version_unique",
+        "nameExplicit": true,
+        "columns": ["version_id"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "form_template_versions",
+        "name": "form_template_versions_id_entity_unique",
+        "nameExplicit": true,
+        "columns": ["id", "entity_id"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "form_template_annulments",
+        "name": "entity_isolation",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": ["public"],
+        "using": "entity_id = nullif(current_setting('app.entity_id', true), '')::uuid",
+        "withCheck": "entity_id = nullif(current_setting('app.entity_id', true), '')::uuid",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"form_template_versions\",\"form_template_versions_code_version_unique\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"form_template_versions\",\"form_template_versions_code_effective_unique\"]"
+    }
+  ]
+}

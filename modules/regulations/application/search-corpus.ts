@@ -17,6 +17,7 @@ import type {
   EmbeddingModel,
   EntityDocumentRepository,
   RetrievedChunk,
+  EmbeddingFailure,
 } from './ports.ts';
 import type { CorpusRetrievalProfile } from './retrieval-profile.ts';
 
@@ -48,7 +49,7 @@ export type SearchCorpusError =
   | 'invalid_as_of'
   | 'invalid_document_code'
   | 'invalid_entity'
-  | 'embedding_unavailable';
+  | EmbeddingFailure;
 
 const maxQueryLength = 1000;
 const maxK = 10;

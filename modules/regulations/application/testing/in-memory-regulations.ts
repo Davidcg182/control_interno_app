@@ -9,6 +9,15 @@ import {
   type CorpusVersionDismissal,
   latestApproval,
 } from '../../domain/corpus-version.ts';
+import {
+  annulmentOf,
+  checkDocumentAnnulment,
+  checkDocumentRegistration,
+  type DocumentHistory,
+  type EntityDocumentAnnulment,
+  type EntityDocumentRetirement,
+  liveHistory,
+} from '../../domain/document-history.ts';
 import type { LayoutLine } from '../../domain/document-layout.ts';
 import type { EntityDocument, EntityDocumentVersion } from '../../domain/entity-document.ts';
 import type {
@@ -20,16 +29,16 @@ import type {
 import { paragraphOf, type RegulationText } from '../../domain/regulation-text.ts';
 import type { RegulationIngestion } from '../../domain/regulation-ingestion.ts';
 import type { RegulationRequest } from '../../domain/regulation-request.ts';
-import { effectiveAt, type Retirement } from '../../domain/retirement.ts';
+import { checkRetirement, effectiveAt, type Retirement } from '../../domain/retirement.ts';
 import type {
   ChunkFilters,
   ChunkRetriever,
   CorpusRepository,
   DocumentLayoutReader,
   DocumentReadFailure,
+  EmbeddingFailure,
   EmbeddingModel,
   EntityDocumentRepository,
-  EntityDocumentRetirement,
   FetchFailure,
   IngestionJob,
   IngestionLauncher,
@@ -150,6 +159,7 @@ export function createInMemoryRegulations(
     entityVersions: [] as EntityDocumentVersion[],
     entityChunks: [] as StoredDocumentChunk[],
     entityRetirements: [] as EntityDocumentRetirement[],
+    entityAnnulments: [] as EntityDocumentAnnulment[],
     objects: new Map<string, Uint8Array>(),
     launched: [] as IngestionJob[],
     embeddingCalls: 0,
@@ -158,7 +168,7 @@ export function createInMemoryRegulations(
   const served = new Map<string, { bytes: Uint8Array; failure?: FetchFailure }>();
   let parserFailure: ParseFailure | undefined;
   let readerFailure: DocumentReadFailure | undefined;
-  let embedderDown = false;
+  let embedderDown: EmbeddingFailure | undefined;
   let activityLogDown = false;
   let whileEmbedding: (signal?: AbortSignal) => Promise<void> = () => Promise.resolve();
   const users: { entityId: string; userId: string }[] = [testOperator];
@@ -179,12 +189,26 @@ export function createInMemoryRegulations(
         return state.status === 'effective' ? [{ source, approval: state.value }] : [];
       });
 
-  const documentStateOf = (document: EntityDocument, asOf: string) =>
-    effectiveAt(
-      store.entityVersions.filter((v) => v.documentId === document.id),
-      store.entityRetirements.filter((r) => r.sourceId === document.id),
-      asOf,
-    );
+  const historyOf = (document: EntityDocument): DocumentHistory => ({
+    document,
+    versions: store.entityVersions
+      .filter((v) => v.documentId === document.id)
+      .map((v) => ({
+        ...v,
+        sectionCount: store.entityChunks.filter((c) => c.versionId === v.id && c.indexable).length,
+      })),
+    retirements: store.entityRetirements.filter((r) => r.sourceId === document.id),
+    annulments: store.entityAnnulments.filter((a) => a.documentId === document.id),
+  });
+  const findHistory = (entityId: string, code: string) => {
+    const document = store.entityDocuments.find((d) => d.entityId === entityId && d.code === code);
+    return document ? historyOf(document) : null;
+  };
+
+  const documentStateOf = (document: EntityDocument, asOf: string) => {
+    const { versions, retirements } = liveHistory(historyOf(document));
+    return effectiveAt(versions, retirements, asOf);
+  };
 
   const effectiveDocuments = (entityId: string, asOf: string, documentCodes?: readonly string[]) =>
     store.entityDocuments
@@ -433,41 +457,48 @@ export function createInMemoryRegulations(
   };
 
   const documents: EntityDocumentRepository = {
-    findDocument: (entityId, code) =>
-      Promise.resolve(
-        store.entityDocuments.find((d) => d.entityId === entityId && d.code === code) ?? null,
-      ),
+    findHistory: (entityId, code) => Promise.resolve(findHistory(entityId, code)),
+    list: (entityId) =>
+      Promise.resolve(store.entityDocuments.filter((d) => d.entityId === entityId).map(historyOf)),
     listCodes: (entityId) =>
       Promise.resolve(
         store.entityDocuments.filter((d) => d.entityId === entityId).map((d) => d.code),
       ),
-    listVersions: (entityId, documentId) =>
+    findEmbeddings: (entityId, _model, texts) =>
       Promise.resolve(
-        store.entityVersions.filter((v) => v.entityId === entityId && v.documentId === documentId),
-      ),
-    listRetirements: (entityId, documentId) =>
-      Promise.resolve(
-        store.entityRetirements.filter((r) => r.entityId === entityId && r.sourceId === documentId),
-      ),
-    findVersionByContent: (entityId, documentId, contentSha256) =>
-      Promise.resolve(
-        store.entityVersions.find(
-          (v) =>
-            v.entityId === entityId &&
-            v.documentId === documentId &&
-            v.contentSha256 === contentSha256,
-        ) ?? null,
+        texts.map(({ heading, body }) => {
+          const stored = store.entityChunks.find(
+            (c) =>
+              c.heading === heading &&
+              c.body === body &&
+              c.embedding &&
+              store.entityVersions.some((v) => v.id === c.versionId && v.entityId === entityId),
+          );
+          return stored?.embedding ?? null;
+        }),
       ),
     saveVersion: (document, version, chunks) => {
-      if (!store.entityDocuments.some((d) => d.id === document.id))
-        store.entityDocuments.push(document);
-      store.entityVersions.push(version);
-      store.entityChunks.push(...chunks);
-      return Promise.resolve();
+      const history = findHistory(document.entityId, document.code);
+      const checked = checkDocumentRegistration(history, version);
+      const allowed =
+        (!history || history.document.id === document.id) &&
+        checked.ok &&
+        checked.value.status === 'new';
+      if (allowed && !history) store.entityDocuments.push(document);
+      if (allowed) store.entityChunks.push(...chunks);
+      return saveIf(allowed, store.entityVersions, version);
     },
-    saveRetirement: (retirement) => {
-      store.entityRetirements.push(retirement);
-      return Promise.resolve();
+    saveRetirement: (document, retirement) => {
+      const { versions, retirements } = liveHistory(historyOf(document));
+      const checked = checkRetirement(versions, retirements, retirement);
+      const allowed = checked.ok && checked.value.status === 'new';
+      return saveIf(allowed, store.entityRetirements, retirement);
+    },
+    saveAnnulment: (document, annulment) => {
+      const history = historyOf(document);
+      const checked = checkDocumentAnnulment(history, annulment);
+      const allowed = checked.ok && !annulmentOf(history, annulment.event);
+      return saveIf(allowed, store.entityAnnulments, annulment);
     },
     catalogEntries: ({ entityId, asOf }) =>
       Promise.resolve(
@@ -578,12 +609,12 @@ export function createInMemoryRegulations(
       store.embeddingCalls += 1;
       store.embeddedTexts.push(...inputs.map((i) => i.text));
       await whileEmbedding(signal);
-      if (embedderDown) return err('embedding_unavailable');
+      if (embedderDown) return err(embedderDown);
       return ok(inputs.map((i) => wordVector(i.text)));
     },
     embedQuery: (text) => {
       store.embeddingCalls += 1;
-      if (embedderDown) return Promise.resolve(err('embedding_unavailable'));
+      if (embedderDown) return Promise.resolve(err(embedderDown));
       return Promise.resolve(ok(wordVector(text)));
     },
   };
@@ -685,8 +716,8 @@ export function createInMemoryRegulations(
     },
     activityOf: (action: RegulationsActivity['action']) =>
       store.activityEntries.filter((e) => e.action === action),
-    embedderFails: () => {
-      embedderDown = true;
+    embedderFails: (failure: EmbeddingFailure = 'embedding_unavailable') => {
+      embedderDown = failure;
     },
     // The long step of an ingestion: what happens while the model answers.
     duringEmbedding: (step: typeof whileEmbedding) => {

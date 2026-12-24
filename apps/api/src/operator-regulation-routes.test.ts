@@ -296,6 +296,10 @@ describe('ingestions', () => {
     await s.add(law);
 
     expect(problem(await s.upload({ payload: Buffer.from('PK zip') }))).toEqual([400, 'not_a_pdf']);
+    expect(problem(await s.upload({ query: '?officialVersion=5&fileName=Guia.pdf.py' }))).toEqual([
+      400,
+      'unsupported_file_extension',
+    ]);
     expect(problem(await s.upload({ query: '?fileName=g.pdf' }))).toEqual([
       400,
       'validation_failed',

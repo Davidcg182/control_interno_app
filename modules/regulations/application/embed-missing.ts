@@ -1,19 +1,22 @@
 import { ok, type Result } from '@app/kernel/result';
-import type { CorpusChunk } from '../domain/chunking.ts';
-import type { CorpusRepository, EmbeddingModel } from './ports.ts';
+import type { EmbeddingFailure, EmbeddingModel } from './ports.ts';
 
-// The vectors of the chunks, in their order. Only the texts the source never had reach the model:
+interface EmbeddableChunk {
+  readonly heading: string;
+  readonly body: string;
+}
+
+// The vectors of the chunks, in their order. Only the texts without a stored vector reach the model:
 // its daily quota is small. textOf must depend on the body alone, or a stored vector would be of
 // another text.
 export async function embedMissing(
-  deps: { corpus: CorpusRepository; embedder: EmbeddingModel },
-  sourceId: string,
-  chunks: readonly CorpusChunk[],
+  embedder: EmbeddingModel,
+  findStored: (model: string) => Promise<(readonly number[] | null)[]>,
+  chunks: readonly EmbeddableChunk[],
   textOf: (body: string) => string,
   signal?: AbortSignal,
-): Promise<Result<(readonly number[])[], 'embedding_unavailable'>> {
-  const { corpus, embedder } = deps;
-  const known = await corpus.findEmbeddings(sourceId, embedder.model, chunks);
+): Promise<Result<(readonly number[])[], EmbeddingFailure>> {
+  const known = await findStored(embedder.model);
   const missing = chunks.filter((_chunk, i) => !known[i]);
   if (missing.length === 0) return ok(known.filter((vector) => vector !== null));
   const embedded = await embedder.embedDocuments(

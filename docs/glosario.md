@@ -24,7 +24,7 @@ Los valores de enumeraciones van en `snake_case`; los tipos y clases en `PascalC
 | Auxiliar | rol sembrado «Auxiliar» | Lee las auditorías en las que participa |
 | Correo | `EmailAddress` | `trim` y minúsculas, ≤ 254; único en toda la plataforma |
 | Equipo | `TeamMember`, `TeamRepository` | Usuarios de la entidad (invitados incluidos) con su rol; el puerto cambia el equipo bajo un bloqueo por entidad |
-| Capacidades de la plataforma | `platform:access`, `platform:user:read`, `platform:user:invite`, `platform:user:disable`, `platform:role:assign` | Catálogo `platformCatalog` |
+| Capacidades de la plataforma | `platform:access`, `platform:user:read`, `platform:user:invite`, `platform:user:disable`, `platform:role:assign`, `platform:form_template:read`, `platform:form_template:register`, `platform:form_template:annul` | Catálogo `platformCatalog` |
 | Eventos del equipo | `platform:user:invited`, `platform:invitation:revoked`, `platform:user:joined`, `platform:user:role_changed`, `platform:user:disabled`, `platform:user:enabled` | Sujeto `user` |
 | Invitar / anular / aceptar | `inviteMember`, `inviteTenant`, `inviteHead`, `revokeInvitation`, `acceptInvitation` | `inviteTenant` e `inviteHead` son del operador |
 | Operador de la plataforma | `Operator` (rol «Operador») | Quien da de alta entidades. Entra con su propia cuenta en la entidad interna; no ve datos de las demás, salvo sus Jefes |
@@ -60,12 +60,19 @@ Los valores de enumeraciones van en `snake_case`; los tipos y clases en `PascalC
 | Tipo de campo | `FormFieldKind`: `text`, `condition`, `list`, `photos` | `text` ↔ `{x}`; `condition` ↔ `{#x}`/`{^x}`; `list` ↔ ciclo `{#x}…{/x}`; `photos` ↔ `{@x}` (XML crudo) |
 | Diseño del formato | `design` (`design_object_key`, `design_sha256`, `design_size_bytes`) | El `.docx` con marcadores, en el almacenamiento de objetos; la fila guarda su clave, SHA-256 y tamaño |
 | Marcador del diseño | `DesignTag` | Árbol neutro (`value`, `section`, `inverted_section`, `raw_xml`), sin tipos de docxtemplater |
-| Diferencia entre diseño y esquema | `DesignMismatch` | `unknown_tag`, `unused_field`, `kind_mismatch`, con su ruta (`findings[].title`) |
+| Derivar el esquema del diseño | `deriveFormSchema` | Los campos salen de los marcadores del `.docx`; o todas las fallas (`DesignIssue`) con su ruta: `no_tags`, `invalid_field_name`, `kind_conflict`, `too_deep`, `too_many_fields` |
+| Ruta de un marcador | `path` | La del marcador en el `.docx`: `hallazgos.evidencias`. No cambia al marcar un padre como opcional |
+| Sección opcional | `optionalSections`, `choosable` | Sección `{#x}…{/x}` con marcadores adentro que el Jefe declara opcional (`condition`) en vez de repetida (`list`). `choosable`: el `.docx` no dice cuál de las dos es |
+| Cambios frente a la versión anterior | `compareFormSchemas` | Campos agregados, quitados y con otro tipo |
 | Repositorio de versiones de plantilla | `FormTemplateRepository` | Puerto; adaptador Drizzle |
 | Almacén de diseños | `FormDesignStore` | Puerto de `platform`; adaptador sobre `ObjectStorage` |
-| Inspector de diseños | `FormDesignInspector` | Puerto de `platform`: guardas del archivo, marcadores, SHA-256 y tamaño; adaptador sobre `packages/documents` |
-| Registrar una versión de plantilla | `registerFormTemplateVersion` | Caso de uso del operador (`pnpm form-template:register`) |
-| Versión vigente de una plantilla | `getEffectiveFormTemplateVersion` | Caso de uso: entidad + código + fecha → la vigente o nada |
+| Inspector de diseños | `FormDesignInspector` | Puerto de `platform`: guardas del archivo, marcadores, SHA-256 y tamaño; adaptador sobre `packages/documents`, en un proceso aislado |
+| Registrar una versión de plantilla | `registerFormTemplateVersion` | Caso de uso del Jefe, desde la pantalla «Formatos» |
+| Versión vigente de una plantilla | `getEffectiveFormTemplateVersion` | Caso de uso: entidad + código + fecha → la vigente o nada. Las anuladas no cuentan |
+| Inspeccionar un diseño | `inspectFormDesign` | Caso de uso: campos y cambios de un `.docx`, sin guardar nada |
+| Listar los formatos | `listFormTemplates` | Por código: vigente, programada e historial |
+| Anulación de una versión de formato | `annulFormTemplateVersion`, `FormTemplateAnnulment` (tabla `form_template_annulments`) | Con motivo y solo de la última versión viva (`not_latest`): deja de regir y queda en el historial. No es un retiro: el retiro tiene fecha |
+| Eventos de los formatos | `platform:form_template:registered`, `platform:form_template:annulled` | Sujeto `form_template_version` |
 | Calendario de días hábiles | `BusinessCalendar`, `Holiday` | Reservados: recordatorios por defecto del jefe. Los recordatorios de F0-09 no calculan festivos ni días hábiles |
 | Recordatorio | `Reminder` (tabla `reminders`) | Nota personal de un usuario sobre un objeto de un módulo: uno por usuario y objeto; marcarlo como hecho lo borra |
 | Objeto del recordatorio | `ReminderSubject` (`subject_type`, `subject_id`; enum `reminder_subject_type`) | Tipo (`audit`) + UUID del objeto en su módulo; sin llave foránea hacia ese módulo |
@@ -239,7 +246,7 @@ Por qué y cómo se usan: `modules/regulations/README.md`.
 | Lanzar una carga | `IngestionLauncher` | Puerto; hoy en el proceso de la API (`createInProcessLauncher`), en el despliegue un Cloud Run Job |
 | Comparación de versiones | `compareVersions`, `compareCorpusVersion`; `added`, `changed`, `removed`, `same` | Por artículo, sección, preámbulo o cierre, frente a la última versión aprobada |
 | Estado del corpus por fuente | `getCorpusOverview`; `effective`, `scheduled`, `retired`, `none` | Lo que muestra la pantalla «Normas» |
-| Capacidades de las normas | Del Jefe: `regulations:access`, `regulations:request:create`, `regulations:request:read`. Del operador: `regulations:access`, `regulations:source:read`, `regulations:source:create`, `regulations:source:retire`, `regulations:source:reactivate`, `regulations:version:ingest`, `regulations:version:approve`, `regulations:version:dismiss`, `regulations:request:resolve` | Catálogo `regulationsCatalog`; las del operador, menos `regulations:access`, en `operatorOnly` |
+| Capacidades de las normas | Del Jefe: `regulations:access`, `regulations:request:create`, `regulations:request:read`, `regulations:document:read`, `regulations:document:register`, `regulations:document:retire`, `regulations:document:annul`. Del operador: `regulations:access`, `regulations:source:read`, `regulations:source:create`, `regulations:source:retire`, `regulations:source:reactivate`, `regulations:version:ingest`, `regulations:version:approve`, `regulations:version:dismiss`, `regulations:request:resolve` | Catálogo `regulationsCatalog`; las del operador, menos `regulations:access`, en `operatorOnly` |
 | Eventos de las normas | `regulations:source:added`, `regulations:source:retired`, `regulations:source:reactivated` (sujeto `corpus_source`), `regulations:ingestion:requested` (`regulation_ingestion`), `regulations:version:approved`, `regulations:version:dismissed` (`corpus_version`), `regulations:request:fulfilled`, `regulations:request:rejected` (`regulation_request`) | En la bitácora de la entidad interna |
 | Eventos de las solicitudes en la entidad | `regulations:request:created`, `regulations:request:cancelled` (`regulation_request`) | En la bitácora de la entidad del Jefe |
 | Solicitud de una norma | `RegulationRequest` (tabla `regulation_requests`), `createRegulationRequest`, `cancelRegulationRequest`, `listRegulationRequests`, `listPendingRegulationRequests`, `resolveRegulationRequest` | Lo que el Jefe pide al operador; de su entidad, con RLS |
@@ -270,14 +277,19 @@ Por qué y cómo se usan: `modules/regulations/README.md`.
 | Aviso de revisión manual | `manual_review` | Lo que `watch` informa de una guía: no se descarga, el operador revisa la URL y compara con la versión cargada |
 | Lector etiquetado | `createPdfjsTaggedLayoutReader`, `readPdfLayout(…, { tables: true })` | Lee las filas de las tablas por las etiquetas `TR`/`TD` del PDF; `LayoutLine.table` y `fontSize` |
 | Casos de uso del corpus | `addCorpusSource`, `ingestCorpusSource`, `ingestCorpusFile`, `watchCorpusSources`, `approveCorpusVersion`, `retireCorpusSource`, `reactivateCorpusSource`, `searchCorpus` | Del operador, por la pantalla «Normas»; `watch` y `search`, por comando |
-| Retiro con fecha | `Retirement` (tablas `corpus_source_retirements`, `entity_document_retirements`) | `retiredFrom`, `retiredBy`, `retiredByUserId` (solo normas, desde F0-18) y `note`; desde esa fecha la fuente no sale en la búsqueda. Una aprobación, una reactivación o un registro posterior la devuelve |
+| Retiro con fecha | `Retirement` (tablas `corpus_source_retirements`, `entity_document_retirements`) | `retiredFrom`, `retiredBy`, `retiredByUserId` (normas desde F0-18, documentos desde F0-21) y `note`; desde esa fecha la fuente no sale en la búsqueda. Una aprobación, una reactivación o un registro posterior la devuelve |
 | Lo vigente en una fecha | `effectiveAt` | Último evento (aprobación, registro o retiro) ≤ `asOf`; si es un retiro, nada. Reemplaza a `effectiveVersionAt` |
 | Normas disponibles | `listAvailableRegulations` | Códigos y títulos de las fuentes nacionales vigentes en `asOf` |
 | Documento de la entidad | `EntityDocument` (tabla `entity_documents`) | Procedimiento o Estatuto de una alcaldía: código (`PR-EM-01`, `EST-AUD-INT`), título y tipo; con `entity_id` y RLS |
 | Tipo de documento de la entidad | `EntityDocumentKind`: `procedure`, `statute` |  |
 | Versión de un documento de la entidad | `EntityDocumentVersion` (tabla `entity_document_versions`) | Versión oficial, `effectiveFrom`, *hashes*, copia del PDF y páginas; inmutable, sin candidata |
 | Fragmento / vector de un documento de la entidad | tablas `entity_document_chunks`, `entity_document_chunk_embeddings` | Por sección nombrada con sus páginas |
-| Registrar / retirar un documento de la entidad | `registerEntityDocument`, `retireEntityDocument` | Del operador por comandos (`pnpm regulations:document:*`) con `--entity` |
+| Registrar / retirar un documento de la entidad | `registerEntityDocument`, `retireEntityDocument` | Del Jefe, desde la pantalla «Normas» |
+| Anular el último hecho de un documento | `annulEntityDocumentEvent`, `EntityDocumentAnnulment` (tabla `entity_document_annulments`) | De la última versión o el último retiro vivos, con motivo; el documento vuelve al estado anterior |
+| Hechos vivos de un documento | `liveHistory` | Versiones y retiros sin anular |
+| Listar los documentos de la entidad | `listEntityDocuments` | Estado de hoy (`effective`, `scheduled`, `retired`, `none`) e historial |
+| Eventos de los documentos | `regulations:document:registered`, `regulations:document:retired`, `regulations:document:annulled` | Sujetos `entity_document_version` y `entity_document_retirement`; en la bitácora de la entidad del Jefe |
+| Lectura aislada | `readIsolated` (`packages/documents`), falla `busy` | Abre un archivo ajeno en un proceso aparte, con tope de memoria y tiempo y de a uno; la API responde 503 `reader_busy` |
 | Lector de la maqueta de un documento | `DocumentLayoutReader` | Puerto: PDF → `LayoutLine` (página, `top`, `x0`, texto, negrita, columna); adaptador sobre pdf.js |
 | Línea de la maqueta | `LayoutLine` | Columna `main`, `responsible` o `record` |
 | Ubicación por sección nombrada | `Locator` `document_section` | `path` (`5. CONTENIDO › Actividad 8 «…»`) y `pages` |
@@ -311,7 +323,8 @@ Identificadores técnicos de `apps/web`. Cómo se usan: `apps/web/README.md`.
 | Página del módulo Auditorías | ruta `/audits` | La ruta de cada módulo es su clave; lista las auditorías del actor |
 | Nueva auditoría | ruta `/audits/new` | Formulario con el título |
 | Detalle de una auditoría | ruta `/audits/$auditId` | Título, tipo y papel del actor |
-| Normas | ruta `/regulations` | Operador: fuentes del corpus, cargas, versiones por revisar y solicitudes. Jefe: normas vigentes y sus solicitudes |
+| Normas | ruta `/regulations` | Operador: fuentes del corpus, cargas, versiones por revisar y solicitudes. Jefe: normas vigentes, sus solicitudes y los documentos de su entidad |
+| Formatos | ruta `/form-templates` | Del Jefe: formatos vigentes, programados e historial; subir y anular versiones |
 | Revisión de una versión | ruta `/regulations/versions/$versionId` | Comparación con la última aprobada; aprobar o descartar |
 | Registro de módulos de la web | `moduleRegistry`, `ModuleEntry` | Clave del módulo → etiqueta, ícono y ruta; una clave que la web no conoce se ignora |
 | Error de la API leído por la web | `ApiProblem` | `status`, `code` y `correlationId` del cuerpo RFC 9457 |

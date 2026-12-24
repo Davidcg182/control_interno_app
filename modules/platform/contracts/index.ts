@@ -12,6 +12,9 @@ export const platformCatalog = {
     'platform:user:invite',
     'platform:user:disable',
     'platform:role:assign',
+    'platform:form_template:read',
+    'platform:form_template:register',
+    'platform:form_template:annul',
   ],
 } as const;
 
@@ -49,26 +52,137 @@ export const idempotencyKeyHeader = 'idempotency-key';
 // Repeats the domain's values on purpose: contracts never import the domain (see contracts.test.ts).
 export const formFieldKindSchema = z.enum(['text', 'condition', 'list', 'photos']);
 
-export interface FormFieldInputDto {
+export type FormFieldKindDto = z.infer<typeof formFieldKindSchema>;
+
+export const formDesignContentType =
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+export const maxFormDesignBytes = 10 * 1024 * 1024;
+
+const formCode = z.string().min(1).max(20);
+const formVersion = z.string().min(1).max(10);
+const fileName = z.string().trim().min(1).max(255);
+
+// Tag paths separated by commas. Empty means no optional section; absent, that nobody has chosen
+// yet, so the answer proposes what the previous version had.
+const optionalSections = z
+  .string()
+  .max(5000)
+  .transform((text) => (text === '' ? [] : text.split(',')))
+  .pipe(z.array(z.string().min(1).max(200)).max(50))
+  .optional();
+
+export const inspectFormDesignQuerySchema = z.object({
+  code: formCode,
+  fileName,
+  optionalSections,
+});
+
+export interface InspectedFieldDto {
   name: string;
-  kind: z.infer<typeof formFieldKindSchema>;
-  label?: string | undefined;
-  fields?: FormFieldInputDto[] | undefined;
+  kind: FormFieldKindDto;
+  path: string;
+  // The design does not say whether this section repeats or is optional.
+  choosable: boolean;
+  fields?: readonly InspectedFieldDto[] | undefined;
 }
 
-// Shape only; the domain (FormSchema.create) checks names, nesting and limits.
-const formFieldInputSchema: z.ZodType<FormFieldInputDto> = z.strictObject({
+const inspectedFieldSchema: z.ZodType<InspectedFieldDto> = z.object({
   name: z.string(),
   kind: formFieldKindSchema,
-  label: z.string().trim().min(1).max(200).optional(),
+  path: z.string(),
+  choosable: z.boolean(),
   get fields() {
-    return z.array(formFieldInputSchema).optional();
+    return z.array(inspectedFieldSchema).readonly().optional();
   },
 });
 
-export const formSchemaInputSchema = z.strictObject({ fields: z.array(formFieldInputSchema) });
+const fieldPaths = z.array(z.string()).readonly();
 
-export type FormSchemaInputDto = z.infer<typeof formSchemaInputSchema>;
+export const inspectedFormDesignSchema = z.object({
+  fields: z.array(inspectedFieldSchema).readonly(),
+  // Against the last live version; null when the form is new.
+  comparison: z
+    .object({
+      formVersion: z.string(),
+      added: fieldPaths,
+      removed: fieldPaths,
+      changed: z
+        .array(z.object({ path: z.string(), from: formFieldKindSchema, to: formFieldKindSchema }))
+        .readonly(),
+    })
+    .nullable(),
+});
+
+export type InspectedFormDesignDto = z.infer<typeof inspectedFormDesignSchema>;
+
+// The issues of an invalid_template problem; id is the docxtemplater one, only in syntax.
+export const formDesignIssueSchema = z.object({
+  type: z.enum([
+    'syntax',
+    'no_tags',
+    'invalid_field_name',
+    'kind_conflict',
+    'too_deep',
+    'too_many_fields',
+  ]),
+  id: z.string().optional(),
+  path: z.string().optional(),
+});
+
+export type FormDesignIssueDto = z.infer<typeof formDesignIssueSchema>;
+
+export const registerFormVersionQuerySchema = z.object({
+  code: formCode,
+  formVersion,
+  title: z.string().trim().min(3).max(200),
+  effectiveFrom: z.iso.date(),
+  fileName,
+  optionalSections,
+});
+
+export const registeredFormVersionSchema = z.object({
+  versionId: z.uuid(),
+  code: z.string(),
+  formVersion: z.string(),
+  effectiveFrom: z.iso.date(),
+});
+
+export type RegisteredFormVersionDto = z.infer<typeof registeredFormVersionSchema>;
+
+export const annulFormVersionRequestSchema = z.object({ note: z.string().trim().min(1).max(500) });
+
+export const annulledFormVersionSchema = z.object({ versionId: z.uuid(), code: z.string() });
+
+// Repeats the values of listFormTemplates on purpose (see contracts.test.ts).
+export const formVersionStatusSchema = z.enum(['effective', 'scheduled', 'superseded', 'annulled']);
+
+export const formVersionSchema = z.object({
+  versionId: z.uuid(),
+  formVersion: z.string(),
+  title: z.string(),
+  effectiveFrom: z.iso.date(),
+  status: formVersionStatusSchema,
+  annullable: z.boolean(),
+  // Null in what the technical team registered by command.
+  sourceFile: z.string().nullable(),
+  registeredBy: z.string().nullable(),
+  annulment: z.object({ annulledBy: z.string(), note: z.string() }).nullable(),
+});
+
+export type FormVersionDto = z.infer<typeof formVersionSchema>;
+
+export const formTemplateListSchema = z.object({
+  formTemplates: z.array(
+    z.object({
+      code: z.string(),
+      title: z.string(),
+      // The newest effective date first.
+      versions: z.array(formVersionSchema),
+    }),
+  ),
+});
+
+export type FormTemplateListDto = z.infer<typeof formTemplateListSchema>;
 
 export const reminderSubjectTypeSchema = z.enum(['audit']);
 

@@ -10,6 +10,8 @@ import { buildApp } from './app.ts';
 import {
   auditRegulationsOf,
   composeAudits,
+  composeEntityDocuments,
+  composeFormTemplates,
   composePlatform,
   composeRegulationRequests,
   composeReminders,
@@ -31,9 +33,10 @@ const audits = composeAudits(
   platform,
   auditRegulationsOf(composeRegulationSearch(db, noEmbeddingModel)),
 );
+const objectStorage = testObjectStorage();
 const corpus = await corpusPlanter({
   db,
-  objectStorage: testObjectStorage(),
+  objectStorage,
   embedder: noEmbeddingModel,
   fetcher: { isAllowed: () => false, fetch: () => Promise.reject(new Error('no network')) },
 });
@@ -45,6 +48,8 @@ const app = buildApp({
   accessPolicy: platform.accessPolicy,
   team: platform,
   operator: platform,
+  formTemplates: composeFormTemplates(db, platform, objectStorage),
+  documents: composeEntityDocuments(db, platform, { objectStorage, embedder: noEmbeddingModel }),
   regulations: { ...corpus.administration, ...composeRegulationRequests(db, platform) },
   audits,
   reminders: composeReminders(db, audits, noMail),

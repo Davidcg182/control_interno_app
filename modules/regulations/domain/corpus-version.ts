@@ -1,6 +1,7 @@
 import { err, ok, type Result } from '@app/kernel/result';
 import type { ArticlePrefixes } from './article-scope.ts';
 import { isCalendarDate } from './calendar-date.ts';
+import { checkPdfFileName, type PdfFileNameError } from './pdf-file-name.ts';
 import { isNote, isSignature } from './signature.ts';
 
 // Immutable: a new text is a new version; the previous one stays to reproduce past reports.
@@ -55,7 +56,7 @@ export const rawObjectKey = (
   extension: 'html' | 'pdf' = 'html',
 ): string => `regulations/${sourceCode}/${rawSha256}.${extension}`;
 
-export type FileVersionError = 'invalid_official_version' | 'invalid_source_file';
+export type FileVersionError = 'invalid_official_version' | PdfFileNameError;
 
 export function checkFileVersion(input: {
   officialVersion: string;
@@ -65,9 +66,8 @@ export function checkFileVersion(input: {
   if (officialVersion.length < 1 || officialVersion.length > 10) {
     return err('invalid_official_version');
   }
-  const sourceFile = input.sourceFile.trim();
-  if (sourceFile.length < 1 || sourceFile.length > 255) return err('invalid_source_file');
-  return ok({ officialVersion, sourceFile });
+  const sourceFile = checkPdfFileName(input.sourceFile);
+  return sourceFile.ok ? ok({ officialVersion, sourceFile: sourceFile.value }) : sourceFile;
 }
 
 export const latestApproval = (

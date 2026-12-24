@@ -6,7 +6,7 @@ import { visibleModules } from '@/modules/registry';
 export const Route = createFileRoute('/_authenticated/home')({ component: HomePage });
 
 function HomePage() {
-  const modules = visibleModules(useActor().modules);
+  const modules = visibleModules(useActor());
   return (
     <section className="flex flex-col gap-6">
       <h1 className="text-2xl font-semibold">Inicio</h1>
@@ -14,8 +14,8 @@ function HomePage() {
         <p className="text-muted-foreground">No tienes módulos asignados.</p>
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2">
-          {modules.map(({ key, label, icon: Icon, to }) => (
-            <li key={key}>
+          {modules.map(({ label, icon: Icon, to }) => (
+            <li key={to}>
               <Link to={to}>
                 <Card className="transition-colors hover:bg-muted">
                   <CardHeader>

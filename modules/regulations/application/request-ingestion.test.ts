@@ -109,6 +109,10 @@ describe('requestIngestion', () => {
       { code: testGuide.code, file: { ...guideFile, officialVersion: ' ' } },
     ],
     ['invalid_source_file', { code: testGuide.code, file: { ...guideFile, sourceFile: '' } }],
+    [
+      'unsupported_file_extension',
+      { code: testGuide.code, file: { ...guideFile, sourceFile: 'Guia.pdf.py' } },
+    ],
   ] as const)('rejects %s without storing nor launching', async (error, input) => {
     const { regulations, request } = await setup();
 

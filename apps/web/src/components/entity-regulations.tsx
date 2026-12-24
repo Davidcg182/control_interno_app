@@ -14,6 +14,7 @@ import {
 import { formatMoment } from '@/api/regulations';
 import { useActor } from '@/api/session';
 import { useAttemptKey } from '@/api/use-attempt-key';
+import { EntityDocuments } from '@/components/entity-documents';
 import { FormField } from '@/components/form-field';
 import { RegulationProblem, RegulationsLoadProblem } from '@/components/regulation-problem';
 import { requestText } from '@/components/request-text';
@@ -22,8 +23,21 @@ import { Label } from '@/components/ui/label';
 import { articlesText, parseArticles } from '@/lib/articles';
 import { formatDay } from '@/lib/format-day';
 
-/** What a head of control sees: the norms are the operator's, so it asks for changes. */
+/**
+ * What a head of control sees: the norms are the operator's, so it asks for changes; the
+ * documents are of its entity, so it keeps them.
+ */
 export function EntityRegulations() {
+  const { capabilities } = useActor();
+  return (
+    <>
+      <NationalRegulations />
+      {capabilities.includes('regulations:document:read') && <EntityDocuments />}
+    </>
+  );
+}
+
+function NationalRegulations() {
   const { capabilities } = useActor();
   const inForce = useQuery(regulationsInForceQueryOptions);
   if (inForce.isPending) return <p className="text-muted-foreground">Cargando las normas…</p>;

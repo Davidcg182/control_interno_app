@@ -1,13 +1,12 @@
-import { mkdtemp, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { newEntityId, ownerPool, runtimeDatabase } from '@app/database/testing';
 import { makePdf, text } from '@app/documents/testing/pdf';
+import { newId } from '@app/kernel/id';
 import { err, ok } from '@app/kernel/result';
 import type { SourceFetcher } from '@app/regulations/application';
 import { testObjectStorage } from '@app/storage/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { corpusPlanter, wordEmbedder } from '../src/testing/plant-corpus.ts';
+import { documentPlanter } from '../src/testing/plant-documents.ts';
 import { runRegulations } from './regulations.ts';
 
 const { db, close } = runtimeDatabase();
@@ -104,7 +103,7 @@ describe('pnpm regulations', () => {
   it('answers bad arguments and the commands that moved to the screen with exit code 2', async () => {
     expect((await run('search')).exitCode).toBe(2);
     expect((await run('watch', '--unknown', 'x')).exitCode).toBe(2);
-    for (const moved of ['source:add', 'ingest', 'candidates', 'approve', 'source:retire']) {
+    for (const moved of ['ingest', 'source:retire', 'document:register', 'document:retire']) {
       expect((await run(moved)).lines[0]).toMatch(/^Unknown command/);
     }
   });
@@ -169,131 +168,77 @@ describe('pnpm regulations', () => {
     });
   });
 
-  describe('entity documents and retirements', () => {
-    const entity = newEntityId();
-    const document = `PR-EM-${String(200 + (process.pid % 99))}`;
-
-    const writePdf = async (bytes: Uint8Array, name = `${document}.pdf`) => {
-      const file = join(await mkdtemp(join(tmpdir(), 'entity-document-')), name);
-      await writeFile(file, bytes);
-      return file;
+  it('searches a document of an entity until it is retired, and again once annulled', async () => {
+    const code = `PR-EM-${String(200 + (process.pid % 99))}`;
+    const { actor, entityId, documents, register } = await documentPlanter({
+      db,
+      objectStorage,
+      embedder: wordEmbedder,
+    });
+    const bytes = await makePdf([
+      {
+        lines: [
+          text(60, 60, '1. OBJETIVO', { bold: true }),
+          text(60, 80, 'Establecer cómo se planean las auditorías internas de gestión.'),
+          text(60, 110, '5. CONTENIDO', { bold: true }),
+          {
+            x: 60,
+            top: 130,
+            runs: [
+              { text: '1. Planear la auditoría:', bold: true },
+              { text: 'definir el plan y el equipo auditor.' },
+            ],
+          },
+        ],
+      },
+    ]);
+    const search = async (entity: string) => {
+      const query = `actividad «Planear la auditoría» del ${code}`;
+      return (await run('search', '--query', query, '--entity', entity)).lines[1];
     };
-    const procedure = () =>
-      makePdf([
-        {
-          lines: [
-            text(60, 60, '1. OBJETIVO', { bold: true }),
-            text(60, 80, 'Establecer cómo se planean las auditorías internas de gestión.'),
-            text(60, 110, '2. ALCANCE', { bold: true }),
-            text(60, 130, 'Aplica a todos los procesos de la entidad.'),
-            text(60, 160, '5. CONTENIDO', { bold: true }),
-            {
-              x: 60,
-              top: 180,
-              runs: [
-                { text: '1. Planear la auditoría:', bold: true },
-                { text: 'definir el plan y el equipo auditor.' },
-              ],
-            },
-          ],
-        },
-      ]);
-    const register = (file: string, ...extra: string[]) =>
-      run(
-        'document:register',
-        '--entity',
-        entity,
-        '--code',
-        document,
-        '--title',
-        'Procedimiento de auditorías internas',
-        '--kind',
-        'procedure',
-        '--version',
-        '09',
-        '--effective-from',
-        '2024-09-09',
-        '--by',
-        'Operador',
-        '--note',
-        'Carga inicial',
-        '--file',
-        file,
-        ...extra,
-      );
-
-    it('registers an entity document from a PDF, once, and finds it with --entity', async () => {
-      const file = await writePdf(await procedure());
-
-      const registered = await register(file);
-      expect(registered.exitCode).toBe(0);
-      expect(registered.lines[0]).toMatch(
-        new RegExp(
-          `^Registered ${document} v09 for ${entity}: version (\\S+), 1 pages, 4 chunks \\(4 indexable\\)$`,
-        ),
-      );
-      const versionId = /version (\S+),/.exec(registered.lines[0] ?? '')?.[1] ?? '';
-      expect(await register(file)).toEqual({
-        exitCode: 0,
-        lines: [`${document}: unchanged (${versionId})`],
-      });
-
-      const found = await run(
-        'search',
-        '--query',
-        `actividad «Planear la auditoría» del ${document}`,
-        '--entity',
-        entity,
-      );
-      expect(found.exitCode).toBe(0);
-      expect(found.lines[1]).toMatch(
-        new RegExp(
-          `^1\\. ${document} v09, 5\\. CONTENIDO › Actividad 1 «Planear la auditoría», p\\. 1 \\(reference, similarity [0-9.]+\\)$`,
-        ),
-      );
-      const elsewhere = await run(
-        'search',
-        '--query',
-        `actividad «Planear la auditoría» del ${document}`,
-        '--entity',
-        newEntityId(),
-      );
-      expect(elsewhere.lines[1]).toMatch(/^No source: /);
+    const { sectionCount, pageCount } = await register({
+      code,
+      title: 'Procedimiento de auditorías internas',
+      kind: 'procedure',
+      officialVersion: '09',
+      effectiveFrom: '2024-09-09',
+      bytes,
     });
+    const cited = new RegExp(
+      `^1\\. ${code} v09, 5\\. CONTENIDO › Actividad 1 «Planear la auditoría», p\\. 1 \\(reference, similarity [0-9.]+\\)$`,
+    );
 
-    it('rejects a file that is not a PDF with exit code 1 and bad arguments with exit code 2', async () => {
-      expect(await register(await writePdf(new TextEncoder().encode('<html>')))).toEqual({
-        exitCode: 1,
-        lines: ['Rejected: read_failed: not_a_pdf'],
-      });
-      expect((await run('document:register', '--code', document)).exitCode).toBe(2);
-      expect((await run('search', '--query', 'x', '--entity', 'no-uuid')).exitCode).toBe(1);
+    expect({ sectionCount, pageCount }).toEqual({ sectionCount: 3, pageCount: 1 });
+    expect(await search(entityId)).toMatch(cited);
+    expect(await search(newEntityId())).toMatch(/^No source: /);
+    expect((await run('search', '--query', 'x', '--entity', 'no-uuid')).exitCode).toBe(1);
+
+    const retirementId = newId();
+    await documents.retireEntityDocument({
+      actor,
+      retirementId,
+      code,
+      retiredFrom: '2026-01-01',
+      note: 'Reemplazado',
     });
+    expect(await search(entityId)).toBe(`No source: ${code} está retirada desde el 2026-01-01`);
 
-    it('retires an entity document from a date on (CA6)', async () => {
-      await register(await writePdf(await procedure()));
-
-      const retire = (...argv: string[]) =>
-        run(...argv, '--retired-from', '2027-01-01', '--by', 'Operador', '--note', 'Reemplazado');
-      expect(await retire('document:retire', '--entity', entity, '--code', document)).toEqual({
-        exitCode: 0,
-        lines: [`Retired ${document} of ${entity} from 2027-01-01`],
-      });
-      expect(await retire('document:retire', '--entity', entity, '--code', document)).toEqual({
-        exitCode: 0,
-        lines: [`${document} of ${entity} already retired from 2027-01-01`],
-      });
-
-      const after = await run(
-        'search',
-        '--query',
-        `actividad «Planear la auditoría» del ${document}`,
-        '--entity',
-        entity,
-        '--as-of',
-        '2027-01-02',
-      );
-      expect(after.lines[1]).toBe(`No source: ${document} está retirada desde el 2027-01-01`);
+    await documents.annulEntityDocumentEvent({
+      actor,
+      event: { type: 'retirement', id: retirementId },
+      note: 'Fecha equivocada',
     });
+    expect(await search(entityId)).toMatch(cited);
+    const { rows } = await owner.query<{ action: string }>(
+      `select action from activity_log_entries
+        where entity_id = $1 and action like 'regulations:document:%' and recorded_by = $2
+        order by occurred_at`,
+      [entityId, actor.userId],
+    );
+    expect(rows.map((r) => r.action)).toEqual([
+      'regulations:document:registered',
+      'regulations:document:retired',
+      'regulations:document:annulled',
+    ]);
   });
 });

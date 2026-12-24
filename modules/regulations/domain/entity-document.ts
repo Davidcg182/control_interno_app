@@ -1,5 +1,7 @@
 import { err, ok, type Result } from '@app/kernel/result';
 import { isCalendarDate } from './calendar-date.ts';
+import { checkPdfFileName, type PdfFileNameError } from './pdf-file-name.ts';
+import { isNote } from './signature.ts';
 
 export const entityDocumentKinds = ['procedure', 'statute'] as const;
 export type EntityDocumentKind = (typeof entityDocumentKinds)[number];
@@ -9,7 +11,7 @@ export type EntityDocumentKind = (typeof entityDocumentKinds)[number];
 export const entityDocumentCode = /^[A-Z]{2,5}(-[A-Z0-9]{1,6}){1,3}$/;
 const nationalNorm = /^((LEY|DEC|RES|ACU)-\d|GUIA-)/;
 
-// A procedure or statute of one entity (alcaldía), registered by the operator for it.
+// A procedure or statute of one entity (alcaldía), registered by its head of control.
 export interface EntityDocument {
   readonly id: string;
   readonly entityId: string;
@@ -33,6 +35,8 @@ export interface EntityDocumentVersion {
   readonly sourceFile: string;
   readonly pageCount: number;
   readonly registeredBy: string;
+  // Missing in the versions registered by command, before F0-21.
+  readonly registeredByUserId?: string;
   readonly note: string;
 }
 
@@ -58,53 +62,27 @@ export function createEntityDocument(input: {
 export const entityDocumentObjectKey = (entityId: string, code: string, rawSha256: string) =>
   `entity-documents/${entityId}/${code}/${rawSha256}.pdf`;
 
-export type RegistrationError =
-  | 'invalid_official_version'
-  | 'invalid_effective_date'
-  | 'invalid_registered_by'
-  | 'invalid_note'
-  | 'invalid_source_file'
-  | 'effective_from_not_after_current';
+export type VersionDetails = Pick<
+  EntityDocumentVersion,
+  'officialVersion' | 'effectiveFrom' | 'note' | 'sourceFile'
+>;
 
-const between = (text: string, min: number, max: number) =>
-  text.length >= min && text.length <= max;
+export type VersionDetailsError =
+  PdfFileNameError | 'invalid_official_version' | 'invalid_effective_date' | 'invalid_note';
 
-// Same rule as approving a national version: a registration takes effect after every version
-// and retirement of its document, so the past of issued reports is never rewritten.
-export function checkRegistration(
-  versions: readonly Pick<EntityDocumentVersion, 'effectiveFrom'>[],
-  retirements: readonly { readonly retiredFrom: string }[],
-  requested: Pick<
-    EntityDocumentVersion,
-    'officialVersion' | 'effectiveFrom' | 'registeredBy' | 'note' | 'sourceFile'
-  >,
-): Result<
-  Pick<
-    EntityDocumentVersion,
-    'officialVersion' | 'effectiveFrom' | 'registeredBy' | 'note' | 'sourceFile'
-  >,
-  RegistrationError
-> {
+// What can be refused before reading the file. Its place in the history: document-history.ts.
+export function checkVersionDetails(
+  requested: VersionDetails,
+): Result<VersionDetails, VersionDetailsError> {
   const officialVersion = requested.officialVersion.trim();
-  if (!between(officialVersion, 1, 10)) return err('invalid_official_version');
-  if (!isCalendarDate(requested.effectiveFrom)) return err('invalid_effective_date');
-  const registeredBy = requested.registeredBy.trim();
-  if (!between(registeredBy, 1, 100)) return err('invalid_registered_by');
-  const note = requested.note.trim();
-  if (!between(note, 1, 500)) return err('invalid_note');
-  const sourceFile = requested.sourceFile.trim();
-  if (!between(sourceFile, 1, 255)) return err('invalid_source_file');
-  if (
-    versions.some((v) => v.effectiveFrom >= requested.effectiveFrom) ||
-    retirements.some((r) => r.retiredFrom >= requested.effectiveFrom)
-  ) {
-    return err('effective_from_not_after_current');
+  if (officialVersion.length < 1 || officialVersion.length > 10) {
+    return err('invalid_official_version');
   }
-  return ok({
-    officialVersion,
-    effectiveFrom: requested.effectiveFrom,
-    registeredBy,
-    note,
-    sourceFile,
-  });
+  const { effectiveFrom } = requested;
+  if (!isCalendarDate(effectiveFrom)) return err('invalid_effective_date');
+  const note = requested.note.trim();
+  if (!isNote(note)) return err('invalid_note');
+  const sourceFile = checkPdfFileName(requested.sourceFile);
+  if (!sourceFile.ok) return sourceFile;
+  return ok({ officialVersion, effectiveFrom, note, sourceFile: sourceFile.value });
 }

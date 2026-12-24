@@ -9,7 +9,11 @@ import type { Entity } from '../domain/entity.ts';
 import type { ExternalIdentity } from '../domain/external-identity.ts';
 import type { DesignTag } from '../domain/form-design.ts';
 import type { FormField } from '../domain/form-schema.ts';
-import type { FormTemplateVersion, StoredDesign } from '../domain/form-template-version.ts';
+import type {
+  FormTemplateAnnulment,
+  FormTemplateVersion,
+  StoredDesign,
+} from '../domain/form-template-version.ts';
 import type { IdempotencyKey } from '../domain/idempotency-key.ts';
 import type {
   EarlyNoticeDays,
@@ -166,14 +170,25 @@ export interface FormTemplateVersionView {
   readonly effectiveFrom: string;
   readonly schema: { readonly fields: readonly FormField[] };
   readonly design: StoredDesign;
+  // Missing in what was registered by command, before the head of control had a screen.
+  readonly sourceFile?: string;
+  readonly registeredBy?: string;
+  readonly registeredByUserId?: string;
+  readonly annulment?: FormTemplateAnnulment;
 }
 
-// Versions are immutable: there is no update. save is idempotent by version id, so a retried
-// registration completes without a duplicate.
+// Versions are immutable: there is no update. The saves check their rules again under a lock, since
+// two heads of control may decide at once; save is idempotent by version id.
 export interface FormTemplateRepository {
+  // Annulled ones too, by code and effective date.
+  list(entityId: string, code?: string): Promise<FormTemplateVersionView[]>;
+  find(entityId: string, versionId: string): Promise<FormTemplateVersionView | null>;
   save(
     version: FormTemplateVersion,
   ): Promise<Result<void, 'duplicate_version' | 'duplicate_effective_date'>>;
+  // False unless it is the last live version of its code.
+  saveAnnulment(annulment: FormTemplateAnnulment): Promise<boolean>;
+  // Of the live ones.
   findEffective(
     entityId: string,
     code: string,
@@ -194,7 +209,8 @@ export interface TemplateSyntaxIssue {
 
 export type DesignInspection =
   | { ok: true; value: { tags: readonly DesignTag[]; sha256: string; sizeBytes: number } }
-  | { ok: false; error: 'not_a_docx' | 'macro_enabled' | 'too_large' }
+  // busy: another file is being read and its turn did not come in time.
+  | { ok: false; error: 'not_a_docx' | 'macro_enabled' | 'too_large' | 'busy' }
   | { ok: false; error: 'invalid_template_syntax'; issues: readonly TemplateSyntaxIssue[] };
 
 // Guards a hostile file before unzipping it, then lists its tags. Hashing lives here too, next to

@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { type SubmitEvent, useId, useState } from 'react';
+import { type ComponentType, type SubmitEvent, useId, useState } from 'react';
 import { useAttemptKey } from '@/api/use-attempt-key';
 import { RegulationProblem } from '@/components/regulation-problem';
 import { Button } from '@/components/ui/button';
@@ -31,10 +31,12 @@ interface DecisionDialogProps {
   variant?: 'default' | 'outline';
   decide: (decision: Decision, idempotencyKey: string) => Promise<unknown>;
   onDecided: () => Promise<unknown>;
+  // The messages of the screen that asks.
+  problem?: ComponentType<{ error: Error }>;
 }
 
-/** Approve, dismiss, retire, reactivate or answer a request: nothing is sent before the operator reads what it entails. */
-export function RegulationDecisionDialog(props: DecisionDialogProps) {
+/** Approve, retire, annul or answer: nothing is sent before the person reads what it entails. */
+export function DecisionDialog(props: DecisionDialogProps) {
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -63,6 +65,7 @@ function DecisionForm({
   submitLabel,
   decide,
   onDecided,
+  problem: Problem = RegulationProblem,
   onClose,
 }: DecisionDialogProps & { onClose: () => void }) {
   const fieldId = useId();
@@ -113,7 +116,7 @@ function DecisionForm({
           }}
         />
       </div>
-      {decision.isError && <RegulationProblem error={decision.error} />}
+      {decision.isError && <Problem error={decision.error} />}
       <DialogFooter>
         <Button type="button" variant="ghost" disabled={decision.isPending} onClick={onClose}>
           Cancelar

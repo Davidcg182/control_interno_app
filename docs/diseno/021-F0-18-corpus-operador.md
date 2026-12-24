@@ -74,8 +74,8 @@ Cloudflare 524; Cloud Run (*billing settings*, *quotas*); Fastify (`ContentTypeP
 ## Queda abierto
 
 - **Cargar una norma muy larga completa** (como el 1083) exige la capa de pago de Gemini y volver a medir el tope de
-  10 min. Mientras tanto se carga por artículos. Con la cuota del día agotada, la pantalla dice "Intenta en unos
-  minutos", aunque haya que esperar al día siguiente.
+  10 min. Mientras tanto se carga por artículos. Con la cuota del día agotada, la pantalla dice que se
+  renueva a las 3 a. m. (resuelto en F0-21).
 - **Un retiro no se revierte con el mismo texto:** cargarlo otra vez responde "sin cambios". Resuelto en F0-17 con
   "Reactivar" (`022-F0-17-solicitudes-alcance-normas.md`).
 - **Aprobar una norma puede mover el umbral de "sin fuente".** La calibración sigue siendo un comando del equipo.

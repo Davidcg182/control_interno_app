@@ -10,6 +10,9 @@ export const platformCatalog = {
     'platform:user:invite',
     'platform:user:disable',
     'platform:role:assign',
+    'platform:form_template:read',
+    'platform:form_template:register',
+    'platform:form_template:annul',
   ],
 };
 
@@ -43,6 +46,10 @@ const headRegulationsCapabilities = [
   'regulations:access',
   'regulations:request:create',
   'regulations:request:read',
+  'regulations:document:read',
+  'regulations:document:register',
+  'regulations:document:retire',
+  'regulations:document:annul',
 ];
 
 const operatorRegulationsCapabilities = [

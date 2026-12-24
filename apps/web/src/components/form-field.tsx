@@ -6,7 +6,7 @@ interface FormFieldProps {
   label: string;
   hint?: string;
   optional?: boolean;
-  type?: 'url';
+  type?: 'url' | 'date';
   placeholder?: string;
   maxLength?: number;
   value: string;

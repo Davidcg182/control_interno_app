@@ -17,7 +17,15 @@ import { testOperator } from './operator-fixture.ts';
 export const plantHead = (regulations: InMemoryRegulations): RegulationsActor => ({
   ...regulations.plantUser(newId()),
   displayName: 'Marta Jefe',
-  capabilities: ['regulations:access', 'regulations:request:create', 'regulations:request:read'],
+  capabilities: [
+    'regulations:access',
+    'regulations:request:create',
+    'regulations:request:read',
+    'regulations:document:read',
+    'regulations:document:register',
+    'regulations:document:retire',
+    'regulations:document:annul',
+  ],
   modules: ['regulations'],
 });
 

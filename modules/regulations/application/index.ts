@@ -55,6 +55,13 @@ export {
   regulationRequestStatuses,
   type RequestClosure,
 } from '../domain/regulation-request.ts';
+export type {
+  DocumentHistory,
+  EntityDocumentAnnulment,
+  EntityDocumentEvent,
+  EntityDocumentRetirement,
+  StoredDocumentVersion,
+} from '../domain/document-history.ts';
 export type { Retirement } from '../domain/retirement.ts';
 export {
   type ComparedUnit,
@@ -108,7 +115,7 @@ export { listAvailableRegulations, type RegulationSummary } from './list-regulat
 export {
   registerEntityDocument,
   type RegisterEntityDocumentInput,
-  type RegisterEntityDocumentOutcome,
+  type RegisteredEntityDocument,
   type RegisterEntityDocumentResult,
 } from './register-entity-document.ts';
 export {
@@ -123,6 +130,17 @@ export {
 } from './reactivate-corpus-source.ts';
 export { resolveRegulationRequest } from './resolve-regulation-request.ts';
 export { retireCorpusSource, type RetireCorpusSourceInput } from './retire-corpus-source.ts';
+export {
+  annulEntityDocumentEvent,
+  type AnnulEntityDocumentEventInput,
+} from './annul-entity-document-event.ts';
+export {
+  type DocumentEventSummary,
+  type DocumentStatus,
+  documentStatuses,
+  type EntityDocumentSummary,
+  listEntityDocuments,
+} from './list-entity-documents.ts';
 export { retireEntityDocument, type RetireEntityDocumentInput } from './retire-entity-document.ts';
 export type {
   ChunkFilters,
@@ -136,7 +154,6 @@ export type {
   EmbeddingInput,
   EmbeddingModel,
   EntityDocumentRepository,
-  EntityDocumentRetirement,
   FetchedSource,
   FetchFailure,
   IngestionJob,

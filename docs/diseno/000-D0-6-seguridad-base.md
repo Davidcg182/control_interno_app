@@ -55,6 +55,8 @@ Con el despliegue, **antes de entregar la Fase 1**:
 - Cloudflare delante de la API con reglas de límite de solicitudes, y el valor real de
   `TRUST_PROXY` para que la IP del cliente sea la correcta.
 - `max-instances` bajo en Cloud Run y alerta de presupuesto en GCP.
+- La instancia de la API, con 1 GiB de memoria o más: cada archivo que sube un usuario se lee en un proceso aparte con
+  tope de 512 MB (F0-21), y con menos la plataforma detendría la API antes que al proceso.
 - Secretos en Secret Manager; `COOKIE_SECRET` y el secreto del cliente rotables.
 - `statement_timeout` del rol de aplicación en Postgres, para que una consulta colgada no retenga
   conexiones.

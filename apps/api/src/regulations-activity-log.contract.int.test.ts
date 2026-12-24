@@ -41,11 +41,11 @@ describeRegulationsActivityLogContract(
       if (!user.ok) throw new Error(user.error);
       return { entityId, userId: user.value.userId };
     },
-    entriesOf: async (entityId, versionId) => {
+    entriesOf: async (entityId, subject) => {
       const { rows } = await owner.query<EntryRow>(
         `select * from activity_log_entries
-          where entity_id = $1 and subject_type = 'corpus_version' and subject_id = $2`,
-        [entityId, versionId],
+          where entity_id = $1 and subject_type = $2 and subject_id = $3`,
+        [entityId, subject.type, subject.id],
       );
       return rows.map((row): RegulationsActivity => ({
         id: row.id,
@@ -53,7 +53,7 @@ describeRegulationsActivityLogContract(
         recordedBy: row.recorded_by,
         origin: row.origin,
         action: row.action,
-        subject: { type: 'corpus_version', id: row.subject_id },
+        subject: { type: subject.type, id: row.subject_id },
         ...(row.correlation_id === null ? {} : { correlationId: row.correlation_id }),
       }));
     },

@@ -11,6 +11,7 @@ export { describeRegulationsEntityNamesContract } from './regulations-entity-nam
 export { describeRegulationsActivityLogContract } from './regulations-activity-log-contract.ts';
 export { plantCandidates, testSources } from './corpus-fixture.ts';
 export {
+  documentActions,
   layoutBytes,
   procedureLines,
   statuteLines,

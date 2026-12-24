@@ -1,75 +1,97 @@
 import { newId } from '@app/kernel/id';
 import { describe, expect, it } from 'vitest';
-import { registerEntityDocument } from './register-entity-document.ts';
-import { retireEntityDocument } from './retire-entity-document.ts';
 import {
   createInMemoryRegulations,
+  documentActions,
   layoutBytes,
+  plantHead,
   procedureLines,
-  testDocuments,
 } from './testing/index.ts';
 
 async function setup() {
   const regulations = createInMemoryRegulations();
-  const entityId = newId();
-  const register = (input: Partial<Parameters<typeof registerEntityDocument>[1]> = {}) =>
-    registerEntityDocument(regulations.deps, {
-      entityId,
-      ...testDocuments.procedure,
-      bytes: layoutBytes(procedureLines),
-      ...input,
-    });
-  const registered = await register();
-  if (!registered.ok) throw new Error(registered.error);
-  const retire = (input: Partial<Parameters<typeof retireEntityDocument>[1]> = {}) =>
-    retireEntityDocument(regulations.deps, {
-      entityId,
-      code: 'PR-EM-01',
-      retiredFrom: '2026-12-15',
-      retiredBy: 'Operador',
-      note: 'Reemplazado por otro procedimiento',
-      ...input,
-    });
-  return { regulations, entityId, register, retire };
+  const head = plantHead(regulations);
+  const actions = documentActions(regulations, head);
+  await actions.planted();
+  return {
+    regulations,
+    head,
+    ...actions,
+    retired: () => regulations.activityOf('regulations:document:retired'),
+  };
 }
 
 describe('retireEntityDocument', () => {
-  it('records the retirement of the entity document, once (CA6)', async () => {
-    const { regulations, entityId, retire } = await setup();
+  it('records the retirement, signed, once although repeated (CA11, CA12)', async () => {
+    const { regulations, head, retire, retired } = await setup();
+    const retirementId = newId();
+    regulations.activityLogFails();
+    await expect(retire({ retirementId })).rejects.toThrow('activity log down');
 
-    expect(await retire()).toEqual({
+    const expected = {
       ok: true,
-      value: { code: 'PR-EM-01', retiredFrom: '2026-12-15', created: true },
-    });
-    expect(await retire()).toMatchObject({ ok: true, value: { created: false } });
+      value: { retirementId, code: 'PR-EM-01', retiredFrom: '2026-12-15' },
+    };
+    expect(await retire({ retirementId })).toEqual(expected);
+    expect(await retire({ retirementId })).toEqual(expected);
+    expect(await retire()).toEqual(expected);
+
     expect(regulations.store.entityRetirements).toEqual([
       {
-        entityId,
+        id: retirementId,
+        entityId: head.entityId,
         sourceId: regulations.store.entityDocuments[0]?.id,
         retiredFrom: '2026-12-15',
-        retiredBy: 'Operador',
+        retiredBy: head.displayName,
+        retiredByUserId: head.userId,
         note: 'Reemplazado por otro procedimiento',
       },
     ]);
+    expect(retired()).toMatchObject([
+      { id: retirementId, subject: { type: 'entity_document_retirement', id: retirementId } },
+    ]);
   });
 
-  it('only finds the document within its entity', async () => {
+  it('is only for who may retire documents (CA1)', async () => {
+    const { regulations, head, retire } = await setup();
+    const actor = { ...head, capabilities: ['regulations:document:read'] };
+
+    expect(await retire({ actor })).toEqual({ ok: false, error: 'forbidden' });
+    expect(regulations.store.entityRetirements).toEqual([]);
+  });
+
+  it('only finds the document within its entity (CA3)', async () => {
+    const { regulations, retire } = await setup();
+    const notFound = { ok: false, error: 'document_not_found' };
+
+    expect(await retire({ actor: plantHead(regulations) })).toEqual(notFound);
+    expect(await retire({ code: 'PR-EM-99' })).toEqual(notFound);
+  });
+
+  it('refuses a second retirement, or one not after the version', async () => {
     const { retire } = await setup();
 
-    expect(await retire({ entityId: newId() })).toEqual({ ok: false, error: 'document_not_found' });
-    expect(await retire({ code: 'PR-EM-99' })).toEqual({ ok: false, error: 'document_not_found' });
+    expect(await retire({ retiredFrom: '2024-09-09' })).toEqual({
+      ok: false,
+      error: 'retired_from_not_after_current',
+    });
+    await retire();
+    expect(await retire({ retiredFrom: '2027-01-01' })).toEqual({
+      ok: false,
+      error: 'already_retired',
+    });
   });
 
   it('lets a later registration make the document effective again, never an earlier one', async () => {
     const { register, retire } = await setup();
     await retire();
-    const newText = layoutBytes(procedureLines.slice(0, 2));
+    const bytes = layoutBytes(procedureLines.slice(0, 2));
 
-    expect(await register({ bytes: newText, effectiveFrom: '2026-12-15' })).toEqual({
+    expect(await register({ bytes, effectiveFrom: '2026-12-15' })).toEqual({
       ok: false,
       error: 'effective_from_not_after_current',
     });
-    expect(await register({ bytes: newText, effectiveFrom: '2027-01-01' })).toMatchObject({
+    expect(await register({ bytes, effectiveFrom: '2027-01-01' })).toMatchObject({
       ok: true,
       value: { status: 'created' },
     });

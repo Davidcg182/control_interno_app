@@ -345,6 +345,7 @@ describe('regulations page', () => {
   it.each([
     ['fetch_timeout', /El sitio oficial no respondió a tiempo/],
     ['embedding_unavailable', /El servicio de IA que indexa el texto no respondió/],
+    ['embedding_quota_exhausted', /Se agotó el cupo diario del servicio de IA/],
     ['time_limit_exceeded', /superó los 10 minutos/],
     ['interrupted', /se interrumpió/],
     ['read_no_text', /El PDF no tiene texto/],

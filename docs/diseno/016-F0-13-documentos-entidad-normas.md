@@ -82,17 +82,18 @@ CA1 a CA10 (evidencia en `tmp/mvp/fase-0/016-F0-13-documentos-entidad-normas/val
 
 ## Reemplazar y retirar
 
-- **Versión nueva de un documento** (la entidad actualiza un PR-EM): `pnpm regulations:document:register` con el
-  mismo `--code`, la versión oficial nueva y su vigencia (la "Fecha actualización" del encabezado). Debe ser
+- **Versión nueva de un documento** (la entidad actualiza un PR-EM): "Nueva versión" en
+  "Normas › Documentos de tu entidad", del Jefe (F0-21; antes era un comando), con la versión oficial nueva y su vigencia (la "Fecha actualización" del encabezado). Debe ser
   posterior a la vigencia de la versión actual y a su último retiro (`effective_from_not_after_current`). La versión
-  anterior sigue vigente hasta el día previo: lo citado antes conserva su fuente. El mismo archivo otra vez es
-  `unchanged`.
+  anterior sigue vigente hasta el día previo: lo citado antes conserva su fuente. El texto que ya rige es
+  `unchanged`; el de una versión retirada o reemplazada se puede registrar otra vez (F0-21).
+- **Deshacer un error** (archivo o fecha equivocados): "Anular" la última versión o el último retiro (F0-21).
 - **Corregir una lectura** (cambia el lector o el fragmentador, mismo PDF): no hay edición, las tablas son de solo
   escritura. Se registra la misma versión oficial con una vigencia posterior (el día siguiente al registro), con la
   nota que explique la relectura; el texto normalizado cambia y entra como versión nueva. El *hash* del PDF repite la
   copia en el almacén (escritura única, misma clave).
-- **Retirar** (el documento o la norma deja de aplicar): `pnpm regulations:document:retire` o
-  "Retirar" en la pantalla "Normas" (F0-18; antes era un comando). Desde esa fecha no sale en la búsqueda ni en el catálogo de
+- **Retirar** (el documento o la norma deja de aplicar): "Retirar" en la pantalla
+  "Normas": el documento, el Jefe (F0-21); la norma, el operador (F0-18). Desde esa fecha no sale en la búsqueda ni en el catálogo de
   normas a elegir, y una referencia explícita responde "sin fuente" `retired` con la fecha. Antes de ella, sí. Las
   auditorías que la habían elegido la conservan en su elección, pero no la encuentran.
 - **Reactivar**: registrar (o aprobar) una versión con vigencia posterior al retiro; el retiro queda en la historia.
@@ -118,6 +119,7 @@ CA1 a CA10 (evidencia en `tmp/mvp/fase-0/016-F0-13-documentos-entidad-normas/val
   casos) → cuando una cita de Responsable/Registro lo pida.
 - Pantalla del Jefe para sus documentos, solicitudes al operador, retiro desde la pantalla y `registeredBy` /
   `retiredBy` como usuario → F0-12. Aislar el lector en un proceso aparte cuando el Jefe suba PDF → F0-12.
+  **Resuelto** en F0-18, F0-17 y F0-21 (`023-F0-21-formatos-documentos-entidad.md`).
 - Guía del DAFP v5 como fuente nacional por archivo → F0-14.
 - Ruta de búsqueda de la auditoría, `asOf` = fecha de la auditoría y pantalla de elección → Fase 1.
 - PDF escaneados (`no_text`): sin OCR en el MVP.

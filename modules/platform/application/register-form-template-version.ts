@@ -1,79 +1,92 @@
-import { newId } from '@app/kernel/id';
 import { err, ok, type Result } from '@app/kernel/result';
-import { type DesignMismatch, matchDesignToSchema } from '../domain/form-design.ts';
-import { type FormField, FormSchema, type FormSchemaError } from '../domain/form-schema.ts';
 import {
+  checkFormRegistration,
+  checkFormVersionDetails,
   formTemplateObjectKey,
   FormTemplateVersion,
   type FormTemplateVersionError,
+  type FormVersionDetails,
 } from '../domain/form-template-version.ts';
-import type {
-  DesignInspection,
-  FormDesignInspector,
-  FormDesignStore,
-  FormTemplateRepository,
-} from './ports.ts';
+import type { Actor } from './actor.ts';
+import {
+  type DesignRejection,
+  type FormTemplateDeps,
+  readDesign,
+  recordFormActivity,
+} from './form-template-support.ts';
 
-export interface RegisterFormTemplateVersionInput {
-  entityId: string;
-  code: string;
-  formVersion: string;
-  title: string;
-  effectiveFrom: string;
-  schema: { fields: readonly FormField[] };
+export interface RegisterFormTemplateVersionInput extends FormVersionDetails {
+  actor: Actor;
+  // Reserved by the idempotency key: a retry finds the version it already stored.
+  versionId: string;
+  optionalSections?: readonly string[] | undefined;
   design: Uint8Array;
-  versionId?: string;
+  correlationId?: string | undefined;
 }
 
 export interface RegisteredFormTemplateVersion {
   versionId: string;
-  objectKey: string;
-  sha256: string;
-  sizeBytes: number;
+  code: string;
+  formVersion: string;
+  effectiveFrom: string;
 }
 
-// Result carries no data in its error, so the two failures that list details extend it here.
+// Result carries no data in its error, so the failures that list details extend it here.
 export type RegisterFormTemplateVersionResult =
   | Result<
       RegisteredFormTemplateVersion,
-      FormSchemaError | FormTemplateVersionError | 'duplicate_version' | 'duplicate_effective_date'
+      FormTemplateVersionError | 'forbidden' | 'duplicate_version' | 'duplicate_effective_date'
     >
-  | Exclude<DesignInspection, { ok: true }>
-  | { ok: false; error: 'design_mismatch'; mismatches: DesignMismatch[] };
+  | DesignRejection;
 
 // The object goes first and the row last: a failed row leaves a harmless orphan object, while the
 // reverse would leave a row pointing at nothing. Why: docs/diseno/010-F0-08-plantillas-versionadas.md.
 export async function registerFormTemplateVersion(
-  deps: {
-    templates: FormTemplateRepository;
-    designs: FormDesignStore;
-    inspector: FormDesignInspector;
-  },
+  deps: FormTemplateDeps,
   input: RegisterFormTemplateVersionInput,
 ): Promise<RegisterFormTemplateVersionResult> {
-  const schema = FormSchema.create(input.schema);
-  if (!schema.ok) return schema;
-  const inspection = await deps.inspector.inspect(input.design);
-  if (!inspection.ok) return inspection;
-  const mismatches = matchDesignToSchema(inspection.value.tags, schema.value.fields);
-  if (mismatches.length > 0) return { ok: false, error: 'design_mismatch', mismatches };
+  const { actor, versionId, correlationId } = input;
+  const { entityId } = actor;
+  if (!deps.policy.can(actor, 'platform:form_template:register')) return err('forbidden');
+  const details = checkFormVersionDetails(input);
+  if (!details.ok) return details;
 
-  const versionId = input.versionId ?? newId();
-  const { sha256, sizeBytes } = inspection.value;
-  const version = FormTemplateVersion.create({
+  let stored: Omit<RegisteredFormTemplateVersion, 'versionId'> | null = await deps.templates.find(
+    entityId,
+    versionId,
+  );
+  if (!stored) {
+    const history = await deps.templates.list(entityId, details.value.code);
+    const read = await readDesign(deps, {
+      ...input,
+      optionalSections: input.optionalSections,
+      history,
+    });
+    if (!read.ok) return read;
+    const allowed = checkFormRegistration(history, details.value);
+    if (!allowed.ok) return allowed;
+    const { schema, sha256, sizeBytes } = read.value;
+    const version = FormTemplateVersion.create({
+      ...details.value,
+      id: versionId,
+      entityId,
+      schema,
+      design: { objectKey: formTemplateObjectKey(entityId, versionId), sha256, sizeBytes },
+      registeredBy: actor.displayName,
+      registeredByUserId: actor.userId,
+    });
+    if (!version.ok) return version;
+    await deps.designs.put(version.value.design.objectKey, input.design);
+    const saved = await deps.templates.save(version.value);
+    if (!saved.ok) return saved;
+    stored = version.value;
+  }
+  await recordFormActivity(deps, actor, {
     id: versionId,
-    entityId: input.entityId,
-    code: input.code,
-    formVersion: input.formVersion,
-    title: input.title,
-    effectiveFrom: input.effectiveFrom,
-    schema: schema.value,
-    design: { objectKey: formTemplateObjectKey(input.entityId, versionId), sha256, sizeBytes },
+    event: 'registered',
+    versionId,
+    correlationId,
   });
-  if (!version.ok) return version;
-
-  await deps.designs.put(version.value.design.objectKey, input.design);
-  const saved = await deps.templates.save(version.value);
-  if (!saved.ok) return err(saved.error);
-  return ok({ versionId, objectKey: version.value.design.objectKey, sha256, sizeBytes });
+  const { code, formVersion, effectiveFrom } = stored;
+  return ok({ versionId, code, formVersion, effectiveFrom });
 }

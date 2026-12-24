@@ -12,7 +12,7 @@ import {
 } from '@/api/regulations';
 import { useActor } from '@/api/session';
 import { NoAccess } from '@/components/no-access';
-import { RegulationDecisionDialog } from '@/components/regulation-decision-dialog';
+import { DecisionDialog } from '@/components/decision-dialog';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Label } from '@/components/ui/label';
 import { articlesText } from '@/lib/articles';
@@ -105,7 +105,7 @@ function Decisions({
   return (
     <div className="flex gap-2">
       {capabilities.includes('regulations:version:approve') && (
-        <RegulationDecisionDialog
+        <DecisionDialog
           action="Aprobar"
           variant="default"
           title={`Aprobar ${source.title}`}
@@ -117,7 +117,7 @@ function Decisions({
         />
       )}
       {capabilities.includes('regulations:version:dismiss') && (
-        <RegulationDecisionDialog
+        <DecisionDialog
           action="Descartar"
           title={`Descartar ${source.title}`}
           warning="Esta versión no se podrá aprobar. Si vuelves a cargar el mismo texto, aparecerá como una versión nueva por revisar."

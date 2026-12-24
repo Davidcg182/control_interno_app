@@ -1,7 +1,7 @@
 import type { PendingRegulationRequestDto } from '@app/regulations/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatMoment, pendingRequestsQueryOptions, resolveRequest } from '@/api/regulations';
-import { RegulationDecisionDialog } from '@/components/regulation-decision-dialog';
+import { DecisionDialog } from '@/components/decision-dialog';
 import { RegulationsLoadProblem } from '@/components/regulation-problem';
 import { requestText } from '@/components/request-text';
 
@@ -61,7 +61,7 @@ function PendingRequest({ request }: { request: PendingRegulationRequestDto }) {
       </div>
       <div className="flex gap-2">
         {answers.map(({ action, outcome, warning }) => (
-          <RegulationDecisionDialog
+          <DecisionDialog
             key={outcome}
             action={action}
             title={`Responder a ${entityName}: ${norm}`}

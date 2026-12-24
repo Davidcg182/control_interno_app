@@ -9,8 +9,8 @@ porqué: `docs/diseno/003-F0-03-plataforma-roles-capacidades.md`.
 |---|---|
 | `domain/` | `Capability` (formato y comodines de CASL prohibidos), `Entity`, `User` (`UserStatus`), `EmailAddress`, la invitación (`invitationExpiry`, `isInvitationLive`), el envío de correo (`email-delivery.ts`: `EmailStatus`, `canResend`, `isStaleClaim`), las reglas del equipo (`team.ts`: `canGrant`, `checkAdminLimits`), el operador (`operator.ts`: `operatorEntityId`, `isCapabilityAllowedIn`), `ExternalIdentity`, `Role` (valida contra los catálogos), `RoleAssignment`, `ModuleCatalog`, `Session` (`sessionPolicy`), `ActivityLogEntry`, `IdempotencyKey`, `FormSchema`, `FormTemplateVersion`, `matchDesignToSchema`, `Reminder` (`noticeFor`) y fechas de calendario (`calendar-date.ts`: `isCalendarDate`, `addDays`, `compareDates`) |
 | `application/` | Puertos (`ports.ts`, `access-policy.ts`), `Actor` y un caso de uso por archivo. `testing/` (publicado como `@app/platform/application/testing`) tiene el falso en memoria, que respeta la entidad como el RLS, ayudas para sesiones (`fakeClock`, `plantActiveUser`), `plantOperator` (sirve también sobre Postgres) y el correo falso (`createFakeMailer`, `testMailContext`). `testing/activity-log-contract.ts` es la prueba de contrato del puerto `ActivityLog`, y `testing/reminder-subjects-contract.ts` la de `ReminderSubjects` (con su falso, `createFakeReminderSubjects`) |
-| `infrastructure/` | `platform.schema.ts` (doce tablas), `smtp-mailer.ts` (el único adaptador de `Mailer`), `drizzle-email-delivery-repository.ts`, `postgres-reminder-mail-queue.ts`, `drizzle-team-repository.ts`, `postgres-invitation-directory.ts`, `postgres-entity-directory.ts`, `drizzle-reminder-repository.ts`, repositorios Drizzle, `drizzle-session-store.ts`, `drizzle-activity-log.ts`, `drizzle-idempotency-key-store.ts`, `postgres-identity-directory.ts`, `casl-access-policy.ts` y los adaptadores de plantillas sobre `@app/documents` y `@app/storage` |
-| `contracts/` | `platformCatalog`, `operatorCatalog`, los esquemas del equipo (`teamSchema`, `inviteMemberRequestSchema`…) y del operador (`entityListSchema`, `inviteEntityRequestSchema`…), `actorSchema` (Zod) y `ActorDto` inferido de él, `logoutResponseSchema`, `idempotencyKeyHeader` (`'idempotency-key'`), `formSchemaInputSchema` (forma del esquema de una plantilla) y los de recordatorios (`reminderSubjectParamsSchema`, `scheduleReminderRequestSchema`, `reminderSchema`, `reminderNoticeListSchema`) |
+| `infrastructure/` | `platform.schema.ts` (trece tablas), `smtp-mailer.ts` (el único adaptador de `Mailer`), `drizzle-email-delivery-repository.ts`, `postgres-reminder-mail-queue.ts`, `drizzle-team-repository.ts`, `postgres-invitation-directory.ts`, `postgres-entity-directory.ts`, `drizzle-reminder-repository.ts`, repositorios Drizzle, `drizzle-session-store.ts`, `drizzle-activity-log.ts`, `drizzle-idempotency-key-store.ts`, `postgres-identity-directory.ts`, `casl-access-policy.ts` y los adaptadores de plantillas sobre `@app/documents` y `@app/storage` |
+| `contracts/` | `platformCatalog`, `operatorCatalog`, los esquemas del equipo (`teamSchema`, `inviteMemberRequestSchema`…) y del operador (`entityListSchema`, `inviteEntityRequestSchema`…), `actorSchema` (Zod) y `ActorDto` inferido de él, `logoutResponseSchema`, `idempotencyKeyHeader` (`'idempotency-key'`), los de los formatos (`formTemplateListSchema`, `inspectedFormDesignSchema`…) y los de recordatorios (`reminderSubjectParamsSchema`, `scheduleReminderRequestSchema`, `reminderSchema`, `reminderNoticeListSchema`) |
 
 `application/` no importa paquetes npm (regla `application-no-npm`): CASL y Drizzle solo viven en
 `infrastructure/`.
@@ -140,25 +140,29 @@ Run Job al desplegar). El porqué: `docs/diseno/007-F0-07-auditoria-vacia.md`.
 
 Cada formato oficial (FO-EM-05…) es un dato versionado **de la entidad**: el diseño (`.docx` con
 marcadores) en el almacenamiento de objetos y su esquema de campos, versión oficial y vigencia en
-`form_template_versions`. El porqué: `docs/diseno/010-F0-08-plantillas-versionadas.md`.
+`form_template_versions`. Los administra el Jefe de Control. El porqué:
+`docs/diseno/010-F0-08-plantillas-versionadas.md` y `docs/diseno/023-F0-21-formatos-documentos-entidad.md`.
 
 - **Esquema** (`FormSchema`): árbol de `FormField` con nombres `^[a-z][a-zA-Z0-9]*$` únicos por nivel,
   `kind` `text` (`{x}`), `condition` (`{#x}`/`{^x}`), `list` (ciclo `{#x}…{/x}`, con `fields`) o
   `photos` (`{@x}`, XML crudo); hasta 3 niveles y 300 campos.
-- **Registrar** (`registerFormTemplateVersion`): valida el esquema → inspecciona el diseño
-  (`FormDesignInspector`: guardas del archivo, marcadores, SHA-256) → compara marcadores y esquema
-  (`matchDesignToSchema`: coincidencia exacta en los dos sentidos, todas las diferencias con su ruta,
-  como `findings[].title`) → guarda el objeto (`FormDesignStore`, clave
-  `entities/<entityId>/form-templates/<versionId>.docx`) → guarda la fila. Primero el objeto: si la fila
+- **El esquema sale del diseño** (`deriveFormSchema`): nadie lo escribe. Lo único que el archivo no dice es si
+  una sección `{#x}` se repite o es opcional: la elige el Jefe (`optionalSections`), y por defecto queda como en
+  la versión anterior.
+- **Revisar** (`inspectFormDesign`): los campos y qué cambia frente a la última versión, sin guardar nada.
+- **Registrar** (`registerFormTemplateVersion`): permiso → datos y extensión → lectura en un proceso aparte
+  (`FormDesignInspector`) → esquema → objeto (`FormDesignStore`, clave
+  `entities/<entityId>/form-templates/<versionId>.docx`) → fila → bitácora. Primero el objeto: si la fila
   falla queda un objeto huérfano que nada referencia; al revés quedaría una fila que apunta a nada.
-- **Una condición no abre alcance**: sus marcadores internos se comparan contra el nivel que la
-  contiene (docxtemplater no cambia el alcance con un booleano).
-- **Inmutable**: corregir es registrar otra versión. Únicas (entidad, código, versión oficial) y
-  (entidad, código, vigencia); la tabla rechaza `UPDATE`, `DELETE` y `TRUNCATE` también al dueño.
-- **Vigente** (`getEffectiveFormTemplateVersion`): la de mayor vigencia ≤ la fecha pedida, o nada.
-
-Hoy registra el operador con `pnpm form-template:register` (ver `apps/api/README.md`); la ruta HTTP
-con `platform:form_template:register` llega con F0-21.
+- **Anular** (`annulFormTemplateVersion`): solo la última versión viva, con motivo. Es otra fila
+  (`form_template_annulments`); vuelve a regir la anterior y el mismo número y fecha se pueden registrar otra vez.
+- **Una condición no abre alcance**: sus marcadores internos son campos del nivel que la contiene
+  (docxtemplater no cambia el alcance con un booleano).
+- **Inmutable**: corregir es registrar otra versión. Entre las vivas no se repiten el número ni la vigencia; lo
+  comprueba el repositorio bajo un candado por entidad y código. La tabla rechaza `UPDATE`, `DELETE` y
+  `TRUNCATE` también al dueño.
+- **Vigente** (`getEffectiveFormTemplateVersion`): la de mayor vigencia ≤ la fecha pedida, sin las
+  anuladas, o nada.
 
 ## Recordatorios
 
@@ -182,10 +186,8 @@ porqué: `docs/diseno/013-F0-09-recordatorios.md`.
 
 ## Operaciones de administración
 
-`provisionEntity`, `ensureOperatorEntity`, `inviteOperator`, `disableOperator`, `createRole`, `registerUser`, `linkExternalIdentity`, `disableUser` (no aplica el mínimo de Jefes) y
-`registerFormTemplateVersion` son del
-operador: las invocan scripts a través de `composePlatform` o `composeFormTemplates`
-(`apps/api/src/composition-root.ts`), no
+`provisionEntity`, `ensureOperatorEntity`, `inviteOperator`, `disableOperator`, `createRole`, `registerUser`, `linkExternalIdentity` y `disableUser` (no aplica el mínimo de Jefes) son
+del operador: las invocan scripts a través de `composePlatform` (`apps/api/src/composition-root.ts`), no
 usuarios por HTTP, y por eso no consultan la política. Reciben siempre la entidad.
 
 ## Cómo publica un módulo sus capacidades

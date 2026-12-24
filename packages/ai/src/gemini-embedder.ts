@@ -25,8 +25,18 @@ const batchSize = 20;
 
 // Messages carry the status only: never the key, the texts or the provider's body.
 export class GeminiEmbeddingError extends Error {
-  override readonly name = 'GeminiEmbeddingError';
+  override readonly name: string = 'GeminiEmbeddingError';
 }
+
+// Apart from the quota of the minute: waiting does not help until the next day.
+export class GeminiDailyQuotaError extends GeminiEmbeddingError {
+  override readonly name = 'GeminiDailyQuotaError';
+}
+
+// The SDK leaves the provider's body in the message. Gemini names each quota in its quotaId, as
+// in EmbedContentRequestsPerDayPerUserPerProjectPerModel-FreeTier.
+const isDailyQuota = ({ status, message }: ApiError) =>
+  status === 429 && /"quotaId":"[^"]*PerDay/.test(message);
 
 const cancelled = () => new GeminiEmbeddingError('The embedding was cancelled');
 
@@ -79,6 +89,7 @@ export function createGeminiEmbedder(options: GeminiEmbedderOptions): GeminiEmbe
         if (error instanceof GeminiEmbeddingError) throw error;
         if (signal?.aborted) throw cancelled();
         if (error instanceof ApiError) {
+          if (isDailyQuota(error)) throw new GeminiDailyQuotaError('The daily quota is spent');
           if (error.status === 429 && attempt < maxRetries) {
             await pause(Math.min(60_000, retryDelayMs * 2 ** attempt), signal);
             continue;

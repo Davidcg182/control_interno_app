@@ -19,10 +19,18 @@ import {
   participantRoutes,
 } from './modules/audits/participant-routes.ts';
 import { authRoutes } from './modules/platform/auth-routes.ts';
+import {
+  type FormTemplateRouteUseCases,
+  formTemplateRoutes,
+} from './modules/platform/form-template-routes.ts';
 import { meRoutes } from './modules/platform/me-routes.ts';
 import { type OperatorRouteUseCases, operatorRoutes } from './modules/platform/operator-routes.ts';
 import { type ReminderRouteUseCases, reminderRoutes } from './modules/platform/reminder-routes.ts';
 import { type TeamRouteUseCases, teamRoutes } from './modules/platform/team-routes.ts';
+import {
+  type EntityDocumentRouteUseCases,
+  entityDocumentRoutes,
+} from './modules/regulations/entity-document-routes.ts';
 import {
   type OperatorRegulationRouteUseCases,
   operatorRegulationRoutes,
@@ -45,13 +53,20 @@ export interface AppDeps {
   reminders: ReminderRouteUseCases;
   team: TeamRouteUseCases;
   operator: OperatorRouteUseCases;
+  formTemplates: FormTemplateRouteUseCases;
   regulations: RegulationRouteUseCases & OperatorRegulationRouteUseCases;
+  documents: EntityDocumentRouteUseCases;
   logStream?: Writable;
 }
 
-// Queries that never reach the logs: the authorization code of the callback and the name of an
-// uploaded file.
-const privateQueries = ['/api/auth/callback', '/api/operator/regulations'];
+// Queries that never reach the logs: the authorization code of the callback, and the name and the
+// data of an uploaded file.
+const privateQueries = [
+  '/api/auth/callback',
+  '/api/operator/regulations',
+  '/api/form-templates',
+  '/api/regulations/documents',
+];
 const withoutPrivateQuery = (url: string) =>
   privateQueries.some((path) => url.startsWith(path)) ? (url.split('?')[0] ?? url) : url;
 
@@ -102,7 +117,9 @@ export function buildApp(deps: AppDeps) {
   app.register(meRoutes);
   app.register(teamRoutes, { team: deps.team });
   app.register(operatorRoutes, { operator: deps.operator });
+  app.register(formTemplateRoutes, { formTemplates: deps.formTemplates });
   app.register(regulationRoutes, { regulations: deps.regulations });
+  app.register(entityDocumentRoutes, { documents: deps.documents });
   app.register(operatorRegulationRoutes, { regulations: deps.regulations });
   app.register(auditRoutes, { audits: deps.audits });
   app.register(auditRegulationRoutes, { audits: deps.audits });

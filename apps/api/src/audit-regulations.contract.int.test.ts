@@ -7,6 +7,7 @@ import { testObjectStorage } from '@app/storage/testing';
 import { afterAll, describe, expect, it } from 'vitest';
 import { auditRegulationsOf, composeRegulations } from './composition-root.ts';
 import { corpusPlanter, wordEmbedder } from './testing/plant-corpus.ts';
+import { documentPlanter } from './testing/plant-documents.ts';
 
 const { db, close } = runtimeDatabase();
 
@@ -43,7 +44,7 @@ const profile = { ...corpusRetrievalProfile, id: 'test-fake-words', minSimilarit
 const objectStorage = testObjectStorage();
 const regulations = composeRegulations(db, objectStorage, wordEmbedder, fetcher, profile);
 const corpus = corpusPlanter({ db, objectStorage, embedder: wordEmbedder, fetcher });
-const entityId = newEntityId();
+const documents = documentPlanter({ db, objectStorage, embedder: wordEmbedder });
 const entityDocumentCode = `PR-EM-${number(100)}`;
 
 async function plantNorm(n: typeof chosen) {
@@ -63,19 +64,15 @@ async function plantEntityDocument() {
       ],
     },
   ]);
-  const registered = await regulations.registerEntityDocument({
-    entityId,
+  const { register } = await documents;
+  await register({
     code: entityDocumentCode,
     title: 'Procedimiento de auditorías internas',
     kind: 'procedure',
     officialVersion: '01',
     effectiveFrom: '2026-12-01',
-    registeredBy: 'Operador',
-    note: 'Carga de prueba',
-    sourceFile: `${entityDocumentCode}.pdf`,
     bytes: pdf,
   });
-  if (!registered.ok) throw new Error(registered.error);
 }
 
 const guide = { code: `GUIA-AUD-${number(400)}`, title: 'Guía de prueba de auditoría' };
@@ -118,7 +115,7 @@ describeAuditRegulationsContract('regulations through the composition root (CA9)
     regulations: auditRegulationsOf(regulations),
     fixture: {
       asOf: '2026-12-12',
-      entityId,
+      entityId: (await documents).entityId,
       otherEntityId: newEntityId(),
       chosen: { code: codeOf(chosen), title: titleOf(chosen) },
       notChosen: { code: codeOf(notChosen), title: titleOf(notChosen) },
@@ -136,7 +133,7 @@ describe('a national guide through the composition root (F0-14, CA6)', () => {
 
     expect(await port.listAvailable({ asOf: '2026-12-12' })).toContainEqual(guide);
     const found = await port.search({
-      entityId,
+      entityId: (await documents).entityId,
       query: 'funciones de la oficina de control interno',
       asOf: '2026-12-12',
       codes: [guide.code],

@@ -34,6 +34,7 @@ import {
 } from '@app/regulations/contracts';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
+import { binaryBodyParser } from '../../binary-body.ts';
 import {
   type ClaimIdempotencyKey,
   claimResourceId,
@@ -80,6 +81,7 @@ const problems = {
   invalid_retired_from: invalid('The retirement date is not valid'),
   source_host_not_allowed: [400, 'source_host_not_allowed', 'The host of the URL is not allowed'],
   unknown_compiles_into: [400, 'unknown_compiles_into', 'Register the compiling decree first'],
+  unsupported_file_extension: [400, 'unsupported_file_extension', 'Only .pdf files are allowed'],
   not_a_pdf: [400, 'not_a_pdf', 'The file is not a PDF'],
   source_already_registered: [409, 'source_already_registered', 'The code is already registered'],
   source_needs_file: [409, 'source_needs_file', 'A guide is loaded from its PDF'],
@@ -342,17 +344,8 @@ export const operatorRegulationRoutes: FastifyPluginAsyncZod<Options> = async (
   );
 };
 
-// In its own plugin, so no other route reads a PDF nor a body this large. The permission goes in
-// onRequest: preValidation runs after the body is read.
 const guideFileRoute: FastifyPluginAsyncZod<Options> = (app, { regulations }) => {
-  app.removeAllContentTypeParsers();
-  app.addContentTypeParser(
-    'application/pdf',
-    { parseAs: 'buffer', bodyLimit: maxGuideFileBytes },
-    (_request, body, done) => {
-      done(null, body);
-    },
-  );
+  binaryBodyParser(app, 'application/pdf', maxGuideFileBytes);
 
   app.post(
     `${root}/sources/:code/files`,

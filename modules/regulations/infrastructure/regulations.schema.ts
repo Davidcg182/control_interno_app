@@ -1,6 +1,7 @@
 import { entityScopedTable } from '@app/database/schema';
 import {
   boolean,
+  check,
   date,
   foreignKey,
   index,
@@ -301,12 +302,15 @@ export const entityDocumentVersions = entityScopedTable(
     sourceFile: text('source_file').notNull(),
     pageCount: integer('page_count').notNull(),
     registeredBy: text('registered_by').notNull(),
+    // Missing in what was registered by command, before F0-21.
+    registeredByUserId: uuid('registered_by_user_id'),
     note: text('note').notNull(),
     createdAt: createdAt(),
   },
+  // Neither the text nor the date is unique: an annulled version may be registered again. The
+  // repository checks them among the live ones, under a lock.
   (t) => [
-    unique('entity_document_versions_document_content_unique').on(t.documentId, t.contentSha256),
-    unique('entity_document_versions_document_effective_unique').on(t.documentId, t.effectiveFrom),
+    index('entity_document_versions_document_effective_idx').on(t.documentId, t.effectiveFrom),
     unique('entity_document_versions_id_entity_unique').on(t.id, t.entityId),
     foreignKey({
       name: 'entity_document_versions_document_fk',
@@ -319,21 +323,59 @@ export const entityDocumentVersions = entityScopedTable(
 export const entityDocumentRetirements = entityScopedTable(
   'entity_document_retirements',
   {
+    id: uuid('id').primaryKey(),
     documentId: uuid('document_id').notNull(),
     retiredFrom: date('retired_from').notNull(),
     retiredBy: text('retired_by').notNull(),
+    retiredByUserId: uuid('retired_by_user_id'),
     note: text('note').notNull(),
     createdAt: createdAt(),
   },
   (t) => [
-    primaryKey({
-      name: 'entity_document_retirements_pkey',
-      columns: [t.entityId, t.documentId, t.retiredFrom],
-    }),
+    unique('entity_document_retirements_id_entity_unique').on(t.id, t.entityId),
+    index('entity_document_retirements_document_idx').on(t.documentId, t.retiredFrom),
     foreignKey({
       name: 'entity_document_retirements_document_fk',
       columns: [t.documentId, t.entityId],
       foreignColumns: [entityDocuments.id, entityDocuments.entityId],
+    }),
+  ],
+);
+
+// Of exactly one event, a version or a retirement, and each event at most once.
+export const entityDocumentAnnulments = entityScopedTable(
+  'entity_document_annulments',
+  {
+    id: uuid('id').primaryKey(),
+    documentId: uuid('document_id').notNull(),
+    versionId: uuid('version_id'),
+    retirementId: uuid('retirement_id'),
+    annulledBy: text('annulled_by').notNull(),
+    annulledByUserId: uuid('annulled_by_user_id').notNull(),
+    note: text('note').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique('entity_document_annulments_version_unique').on(t.versionId),
+    unique('entity_document_annulments_retirement_unique').on(t.retirementId),
+    check(
+      'entity_document_annulments_one_event',
+      sql`num_nonnulls(${t.versionId}, ${t.retirementId}) = 1`,
+    ),
+    foreignKey({
+      name: 'entity_document_annulments_document_fk',
+      columns: [t.documentId, t.entityId],
+      foreignColumns: [entityDocuments.id, entityDocuments.entityId],
+    }),
+    foreignKey({
+      name: 'entity_document_annulments_version_fk',
+      columns: [t.versionId, t.entityId],
+      foreignColumns: [entityDocumentVersions.id, entityDocumentVersions.entityId],
+    }),
+    foreignKey({
+      name: 'entity_document_annulments_retirement_fk',
+      columns: [t.retirementId, t.entityId],
+      foreignColumns: [entityDocumentRetirements.id, entityDocumentRetirements.entityId],
     }),
   ],
 );

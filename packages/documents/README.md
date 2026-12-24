@@ -3,22 +3,37 @@
 Motor técnico de documentos, sin datos de negocio. Hoy **inspecciona** plantillas `.docx` (F0-08) y
 **lee la maqueta** de un PDF con texto (F0-13); el llenado (`DocumentRenderer`), las fotos por XML crudo
 y el PDF con Gotenberg llegan en la Fase 1. El porqué: `docs/diseno/008-S0-02-plantilla-docx-pdf.md`,
-`docs/diseno/010-F0-08-plantillas-versionadas.md` y `docs/diseno/016-F0-13-documentos-entidad-normas.md`.
+`docs/diseno/010-F0-08-plantillas-versionadas.md`, `docs/diseno/016-F0-13-documentos-entidad-normas.md` y
+`docs/diseno/023-F0-21-formatos-documentos-entidad.md`.
 
 ## Qué publica
 
 | Entrada | Qué es |
 |---|---|
-| `@app/documents/docx-template-inspector` | `inspectDocxTemplate(bytes)` → árbol neutro de marcadores (`InspectedTag`: `value`, `section`, `inverted_section`, `raw_xml`), SHA-256 y tamaño; o `not_a_docx`, `macro_enabled`, `too_large`, `invalid_template_syntax` (con `issues: [{ id, tag }]`). `inspectionLimits` |
-| `@app/documents/pdf-layout-reader` | `readPdfLayout(bytes, limits?, { tables? })` → páginas con líneas (`PdfLine`: `top`, `x0`, texto, `boldPrefix`, `fontSize`) y sus tramos (`PdfRun`: `x0`, `x1`, texto, `bold`, `size`), SHA-256 y tamaño; o `not_a_pdf`, `too_large`, `encrypted`, `too_many_pages`, `no_text`, `timeout`, `unreadable`. Con `tables`, en un PDF etiquetado cada fila de tabla es una línea (celdas unidas por `' | '`, `table: { header }`, en el orden de las etiquetas, también si la tabla está rotada) y los artefactos (cabeceras, números de página) quedan fuera; sin etiquetas, lee igual que sin la opción. `pdfReadLimits` |
+| `@app/documents/docx-template-inspector` | `inspectDocxTemplate(bytes)` (asíncrono) → árbol neutro de marcadores (`InspectedTag`: `value`, `section`, `inverted_section`, `raw_xml`), SHA-256 y tamaño; o `not_a_docx`, `macro_enabled`, `too_large`, `invalid_template_syntax` (con `issues: [{ id, tag }]`), `busy`, `timeout`, `unreadable`. `inspectionLimits` |
+| `@app/documents/pdf-layout-reader` | `readPdfLayout(bytes, limits?, { tables? })` → páginas con líneas (`PdfLine`: `top`, `x0`, texto, `boldPrefix`, `fontSize`) y sus tramos (`PdfRun`: `x0`, `x1`, texto, `bold`, `size`), SHA-256 y tamaño; o `not_a_pdf`, `too_large`, `encrypted`, `too_many_pages`, `no_text`, `busy`, `timeout`, `unreadable`. Con `tables`, en un PDF etiquetado cada fila de tabla es una línea (celdas unidas por `' | '`, `table: { header }`, en el orden de las etiquetas, también si la tabla está rotada) y los artefactos (cabeceras, números de página) quedan fuera; sin etiquetas, lee igual que sin la opción. `pdfReadLimits` |
 | `@app/documents/testing`, `…/testing/pdf` | `.docx` mínimos en memoria; PDF sintéticos con `pdf-lib` (posición, tamaño y negrita por tramo; tablas etiquetadas, celdas rotadas y artefactos) |
 
 Solo lo importa el `infrastructure/` de un módulo: `platform` adapta el inspector a `FormDesignInspector`
 y `regulations` adapta el lector a `DocumentLayoutReader` (columnas de la tabla, encabezado y pie).
 
+## Lectura aislada
+
+`readIsolated` (`src/isolated-reader.ts`) abre cada archivo en un **proceso aparte**
+(`src/reader-process.ts`), porque el tope de un *worker thread* no cuenta los *buffers*:
+
+- sin variables de entorno y con `--permission`: solo lee el código de este paquete y `node_modules`
+  (`--permission` no cubre la red);
+- 384 MB de *heap* y 512 MB de memoria residente, que se mira en `/proc` cada 50 ms (exige Linux), y
+  60 s: al pasarse, `SIGKILL` y `unreadable` o `timeout`;
+- **una lectura a la vez por proceso de API**, PDF o `.docx`; quien espera más de 20 s recibe `busy`.
+
+La instancia necesita al menos 1 GB. Medido (24/12/2026): PR-EM-01 0,9 s y 159 MB; Guía V5 2,7 s y
+308 MB. El porqué: `docs/diseno/023-F0-21-formatos-documentos-entidad.md`.
+
 ## Guardas del inspector de `.docx`, antes de abrir el zip
 
-El archivo puede venir de fuera (hoy el operador, mañana la entidad): se trata como hostil.
+El archivo puede venir de fuera (el operador o el Jefe de una entidad): se trata como hostil.
 
 1. ≤ 10 MB y firma de zip (`PK\x03\x04`); un `.doc` de Word 97-2003 es `not_a_docx`.
 2. Lee el directorio central: ≤ 1000 entradas y ≤ 50 MB descomprimidos **declarados**; sin cifrado,
@@ -36,10 +51,9 @@ el contexto llevan XML del documento.
 
 1. ≤ 20 MB y firma `%PDF-`; un diccionario `/Encrypt` es `encrypted` antes de que pdf.js pruebe una
    contraseña vacía.
-2. pdf.js corre en un *worker thread* con tope de memoria (512 MB) que se termina a los 60 s (`timeout`);
-   ≤ 300 páginas. Sin fuentes del sistema ni `FontFace`.
+2. pdf.js corre en la lectura aislada; ≤ 300 páginas. Sin fuentes del sistema ni `FontFace`.
 3. Sin ninguna línea de texto en todo el archivo → `no_text` (un escaneado; el OCR no está en el MVP).
-4. Del *worker* solo sale el motivo, nunca el mensaje de pdf.js, que puede citar el archivo.
+4. Del proceso solo sale el motivo, nunca el mensaje de pdf.js, que puede citar el archivo.
 
 La negrita sale de la fuente (`bold` o el nombre con "Bold"); las líneas se agrupan por altura. pdf.js
 une en un tramo los textos de la misma fuente separados por un espacio: las pruebas que dependan de

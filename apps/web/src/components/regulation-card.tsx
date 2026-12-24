@@ -13,7 +13,7 @@ import {
 import { useActor } from '@/api/session';
 import { useAttemptKey } from '@/api/use-attempt-key';
 import { ChangeArticlesDialog } from '@/components/change-articles-dialog';
-import { RegulationDecisionDialog } from '@/components/regulation-decision-dialog';
+import { DecisionDialog } from '@/components/decision-dialog';
 import { ingestionFailureText, RegulationProblem } from '@/components/regulation-problem';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -80,7 +80,7 @@ export function RegulationCard({ source }: { source: Source }) {
         (source.kind === 'guide' ? <GuideForm source={source} /> : <LoadText source={source} />)}
       {inForce && capabilities.includes('regulations:source:retire') && (
         <div>
-          <RegulationDecisionDialog
+          <DecisionDialog
             action="Retirar"
             title={`Retirar ${title}`}
             warning="El retiro afecta a todas las entidades: desde esa fecha nadie podrá elegir ni citar esta norma en una auditoría nueva. Se puede reactivar después, desde una fecha posterior al retiro."
@@ -93,7 +93,7 @@ export function RegulationCard({ source }: { source: Source }) {
       )}
       {canComeBack && capabilities.includes('regulations:source:reactivate') && (
         <div>
-          <RegulationDecisionDialog
+          <DecisionDialog
             action="Reactivar"
             title={`Reactivar ${title}`}
             warning="Afecta a todas las entidades: desde esa fecha podrán volver a elegir y citar esta norma, con el mismo texto que tenía al retirarla."

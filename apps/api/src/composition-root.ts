@@ -27,7 +27,10 @@ import {
   disableUser,
   endSession,
   ensureOperatorEntity,
+  annulFormTemplateVersion,
   getEffectiveFormTemplateVersion,
+  inspectFormDesign,
+  listFormTemplates,
   getReminder,
   inviteHead,
   inviteMember,
@@ -86,6 +89,8 @@ import {
   approveCorpusVersion,
   cancelRegulationRequest,
   compareCorpusVersion,
+  annulEntityDocumentEvent,
+  listEntityDocuments,
   type CorpusRetrievalProfile,
   corpusRetrievalProfile,
   createRegulationRequest,
@@ -151,6 +156,10 @@ const headOfControlCapabilities = [
   'regulations:access',
   'regulations:request:create',
   'regulations:request:read',
+  'regulations:document:read',
+  'regulations:document:register',
+  'regulations:document:retire',
+  'regulations:document:annul',
 ];
 
 export const defaultRoles: readonly RoleTemplate[] = [
@@ -273,23 +282,34 @@ export function composePlatform(db: Database, mailSetup: MailSetup) {
   };
 }
 
-// Apart from composePlatform so the server and the seeds need no object storage configuration
-// until something they run stores objects.
-export function composeFormTemplates(db: Database, objectStorage: ObjectStorage) {
+type Platform = ReturnType<typeof composePlatform>;
+
+// Apart from composePlatform so the seeds and the jobs need no object storage configuration.
+export function composeFormTemplates(
+  db: Database,
+  platform: Platform,
+  objectStorage: ObjectStorage,
+) {
   const deps = {
     templates: createDrizzleFormTemplateRepository(db),
     designs: createObjectStorageFormDesignStore(objectStorage),
     inspector: createDocxFormDesignInspector(),
+    activityLog: createDrizzleActivityLog(db),
+    policy: platform.accessPolicy,
+    today: todayIn(entityTimeZone),
   };
   return {
+    claimIdempotencyKey: platform.claimIdempotencyKey,
+    listFormTemplates: (input: InputOf<typeof listFormTemplates>) => listFormTemplates(deps, input),
+    inspectFormDesign: (input: InputOf<typeof inspectFormDesign>) => inspectFormDesign(deps, input),
     registerFormTemplateVersion: (input: InputOf<typeof registerFormTemplateVersion>) =>
       registerFormTemplateVersion(deps, input),
+    annulFormTemplateVersion: (input: InputOf<typeof annulFormTemplateVersion>) =>
+      annulFormTemplateVersion(deps, input),
     getEffectiveFormTemplateVersion: (input: InputOf<typeof getEffectiveFormTemplateVersion>) =>
       getEffectiveFormTemplateVersion(deps, input),
   };
 }
-
-type Platform = ReturnType<typeof composePlatform>;
 
 // audits never imports platform: its consumer ports are wired here to the platform facade.
 export const auditActivityLogOf = (
@@ -435,15 +455,9 @@ export function composeRegulations(
   profile: CorpusRetrievalProfile = corpusRetrievalProfile,
 ) {
   const adapters = corpusAdapters(db, objectStorage, embedder, fetcher);
-  const documents = createDrizzleEntityDocumentRepository(db);
-  const registerDeps = { ...adapters, documents, reader: createPdfjsDocumentLayoutReader() };
   return {
     ...composeRegulationSearch(db, embedder, profile),
     watchCorpusSources: () => watchCorpusSources(adapters),
-    registerEntityDocument: (input: InputOf<typeof registerEntityDocument>) =>
-      registerEntityDocument(registerDeps, input),
-    retireEntityDocument: (input: InputOf<typeof retireEntityDocument>) =>
-      retireEntityDocument({ documents }, input),
   };
 }
 
@@ -484,6 +498,34 @@ export function composeRegulationRequests(db: Database, platform: Platform) {
       listPendingRegulationRequests(deps, input),
     resolveRegulationRequest: (input: InputOf<typeof resolveRegulationRequest>) =>
       resolveRegulationRequest(deps, input),
+  };
+}
+
+// The documents of an entity, as its heads of control keep them from the screen.
+export function composeEntityDocuments(
+  db: Database,
+  platform: Platform,
+  outbound: { objectStorage: ObjectStorage; embedder: EmbeddingModel },
+) {
+  const deps = {
+    documents: createDrizzleEntityDocumentRepository(db),
+    reader: createPdfjsDocumentLayoutReader(),
+    rawSources: createObjectStorageRawSourceStore(outbound.objectStorage),
+    embedder: outbound.embedder,
+    activityLog: regulationsActivityLogOf(platform),
+    policy: platform.accessPolicy,
+    today: todayIn(entityTimeZone),
+  };
+  return {
+    claimIdempotencyKey: platform.claimIdempotencyKey,
+    listEntityDocuments: (input: InputOf<typeof listEntityDocuments>) =>
+      listEntityDocuments(deps, input),
+    registerEntityDocument: (input: InputOf<typeof registerEntityDocument>) =>
+      registerEntityDocument(deps, input),
+    retireEntityDocument: (input: InputOf<typeof retireEntityDocument>) =>
+      retireEntityDocument(deps, input),
+    annulEntityDocumentEvent: (input: InputOf<typeof annulEntityDocumentEvent>) =>
+      annulEntityDocumentEvent(deps, input),
   };
 }
 
@@ -563,7 +605,9 @@ export const auditRegulationsOf = (
       scope: { entityId },
     });
     if (!found.ok) {
-      if (found.error === 'embedding_unavailable') return err('unavailable');
+      if (found.error === 'embedding_unavailable' || found.error === 'embedding_quota_exhausted') {
+        return err('unavailable');
+      }
       throw new Error(`searchCorpus failed: ${found.error}`);
     }
     const answer = found.value;

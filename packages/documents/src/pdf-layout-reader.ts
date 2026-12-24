@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
-import { Worker } from 'node:worker_threads';
-import type { PdfPage, PdfReadFailure, WorkerAnswer } from './pdf-layout-worker.ts';
+import { isolationLimits, type IsolationLimits, readIsolated } from './isolated-reader.ts';
+import type { PdfAnswer, PdfPage, PdfReadFailure } from './pdf-layout.ts';
 
-export type { PdfLine, PdfPage, PdfReadFailure, PdfRun } from './pdf-layout-worker.ts';
+export type { PdfLine, PdfPage, PdfReadFailure, PdfRun } from './pdf-layout.ts';
 
 export interface PdfLayout {
   readonly pageCount: number;
@@ -13,18 +13,15 @@ export interface PdfLayout {
 
 export type PdfLayoutResult = { ok: true; value: PdfLayout } | { ok: false; error: PdfReadFailure };
 
-export interface PdfReadLimits {
+export interface PdfReadLimits extends IsolationLimits {
   readonly maxBytes: number;
   readonly maxPages: number;
-  readonly timeoutMs: number;
-  readonly maxMemoryMb: number;
 }
 
 export const pdfReadLimits: PdfReadLimits = {
   maxBytes: 20 * 1024 * 1024,
   maxPages: 300,
-  timeoutMs: 60_000,
-  maxMemoryMb: 512,
+  ...isolationLimits,
 };
 
 const signature = new TextEncoder().encode('%PDF-');
@@ -34,9 +31,8 @@ const startsLikePdf = (bytes: Uint8Array) => signature.every((b, i) => bytes[i] 
 
 const failed = (error: PdfReadFailure): PdfLayoutResult => ({ ok: false, error });
 
-// The file may come from outside: it is parsed in a worker with a memory cap that is terminated
-// when the time is up, and only the reason leaves (pdf.js messages may quote the file). With
-// tables, a tagged table gives one line per row and artifacts (headers, page numbers) are left out.
+// The file may come from outside: it is parsed in an isolated process. With tables, a tagged table
+// gives one line per row and artifacts (headers, page numbers) are left out.
 export async function readPdfLayout(
   bytes: Uint8Array,
   limits: PdfReadLimits = pdfReadLimits,
@@ -49,7 +45,12 @@ export async function readPdfLayout(
     return failed('encrypted');
   }
   const sha256 = createHash('sha256').update(bytes).digest('hex');
-  const answer = await runWorker(bytes.slice(), limits, options.tables ?? false);
+  const { maxPages } = limits;
+  const read = await readIsolated<PdfAnswer>(
+    { task: 'pdf_layout', bytes, maxPages, tables: options.tables ?? false },
+    limits,
+  );
+  const answer = read.ok ? read.value : read;
   if (!answer.ok) return answer;
   return {
     ok: true,
@@ -60,37 +61,4 @@ export async function readPdfLayout(
       sizeBytes: bytes.byteLength,
     },
   };
-}
-
-function runWorker(
-  data: Uint8Array,
-  limits: PdfReadLimits,
-  tables: boolean,
-): Promise<WorkerAnswer> {
-  return new Promise((resolve) => {
-    const worker = new Worker(new URL('./pdf-layout-worker.ts', import.meta.url), {
-      workerData: { data, maxPages: limits.maxPages, tables },
-      transferList: [data.buffer as ArrayBuffer],
-      resourceLimits: { maxOldGenerationSizeMb: limits.maxMemoryMb },
-    });
-    let settled = false;
-    const settle = (answer: WorkerAnswer) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      void worker.terminate();
-      resolve(answer);
-    };
-    const timer = setTimeout(() => {
-      settle({ ok: false, error: 'timeout' });
-    }, limits.timeoutMs);
-    worker.once('message', settle);
-    // Out of memory or any crash of the worker: the file is unreadable, never a partial layout.
-    worker.once('error', () => {
-      settle({ ok: false, error: 'unreadable' });
-    });
-    worker.once('exit', () => {
-      settle({ ok: false, error: 'unreadable' });
-    });
-  });
 }

@@ -44,9 +44,34 @@ describe('default roles', () => {
         'regulations:access',
         'regulations:request:create',
         'regulations:request:read',
+        'regulations:document:read',
+        'regulations:document:register',
+        'regulations:document:retire',
+        'regulations:document:annul',
       ].sort(),
     );
     expect(capabilitiesOf('Auditor').filter((c) => c.startsWith('regulations:'))).toEqual([]);
+  });
+
+  it('gives the forms and the documents of the entity only to its head of control (F0-21 CA1)', () => {
+    const capabilities = [
+      'platform:form_template:read',
+      'platform:form_template:register',
+      'platform:form_template:annul',
+      'regulations:document:read',
+      'regulations:document:register',
+      'regulations:document:retire',
+      'regulations:document:annul',
+    ];
+
+    expect(capabilitiesOf('Jefe de Control')).toEqual(expect.arrayContaining(capabilities));
+    for (const others of [
+      capabilitiesOf('Auditor'),
+      capabilitiesOf('Auxiliar'),
+      operatorRole.capabilities,
+    ]) {
+      expect(others.filter((c) => capabilities.includes(c))).toEqual([]);
+    }
   });
 
   it('lets an assistant only read', () => {

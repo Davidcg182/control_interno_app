@@ -21,16 +21,25 @@ async function migrationSql(name: string) {
 }
 
 const headCapabilities = [
+  'platform:form_template:annul',
+  'platform:form_template:read',
+  'platform:form_template:register',
+  'platform:role:assign',
   'regulations:access',
+  'regulations:document:annul',
+  'regulations:document:read',
+  'regulations:document:register',
+  'regulations:document:retire',
   'regulations:request:create',
   'regulations:request:read',
 ];
 
-describe('the migrations that grant the norms to the roles that already exist (CA2)', () => {
+describe('the migrations that grant the norms, forms and documents to the roles that already exist (CA2)', () => {
   it('give the operator and the heads of control theirs, and no other role any', async () => {
     const grants = [
       await migrationSql('grant-operator-regulations'),
       await migrationSql('grant-regulation-requests'),
+      await migrationSql('grant-forms-and-documents'),
     ];
     await composePlatform(db, noMail).ensureOperatorEntity();
     const client = await owner.connect();
@@ -74,10 +83,7 @@ describe('the migrations that grant the norms to the roles that already exist (C
       for (const grant of [...grants, ...grants]) await client.query(grant);
 
       expect(await capabilitiesOf(operatorEntityId)).toEqual([...operatorRole.capabilities].sort());
-      expect(await capabilitiesOf(entityId, head)).toEqual([
-        'platform:role:assign',
-        ...headCapabilities,
-      ]);
+      expect(await capabilitiesOf(entityId, head)).toEqual(headCapabilities);
       expect(await capabilitiesOf(entityId, impostor)).toEqual(['operator:access']);
       expect(await capabilitiesOf(entityId, auditor)).toEqual(['audits:access']);
     } finally {

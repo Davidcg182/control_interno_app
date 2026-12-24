@@ -105,7 +105,7 @@ falla cerrado con el almacenamiento caído.
 - **Fase 1:** `DocumentRenderer`, fotos por XML crudo, `PdfConverter` con Gotenberg 9.12.0, FO-EM-04,
   FO-EM-05 definitivo y fijar la versión a la auditoría al crearla.
 - **Fase 3 (o antes):** plantillas `.xlsx` del FO-EM-15 con la forma de su hoja.
-- **F0-12:** ruta HTTP con `platform:form_template:register`, qué rol la recibe y bitácora del
+- **Resuelto en F0-21** (`023-F0-21-formatos-documentos-entidad.md`: pantalla del Jefe; el esquema sale del diseño; el comando ya no existe). Antes, **F0-12:** ruta HTTP con `platform:form_template:register`, qué rol la recibe y bitácora del
   operador.
 - **Despliegue:** bucket de R2 privado, credenciales solo sobre él, región `auto`.
 - **Pendiente 8 del documento de decisiones** (control documental de la entidad): sigue abierto.

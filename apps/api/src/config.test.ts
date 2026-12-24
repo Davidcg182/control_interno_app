@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  loadConfig,
-  loadMailConfig,
-  loadObjectStorageConfig,
-  loadRegulationsConfig,
-} from './config.ts';
+import { loadConfig, loadMailConfig, loadRegulationsConfig } from './config.ts';
 
 const valid = {
   DATABASE_URL: 'postgres://app_runtime:secret@127.0.0.1:5432/control_interno',
@@ -100,9 +95,11 @@ const storage = {
   OBJECT_STORAGE_SECRET_ACCESS_KEY: 'storage-secret-value',
 };
 
-describe('loadObjectStorageConfig', () => {
+const regulations = { ...storage, GEMINI_API_KEY: 'gemini-secret-value' };
+
+describe('the object storage of loadRegulationsConfig', () => {
   it('reads the object storage variables with a 10 s timeout by default', () => {
-    expect(loadObjectStorageConfig(storage)).toEqual({
+    expect(loadRegulationsConfig(regulations)).toMatchObject({
       databaseUrl: valid.DATABASE_URL,
       objectStorage: {
         endpoint: 'http://127.0.0.1:3900',
@@ -115,7 +112,7 @@ describe('loadObjectStorageConfig', () => {
       },
     });
     expect(
-      loadObjectStorageConfig({ ...storage, OBJECT_STORAGE_TIMEOUT_MS: '2500' }).objectStorage
+      loadRegulationsConfig({ ...regulations, OBJECT_STORAGE_TIMEOUT_MS: '2500' }).objectStorage
         .timeoutMs,
     ).toBe(2500);
   });
@@ -124,8 +121,8 @@ describe('loadObjectStorageConfig', () => {
     const secret = storage.OBJECT_STORAGE_SECRET_ACCESS_KEY;
 
     expect(() =>
-      loadObjectStorageConfig({
-        ...storage,
+      loadRegulationsConfig({
+        ...regulations,
         OBJECT_STORAGE_ENDPOINT: 'not a url',
         OBJECT_STORAGE_BUCKET: undefined,
       }),
@@ -136,15 +133,13 @@ describe('loadObjectStorageConfig', () => {
         ) as string,
       }),
     );
-    expect(() => loadObjectStorageConfig({ ...storage, OBJECT_STORAGE_REGION: '' })).toThrow(
+    expect(() => loadRegulationsConfig({ ...regulations, OBJECT_STORAGE_REGION: '' })).toThrow(
       expect.objectContaining({ message: expect.not.stringContaining(secret) as string }),
     );
   });
 });
 
 describe('loadRegulationsConfig', () => {
-  const regulations = { ...storage, GEMINI_API_KEY: 'gemini-secret-value' };
-
   it('reads the Gemini key with a 20 s timeout and the public hosts by default, the DAFP Guide page included', () => {
     const config = loadRegulationsConfig(regulations);
 
@@ -155,7 +150,6 @@ describe('loadRegulationsConfig', () => {
       'www.funcionpublica.gov.co',
       'secretariasenado.gov.co',
     ]);
-    expect(config.objectStorage).toEqual(loadObjectStorageConfig(storage).objectStorage);
   });
 
   it('reads the optional timeout and host list', () => {

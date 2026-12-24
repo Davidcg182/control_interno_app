@@ -138,6 +138,12 @@ describe('runIngestion', () => {
         r.embedderFails();
       },
     ],
+    [
+      'embedding_quota_exhausted',
+      (r: Regulations) => {
+        r.embedderFails('embedding_quota_exhausted');
+      },
+    ],
   ] as const)('closes as failed with its reason: %s (CA6)', async (failure, prepare) => {
     const { regulations, request, run, ingestion } = await setup();
     prepare(regulations);

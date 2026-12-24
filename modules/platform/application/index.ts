@@ -3,8 +3,13 @@ export type {
   ActivitySubject,
   RecordedActivity,
 } from '../domain/activity-log-entry.ts';
-export type { DesignMismatch, DesignTag, DesignTagKind } from '../domain/form-design.ts';
-export { type FormField, type FormFieldKind, formFieldKinds } from '../domain/form-schema.ts';
+export type { DerivedField, DesignIssue, DesignTag, DesignTagKind } from '../domain/form-design.ts';
+export {
+  type FormField,
+  type FormFieldKind,
+  formFieldKinds,
+  type FormSchemaChanges,
+} from '../domain/form-schema.ts';
 export { operatorEntityId } from '../domain/operator.ts';
 export { IdempotencyKey } from '../domain/idempotency-key.ts';
 export type { UserStatus } from '../domain/user.ts';
@@ -28,7 +33,17 @@ export {
   reminderSubjectTypes,
 } from '../domain/reminder.ts';
 export { acceptInvitation, type AcceptInvitationError } from './accept-invitation.ts';
+export {
+  annulFormTemplateVersion,
+  type AnnulFormTemplateVersionInput,
+} from './annul-form-template-version.ts';
 export { changeMemberRole } from './change-member-role.ts';
+export type { DesignRejection, FormTemplateDeps } from './form-template-support.ts';
+export {
+  type InspectedFormDesign,
+  inspectFormDesign,
+  type InspectFormDesignInput,
+} from './inspect-form-design.ts';
 export { inviteHead } from './invite-head.ts';
 export { inviteOperator } from './invite-operator.ts';
 export { inviteMember } from './invite-member.ts';
@@ -36,6 +51,13 @@ export { inviteTenant } from './invite-tenant.ts';
 export { type ActiveMember, listActiveMembers } from './list-active-members.ts';
 export { type EntityView, listEntities } from './list-entities.ts';
 export { listEntityNames } from './list-entity-names.ts';
+export {
+  type FormTemplateSummary,
+  type FormVersionStatus,
+  formVersionStatuses,
+  type FormVersionSummary,
+  listFormTemplates,
+} from './list-form-templates.ts';
 export { listTeam, type TeamView } from './list-team.ts';
 export { revokeHeadInvitation } from './revoke-head-invitation.ts';
 export { revokeInvitation } from './revoke-invitation.ts';

@@ -9,10 +9,10 @@ describeRegulationsActivityLogContract('in-memory fake', () => {
   return {
     activityLog: regulations.deps.activityLog,
     plantUser: () => Promise.resolve(regulations.plantUser(newId())),
-    entriesOf: (entityId, versionId) =>
+    entriesOf: (entityId, subject) =>
       Promise.resolve(
         regulations.store.activityEntries.filter(
-          (e) => e.entityId === entityId && e.subject.id === versionId,
+          (e) => e.entityId === entityId && e.subject.id === subject.id,
         ),
       ),
   };

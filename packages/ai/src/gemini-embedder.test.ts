@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createGeminiEmbedder } from './gemini-embedder.ts';
+import { createGeminiEmbedder, GeminiDailyQuotaError } from './gemini-embedder.ts';
 
 interface Received {
   path: string;
@@ -126,6 +126,43 @@ describe('Gemini embedder', () => {
     });
     calls = 0;
     await expect(limited.embedQuery('consulta')).rejects.toThrow('Gemini answered 429');
+  });
+
+  // The details as Gemini answered them on 2026-12-24.
+  const quotaExceeded = (quotaId: string) => ({
+    status: 429,
+    body: {
+      error: {
+        code: 429,
+        status: 'RESOURCE_EXHAUSTED',
+        details: [
+          { '@type': 'type.googleapis.com/google.rpc.Help', links: [] },
+          { '@type': 'type.googleapis.com/google.rpc.QuotaFailure', violations: [{ quotaId }] },
+          { '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: '41115s' },
+        ],
+      },
+    },
+  });
+
+  it('gives up at once when the quota of the day is spent', async () => {
+    const gemini = await fakeGemini(() =>
+      quotaExceeded('EmbedContentRequestsPerDayPerUserPerProjectPerModel-FreeTier'),
+    );
+    const embedder = createGeminiEmbedder({ apiKey, baseUrl: gemini.baseUrl });
+
+    await expect(embedder.embedQuery('consulta')).rejects.toThrow(GeminiDailyQuotaError);
+    expect(gemini.received).toHaveLength(1);
+  });
+
+  it('still waits for the quota of the minute', async () => {
+    const gemini = await fakeGemini((received) =>
+      gemini.received.length === 1
+        ? quotaExceeded('EmbedContentRequestsPerMinutePerUserPerProjectPerModel-FreeTier')
+        : embeddingsFor(received),
+    );
+    const embedder = createGeminiEmbedder({ apiKey, baseUrl: gemini.baseUrl, retryDelayMs: 1 });
+
+    expect(await embedder.embedQuery('consulta')).toHaveLength(768);
   });
 
   it('fails within the timeout when the server accepts and never answers', async () => {

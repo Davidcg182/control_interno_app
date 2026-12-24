@@ -18,6 +18,10 @@ export const regulationsCatalog = {
     'regulations:access',
     'regulations:request:create',
     'regulations:request:read',
+    'regulations:document:read',
+    'regulations:document:register',
+    'regulations:document:retire',
+    'regulations:document:annul',
     ...operatorCapabilities,
   ],
   operatorOnly: operatorCapabilities,
@@ -149,11 +153,13 @@ export const ingestionFailureSchema = z.enum([
   'read_encrypted',
   'read_too_many_pages',
   'read_no_text',
+  'read_busy',
   'read_timeout',
   'read_unreadable',
   'no_articles_in_scope',
   'no_sections',
   'embedding_unavailable',
+  'embedding_quota_exhausted',
   'time_limit_exceeded',
   'interrupted',
   'unexpected',
@@ -372,3 +378,87 @@ export type CorpusSourceOverviewDto = z.infer<typeof corpusSourceOverviewSchema>
 export type CorpusVersionComparisonDto = z.infer<typeof corpusVersionComparisonSchema>;
 export type ComparedUnitDto = z.infer<typeof comparedUnitSchema>;
 export type IngestionFailureDto = z.infer<typeof ingestionFailureSchema>;
+
+// What follows is each entity's own: the documents its heads of control register.
+export const maxEntityDocumentBytes = 20 * 1024 * 1024;
+
+export const registerEntityDocumentQuerySchema = z.object({
+  code: sourceCode,
+  title: z.string().trim().min(3).max(200),
+  kind: entityDocumentKindSchema,
+  officialVersion: z.string().trim().min(1).max(10),
+  effectiveFrom: calendarDate,
+  note,
+  fileName: z.string().trim().min(1).max(255),
+});
+export const registeredEntityDocumentSchema = z.object({
+  // unchanged: the text is the one that already governs.
+  status: z.enum(['created', 'unchanged']),
+  versionId: z.uuid(),
+  pageCount: z.number().int(),
+  sectionCount: z.number().int(),
+});
+// Repeats the domain's values on purpose, like the enums above.
+export const documentReadFailureSchema = z.enum([
+  'not_a_pdf',
+  'encrypted',
+  'no_text',
+  'too_large',
+  'too_many_pages',
+  'timeout',
+  'unreadable',
+]);
+
+export const retireEntityDocumentRequestSchema = z.object({ retiredFrom: calendarDate, note });
+export const retiredEntityDocumentSchema = z.object({
+  retirementId: z.uuid(),
+  code: sourceCode,
+  retiredFrom: calendarDate,
+});
+export const annulEntityDocumentEventRequestSchema = z.object({ note });
+export const annulledEntityDocumentEventSchema = z.object({ code: sourceCode });
+
+export const documentStatusSchema = z.enum(['effective', 'scheduled', 'retired', 'none']);
+
+const documentEvent = {
+  id: z.uuid(),
+  date: calendarDate,
+  signedBy: z.string(),
+  note: z.string(),
+  annullable: z.boolean(),
+  annulment: z.object({ annulledBy: z.string(), note: z.string() }).nullable(),
+};
+export const documentEventSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('version'),
+    ...documentEvent,
+    officialVersion: z.string(),
+    sourceFile: z.string(),
+    pageCount: z.number().int(),
+    sectionCount: z.number().int(),
+    effective: z.boolean(),
+  }),
+  z.object({ type: z.literal('retirement'), ...documentEvent }),
+]);
+export const entityDocumentSchema = z.object({
+  code: sourceCode,
+  title: z.string(),
+  kind: entityDocumentKindSchema,
+  status: documentStatusSchema,
+  retirable: z.boolean(),
+  // The newest date first.
+  events: z.array(documentEventSchema),
+});
+export const entityDocumentListSchema = z.object({ documents: z.array(entityDocumentSchema) });
+
+export type EntityDocumentKindDto = z.infer<typeof entityDocumentKindSchema>;
+export type EntityDocumentDto = z.infer<typeof entityDocumentSchema>;
+export type DocumentEventDto = z.infer<typeof documentEventSchema>;
+export type DocumentStatusDto = z.infer<typeof documentStatusSchema>;
+export type DocumentReadFailureDto = z.infer<typeof documentReadFailureSchema>;
+export type RegisterEntityDocumentQueryDto = z.infer<typeof registerEntityDocumentQuerySchema>;
+export type RegisteredEntityDocumentDto = z.infer<typeof registeredEntityDocumentSchema>;
+export type RetireEntityDocumentRequestDto = z.infer<typeof retireEntityDocumentRequestSchema>;
+export type AnnulEntityDocumentEventRequestDto = z.infer<
+  typeof annulEntityDocumentEventRequestSchema
+>;

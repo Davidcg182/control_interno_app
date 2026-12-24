@@ -6,6 +6,8 @@ import {
   composeAudits,
   composeCorpusAdministration,
   composeCorpusOutbound,
+  composeEntityDocuments,
+  composeFormTemplates,
   composePlatform,
   composeRegulationRequests,
   composeRegulationSearch,
@@ -26,17 +28,11 @@ const audits = composeAudits(
   platform,
   auditRegulationsOf(composeRegulationSearch(db, noEmbeddingModel)),
 );
-const corpus = composeCorpusAdministration(
-  db,
-  platform,
-  {
-    objectStorage: createS3ObjectStorage(regulationsConfig.objectStorage),
-    ...composeCorpusOutbound(regulationsConfig),
-  },
-  (error, { ingestionId }) => {
-    app.log.error({ err: error, ingestionId }, 'Ingestion failed');
-  },
-);
+const objectStorage = createS3ObjectStorage(regulationsConfig.objectStorage);
+const outbound = { objectStorage, ...composeCorpusOutbound(regulationsConfig) };
+const corpus = composeCorpusAdministration(db, platform, outbound, (error, { ingestionId }) => {
+  app.log.error({ err: error, ingestionId }, 'Ingestion failed');
+});
 const app = buildApp({
   config,
   identityProvider: createOpenIdIdentityProvider({
@@ -47,6 +43,8 @@ const app = buildApp({
   accessPolicy: platform.accessPolicy,
   team: platform,
   operator: platform,
+  formTemplates: composeFormTemplates(db, platform, objectStorage),
+  documents: composeEntityDocuments(db, platform, outbound),
   regulations: { ...corpus, ...composeRegulationRequests(db, platform) },
   audits,
   reminders: composeReminders(db, audits, mail),

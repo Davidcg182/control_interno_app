@@ -1,7 +1,10 @@
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll } from 'vitest';
+
+// The first page of a file also loads its modules: over a second when every suite runs at once.
+configure({ asyncUtilTimeout: 5_000 });
 
 // The shell asks for reminder notices on every page and the audit detail for its participants;
 // a test that cares overrides these.

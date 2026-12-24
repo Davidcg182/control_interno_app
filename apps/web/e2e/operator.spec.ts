@@ -52,26 +52,40 @@ test('the operator invites an entity with its first head and revokes the invitat
   });
 });
 
-test('a head of control asks for a norm and cancels it, without the screens of the operator', async ({
+test('a head of control asks for a norm, cancels it and opens its forms, without the screens of the operator', async ({
   page,
 }) => {
   await signIn(page, 'jefe', '/entities');
 
   await expect(page.getByText('Sin acceso')).toBeVisible();
-  await expect(moduleNav(page).getByRole('link')).toHaveText(['Auditorías', 'Equipo', 'Normas']);
+  await expect(moduleNav(page).getByRole('link')).toHaveText([
+    'Auditorías',
+    'Equipo',
+    'Formatos',
+    'Normas',
+  ]);
 
   await moduleNav(page).getByRole('link', { name: 'Normas' }).click();
 
   await expect(page.getByRole('heading', { name: 'Normas', level: 1 })).toBeVisible();
   await expect(page.getByRole('form', { name: 'Registrar norma' })).toHaveCount(0);
 
+  // Read only, like the forms below: what is registered stays in the database forever.
+  await expect(page.getByRole('heading', { name: 'Documentos de tu entidad' })).toBeVisible();
+  await expect(page.getByRole('form', { name: 'Registrar un documento' })).toBeVisible();
+
   const norm = `Ley e2e ${String(Date.now())}`;
   const request = page.getByRole('listitem', { name: norm });
-  await page.getByLabel('Nombre de la norma').fill(norm);
-  await page.getByLabel('Motivo').fill('Prueba de extremo a extremo');
-  await page.getByRole('button', { name: 'Enviar solicitud' }).click();
+  const form = page.getByRole('form', { name: 'Solicitar un cambio' });
+  await form.getByLabel('Nombre de la norma').fill(norm);
+  await form.getByLabel('Motivo').fill('Prueba de extremo a extremo');
+  await form.getByRole('button', { name: 'Enviar solicitud' }).click();
   await expect(request).toContainText('Pendiente');
 
   await request.getByRole('button', { name: 'Anular' }).click();
   await expect(request).toContainText('Anulada');
+
+  await moduleNav(page).getByRole('link', { name: 'Formatos' }).click();
+  await expect(page.getByRole('heading', { name: 'Formatos', level: 1 })).toBeVisible();
+  await expect(page.getByRole('form', { name: 'Subir un formato' })).toBeVisible();
 });

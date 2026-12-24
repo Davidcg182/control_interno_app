@@ -5,7 +5,10 @@ import type { RegulationsActivity, RegulationsActivityLog } from '../ports.ts';
 export interface RegulationsActivityLogContractSetup {
   activityLog: RegulationsActivityLog;
   plantUser: () => Promise<{ entityId: string; userId: string }>;
-  entriesOf: (entityId: string, versionId: string) => Promise<RegulationsActivity[]>;
+  entriesOf: (
+    entityId: string,
+    subject: RegulationsActivity['subject'],
+  ) => Promise<RegulationsActivity[]>;
 }
 
 // Consumer side of the platform activity log: runs against the fake and against the adapter the
@@ -34,7 +37,21 @@ export function describeRegulationsActivityLogContract(
 
       await activityLog.record(entry);
 
-      expect(await entriesOf(entry.entityId, entry.subject.id)).toEqual([entry]);
+      expect(await entriesOf(entry.entityId, entry.subject)).toEqual([entry]);
+    });
+
+    it.each([
+      ['regulations:document:registered', 'entity_document_version'],
+      ['regulations:document:retired', 'entity_document_retirement'],
+      ['regulations:document:annulled', 'entity_document_version'],
+      ['regulations:document:annulled', 'entity_document_retirement'],
+    ] as const)('stores %s of an %s (F0-21)', async (action, type) => {
+      const { activityLog, plantUser, entriesOf } = await setup();
+      const entry = { ...createdBy(await plantUser()), action, subject: { type, id: newId() } };
+
+      await activityLog.record(entry);
+
+      expect(await entriesOf(entry.entityId, entry.subject)).toEqual([entry]);
     });
 
     it('keeps a single entry when the same id is recorded twice', async () => {
@@ -44,7 +61,7 @@ export function describeRegulationsActivityLogContract(
       await activityLog.record(entry);
       await activityLog.record(entry);
 
-      expect(await entriesOf(entry.entityId, entry.subject.id)).toHaveLength(1);
+      expect(await entriesOf(entry.entityId, entry.subject)).toHaveLength(1);
     });
 
     it('rejects an entry recorded by a user of another entity', async () => {
@@ -54,7 +71,7 @@ export function describeRegulationsActivityLogContract(
       const entry = createdBy({ entityId: ana.entityId, userId: bea.userId });
 
       await expect(activityLog.record(entry)).rejects.toThrow();
-      expect(await entriesOf(ana.entityId, entry.subject.id)).toEqual([]);
+      expect(await entriesOf(ana.entityId, entry.subject)).toEqual([]);
     });
   });
 }

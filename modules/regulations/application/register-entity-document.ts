@@ -1,62 +1,82 @@
-import { isUuid, newId } from '@app/kernel/id';
+import { newId } from '@app/kernel/id';
 import { err, ok, type Result } from '@app/kernel/result';
 import { embeddingTextOf } from '../domain/chunking.ts';
+import { embedMissing } from './embed-missing.ts';
+import {
+  checkDocumentRegistration,
+  type DocumentRegistrationCheck,
+  type StoredDocumentVersion,
+} from '../domain/document-history.ts';
 import type { DocumentChunk, LayoutLine } from '../domain/document-layout.ts';
 import {
-  checkRegistration,
+  checkVersionDetails,
   createEntityDocument,
+  type EntityDocument,
   type EntityDocumentError,
   type EntityDocumentKind,
   entityDocumentObjectKey,
-  type RegistrationError,
+  type VersionDetailsError,
 } from '../domain/entity-document.ts';
 import { chunkProcedure } from '../domain/procedure-chunking.ts';
 import { chunkStatute } from '../domain/statute-chunking.ts';
+import type { RegulationsActor } from './actor.ts';
 import { sectionsContentHash } from './content-hash.ts';
+import { decide } from './decide.ts';
 import type {
   DocumentLayoutReader,
   DocumentReadFailure,
   EmbeddingModel,
   EntityDocumentRepository,
   RawSourceStore,
-  StoredDocumentChunk,
+  RegulationsAccessPolicy,
+  RegulationsActivityLog,
+  EmbeddingFailure,
 } from './ports.ts';
+import { recordActivity } from './record-activity.ts';
 
 export interface RegisterEntityDocumentInput {
-  entityId: string;
+  actor: RegulationsActor;
+  // Reserved by the idempotency key: a retry finds the version it already stored.
+  versionId: string;
   code: string;
   title: string;
   kind: string;
   officialVersion: string;
   effectiveFrom: string;
-  registeredBy: string;
   note: string;
   sourceFile: string;
   bytes: Uint8Array;
+  // Someone is waiting for the answer: past this limit nothing is stored.
+  signal: AbortSignal;
+  correlationId?: string | undefined;
 }
 
-export type RegisterEntityDocumentOutcome =
-  | { status: 'unchanged'; versionId: string }
-  | {
-      status: 'created';
-      versionId: string;
-      documentId: string;
-      pageCount: number;
-      chunkCount: number;
-      indexableCount: number;
-    };
+export interface RegisteredEntityDocument {
+  // unchanged: the text is the one that already governs, so nothing was registered.
+  status: 'created' | 'unchanged';
+  versionId: string;
+  pageCount: number;
+  sectionCount: number;
+}
 
 export type RegisterEntityDocumentResult =
   | Result<
-      RegisterEntityDocumentOutcome,
+      RegisteredEntityDocument,
       | EntityDocumentError
-      | RegistrationError
-      | 'invalid_entity'
+      | VersionDetailsError
+      | 'forbidden'
       | 'document_conflict'
+      | 'effective_from_not_after_current'
       | 'no_sections'
-      | 'embedding_unavailable'
+      | EmbeddingFailure
+      | 'time_limit_exceeded'
     >
   | { ok: false; error: 'read_failed'; failure: DocumentReadFailure };
+
+interface Placement extends DocumentRegistrationCheck {
+  readonly document: EntityDocument;
+  readonly stored: StoredDocumentVersion | undefined;
+}
 
 const chunkers: Record<
   EntityDocumentKind,
@@ -71,76 +91,110 @@ export async function registerEntityDocument(
     reader: DocumentLayoutReader;
     rawSources: RawSourceStore;
     embedder: EmbeddingModel;
+    activityLog: RegulationsActivityLog;
+    policy: RegulationsAccessPolicy;
   },
   input: RegisterEntityDocumentInput,
 ): Promise<RegisterEntityDocumentResult> {
-  if (!isUuid(input.entityId)) return err('invalid_entity');
-  const created = createEntityDocument({ ...input, id: newId() });
-  if (!created.ok) return created;
-  const existing = await deps.documents.findDocument(input.entityId, input.code);
-  if (
-    existing &&
-    (existing.title !== created.value.title || existing.kind !== created.value.kind)
-  ) {
-    return err('document_conflict');
-  }
-  const document = existing ?? created.value;
+  const { actor, versionId, code, bytes, signal, correlationId } = input;
+  const { entityId } = actor;
+  if (!deps.policy.can(actor, 'regulations:document:register')) return err('forbidden');
+  const requested = createEntityDocument({ ...input, entityId, id: newId() });
+  if (!requested.ok) return requested;
+  const details = checkVersionDetails(input);
+  if (!details.ok) return details;
 
-  const layout = await deps.reader.read(input.bytes);
+  const outOfTime = () => signal.aborted;
+  // Where the version would go in the history of today, which changes while the model answers.
+  const place = async (
+    contentSha256: string,
+  ): Promise<Result<Placement, 'document_conflict' | 'effective_from_not_after_current'>> => {
+    const history = await deps.documents.findHistory(entityId, code);
+    const document = history?.document ?? requested.value;
+    if (document.title !== requested.value.title || document.kind !== requested.value.kind) {
+      return err('document_conflict');
+    }
+    const { effectiveFrom } = details.value;
+    const checked = checkDocumentRegistration(history, {
+      id: versionId,
+      effectiveFrom,
+      contentSha256,
+    });
+    if (!checked.ok) return checked;
+    const stored = history?.versions.find((v) => v.id === checked.value.versionId);
+    return ok({ ...checked.value, document, stored });
+  };
+  const answer = async (version: { id: string; pageCount: number; sectionCount: number }) => {
+    const created = version.id === versionId;
+    if (created) {
+      await recordActivity(deps.activityLog, actor, {
+        id: versionId,
+        action: 'regulations:document:registered',
+        subject: { type: 'entity_document_version', id: versionId },
+        correlationId,
+      });
+    }
+    return ok({
+      status: created ? ('created' as const) : ('unchanged' as const),
+      versionId: version.id,
+      pageCount: version.pageCount,
+      sectionCount: version.sectionCount,
+    });
+  };
+
+  const known = await deps.documents.findHistory(entityId, code);
+  const retried = known?.versions.find((v) => v.id === versionId);
+  if (retried) return answer(retried);
+
+  const layout = await deps.reader.read(bytes);
   if (!layout.ok) return { ok: false, error: 'read_failed', failure: layout.error };
-  const chunks = chunkers[document.kind](document, layout.value.lines);
+  const { lines, rawSha256, pageCount } = layout.value;
+  const chunks = chunkers[requested.value.kind](requested.value, lines);
   const indexable = chunks.filter((c) => c.indexable);
   if (indexable.length === 0) return err('no_sections');
-
   const contentSha256 = await sectionsContentHash(chunks);
-  if (existing) {
-    const same = await deps.documents.findVersionByContent(
-      input.entityId,
-      existing.id,
-      contentSha256,
-    );
-    if (same) return ok({ status: 'unchanged', versionId: same.id });
-  }
-  const checked = checkRegistration(
-    existing ? await deps.documents.listVersions(input.entityId, existing.id) : [],
-    existing ? await deps.documents.listRetirements(input.entityId, existing.id) : [],
-    input,
-  );
-  if (!checked.ok) return checked;
 
-  const vectors = await deps.embedder.embedDocuments(
-    indexable.map((c) => ({ title: c.heading, text: embeddingTextOf(c.body) })),
+  const placed = await place(contentSha256);
+  if (!placed.ok) return placed;
+  if (placed.value.stored) return answer(placed.value.stored);
+  if (outOfTime()) return err('time_limit_exceeded');
+  const vectors = await embedMissing(
+    deps.embedder,
+    (model) => deps.documents.findEmbeddings(entityId, model, indexable),
+    indexable,
+    embeddingTextOf,
+    signal,
   );
+  if (outOfTime()) return err('time_limit_exceeded');
   if (!vectors.ok) return vectors;
 
-  const { rawSha256, pageCount } = layout.value;
-  const version = {
-    ...checked.value,
-    id: newId(),
-    entityId: input.entityId,
-    documentId: document.id,
-    documentCode: document.code,
-    contentSha256,
-    rawSha256,
-    rawObjectKey: entityDocumentObjectKey(input.entityId, document.code, rawSha256),
-    pageCount,
-  };
+  const rawObjectKey = entityDocumentObjectKey(entityId, code, rawSha256);
+  await deps.rawSources.put(rawObjectKey, bytes);
   const vectorOf = new Map(indexable.map((c, i) => [c, vectors.value[i] ?? null]));
-  const stored: StoredDocumentChunk[] = chunks.map((c) => ({
-    ...c,
-    id: newId(),
-    versionId: version.id,
-    embedding: vectorOf.get(c) ?? null,
-  }));
-
-  await deps.rawSources.put(version.rawObjectKey, input.bytes);
-  await deps.documents.saveVersion(document, version, stored, deps.embedder.model);
-  return ok({
-    status: 'created',
-    versionId: version.id,
-    documentId: document.id,
-    pageCount,
-    chunkCount: stored.length,
-    indexableCount: indexable.length,
-  });
+  const decided = await decide(
+    () => place(contentSha256),
+    ({ document }) =>
+      deps.documents.saveVersion(
+        document,
+        {
+          ...details.value,
+          id: versionId,
+          entityId,
+          documentId: document.id,
+          documentCode: code,
+          contentSha256,
+          rawSha256,
+          rawObjectKey,
+          pageCount,
+          registeredBy: actor.displayName,
+          registeredByUserId: actor.userId,
+        },
+        chunks.map((c) => ({ ...c, id: newId(), versionId, embedding: vectorOf.get(c) ?? null })),
+        deps.embedder.model,
+      ),
+  );
+  if (!decided.ok) return decided;
+  return answer(
+    decided.value.stored ?? { id: versionId, pageCount, sectionCount: indexable.length },
+  );
 }

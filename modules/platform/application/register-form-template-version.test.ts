@@ -1,54 +1,29 @@
+import { newId } from '@app/kernel/id';
 import { describe, expect, it } from 'vitest';
-import type { DesignTag } from '../domain/form-design.ts';
-import type { FormField } from '../domain/form-schema.ts';
-import { registerFormTemplateVersion } from './register-form-template-version.ts';
-import { createInMemoryFormTemplates, sha256Of } from './testing/in-memory-form-templates.ts';
+import { createFormTemplateFixture, design, designTags } from './testing/form-template-fixture.ts';
+import { sha256Of } from './testing/in-memory-form-templates.ts';
 
-const entityId = '0190f3c1-0000-7000-8000-00000000000a';
-const fields: FormField[] = [
-  { name: 'auditTitle', kind: 'text' },
-  { name: 'findings', kind: 'list', fields: [{ name: 'title', kind: 'text' }] },
-];
-const matchingTags: DesignTag[] = [
-  { name: 'auditTitle', kind: 'value', children: [] },
-  { name: 'findings', kind: 'section', children: [{ name: 'title', kind: 'value', children: [] }] },
-];
-const design = new TextEncoder().encode('docx bytes');
+type Fixture = Awaited<ReturnType<typeof createFormTemplateFixture>>;
 
-const input = (overrides: Partial<Parameters<typeof registerFormTemplateVersion>[1]> = {}) => ({
-  entityId,
-  code: 'FO-EM-05',
-  formVersion: '02',
-  title: '  Informe de auditoría  ',
-  effectiveFrom: '2024-09-09',
-  schema: { fields },
-  design,
-  ...overrides,
-});
-
-function setup() {
-  const templates = createInMemoryFormTemplates();
-  templates.designHasTags(matchingTags);
-  const deps = {
-    templates: templates.repository,
-    designs: templates.designs,
-    inspector: templates.inspector,
-  };
-  return { templates, register: (i = input()) => registerFormTemplateVersion(deps, i) };
-}
+const expectNothingStored = ({ templates, entries }: Fixture) => {
+  expect(templates.store.objects.size).toBe(0);
+  expect(templates.store.versions).toEqual([]);
+  expect(entries()).toEqual([]);
+};
 
 describe('registerFormTemplateVersion', () => {
-  it('stores the design under a key prefixed by the entity and records the version with its hash', async () => {
-    const { templates, register } = setup();
+  it('stores the design and the fields it has, signed by the head of control', async () => {
+    const { templates, register, entityId, head, entries } = await createFormTemplateFixture();
+    const versionId = newId();
 
-    const result = await register();
+    const result = await register({ versionId, correlationId: 'corr-0001' });
 
-    if (!result.ok) throw new Error(result.error);
-    const { versionId, objectKey, sha256, sizeBytes } = result.value;
-    expect(objectKey).toBe(`entities/${entityId}/form-templates/${versionId}.docx`);
-    expect(sha256).toBe(sha256Of(design));
-    expect(sizeBytes).toBe(design.byteLength);
-    expect(sha256Of(templates.store.objects.get(objectKey) ?? new Uint8Array())).toBe(sha256);
+    const objectKey = `entities/${entityId}/form-templates/${versionId}.docx`;
+    expect(result).toEqual({
+      ok: true,
+      value: { versionId, code: 'FO-EM-05', formVersion: '02', effectiveFrom: '2024-09-09' },
+    });
+    expect(templates.store.objects.get(objectKey)).toEqual(design);
     expect(templates.store.versions).toMatchObject([
       {
         id: versionId,
@@ -57,62 +32,93 @@ describe('registerFormTemplateVersion', () => {
         formVersion: '02',
         title: 'Informe de auditoría',
         effectiveFrom: '2024-09-09',
-        schema: { fields },
-        design: { objectKey, sha256, sizeBytes },
+        schema: {
+          fields: [
+            { name: 'auditTitle', kind: 'text' },
+            { name: 'findings', kind: 'list', fields: [{ name: 'title', kind: 'text' }] },
+          ],
+        },
+        design: { objectKey, sha256: sha256Of(design), sizeBytes: design.byteLength },
+        sourceFile: 'FO-EM-05.docx',
+        registeredBy: head.displayName,
+        registeredByUserId: head.userId,
+      },
+    ]);
+    expect(entries()).toMatchObject([
+      {
+        id: versionId,
+        entityId,
+        recordedBy: head.userId,
+        origin: 'user',
+        action: 'platform:form_template:registered',
+        subject: { type: 'form_template_version', id: versionId },
+        correlationId: 'corr-0001',
       },
     ]);
   });
 
-  it('rejects a design that does not match the schema with every mismatch, storing nothing', async () => {
-    const { templates, register } = setup();
-    templates.designHasTags([
-      { name: 'auditTitle', kind: 'raw_xml', children: [] },
-      { name: 'signature', kind: 'value', children: [] },
-    ]);
+  it('is only for who may register forms (CA1)', async () => {
+    const fixture = await createFormTemplateFixture();
 
-    const result = await register();
-
-    expect(result).toEqual({
-      ok: false,
-      error: 'design_mismatch',
-      mismatches: [
-        { type: 'kind_mismatch', path: 'auditTitle', expected: 'text', found: 'raw_xml' },
-        { type: 'unknown_tag', path: 'signature' },
-        { type: 'unused_field', path: 'findings' },
-      ],
-    });
-    expect(templates.store.objects.size).toBe(0);
-    expect(templates.store.versions).toEqual([]);
+    for (const actor of fixture.withoutForms) {
+      expect(await fixture.register({ actor })).toEqual({ ok: false, error: 'forbidden' });
+    }
+    expect(fixture.templates.store.inspected).toEqual([]);
+    expectNothingStored(fixture);
   });
 
-  it('rejects an invalid schema before inspecting the design', async () => {
-    const { templates, register } = setup();
+  it('takes as optional the sections it is told, or those of the previous version', async () => {
+    const { templates, planted } = await createFormTemplateFixture();
+    const kinds = () => templates.store.versions.at(-1)?.schema.fields.map((f) => [f.name, f.kind]);
+    const optional = [
+      ['auditTitle', 'text'],
+      ['findings', 'condition'],
+      ['title', 'text'],
+    ];
 
-    const result = await register(input({ schema: { fields: [{ name: 'Bad', kind: 'text' }] } }));
+    await planted({ optionalSections: ['findings'] });
+    expect(kinds()).toEqual(optional);
+    await planted({ formVersion: '03', effectiveFrom: '2025-01-01' });
+    expect(kinds()).toEqual(optional);
+    await planted({ formVersion: '04', effectiveFrom: '2025-02-01', optionalSections: [] });
+    expect(kinds()?.[1]).toEqual(['findings', 'list']);
+  });
 
-    expect(result).toEqual({ ok: false, error: 'invalid_field_name' });
-    expect(templates.store.inspected).toEqual([]);
-    expect(templates.store.versions).toEqual([]);
+  it('refuses a design whose tags cannot be fields, with every problem (CA5)', async () => {
+    const fixture = await createFormTemplateFixture();
+    fixture.templates.designHasTags([
+      { name: 'Título', kind: 'value', children: [] },
+      ...designTags,
+      { name: 'findings', kind: 'value', children: [] },
+    ]);
+
+    expect(await fixture.register()).toEqual({
+      ok: false,
+      error: 'invalid_template',
+      issues: [
+        { type: 'invalid_field_name', path: 'Título' },
+        { type: 'kind_conflict', path: 'findings' },
+      ],
+    });
+    expectNothingStored(fixture);
   });
 
   it.each([
     { ok: false, error: 'not_a_docx' },
     { ok: false, error: 'macro_enabled' },
     { ok: false, error: 'too_large' },
+    { ok: false, error: 'busy' },
     {
       ok: false,
       error: 'invalid_template_syntax',
       issues: [{ id: 'unclosed_tag', tag: 'findings' }],
     },
   ] as const)('passes on the inspector rejection $error, storing nothing', async (rejection) => {
-    const { templates, register } = setup();
-    templates.designIsRejected(rejection);
+    const fixture = await createFormTemplateFixture();
+    fixture.templates.designIsRejected(rejection);
 
-    const result = await register();
-
-    expect(result).toEqual(rejection);
-    expect(templates.store.objects.size).toBe(0);
-    expect(templates.store.versions).toEqual([]);
+    expect(await fixture.register()).toEqual(rejection);
+    expectNothingStored(fixture);
   });
 
   it.each([
@@ -120,47 +126,61 @@ describe('registerFormTemplateVersion', () => {
     ['invalid_form_version', { formVersion: 'v 02' }],
     ['invalid_title', { title: ' ab ' }],
     ['invalid_effective_date', { effectiveFrom: '2024-02-30' }],
-  ] as const)('rejects %s, storing nothing', async (error, overrides) => {
-    const { templates, register } = setup();
+    ['invalid_source_file', { sourceFile: '  ' }],
+    ['unsupported_file_extension', { sourceFile: 'FO-EM-05.docx.py' }],
+    ['unsupported_file_extension', { sourceFile: 'FO-EM-05.doc' }],
+    ['unsupported_file_extension', { sourceFile: 'docx' }],
+  ] as const)('rejects %s before reading the file (%o)', async (error, overrides) => {
+    const fixture = await createFormTemplateFixture();
 
-    const result = await register(input(overrides));
-
-    expect(result).toEqual({ ok: false, error });
-    expect(templates.store.objects.size).toBe(0);
-    expect(templates.store.versions).toEqual([]);
+    expect(await fixture.register(overrides)).toEqual({ ok: false, error });
+    expect(fixture.templates.store.inspected).toEqual([]);
+    expectNothingStored(fixture);
   });
 
-  it('rejects the same official version or the same effective date of a code as duplicates', async () => {
-    const { templates, register } = setup();
-    await register();
+  it('accepts the extension in capitals', async () => {
+    const { register } = await createFormTemplateFixture();
 
-    const sameVersion = await register(input({ effectiveFrom: '2025-01-01' }));
-    const sameDate = await register(input({ formVersion: '03' }));
-    const otherCode = await register(input({ code: 'FO-EM-04' }));
+    expect((await register({ sourceFile: 'FO-EM-05.DOCX' })).ok).toBe(true);
+  });
 
-    expect(sameVersion).toEqual({ ok: false, error: 'duplicate_version' });
-    expect(sameDate).toEqual({ ok: false, error: 'duplicate_effective_date' });
-    expect(otherCode.ok).toBe(true);
-    expect(templates.store.versions.map((v) => v.code)).toEqual(['FO-EM-05', 'FO-EM-04']);
+  it('rejects a repeated version or date of a code without leaving its file behind', async () => {
+    const { templates, register, planted } = await createFormTemplateFixture();
+    await planted();
+
+    expect(await register({ effectiveFrom: '2025-01-01' })).toEqual({
+      ok: false,
+      error: 'duplicate_version',
+    });
+    expect(await register({ formVersion: '03' })).toEqual({
+      ok: false,
+      error: 'duplicate_effective_date',
+    });
+    expect(templates.store.objects.size).toBe(1);
+    expect((await register({ code: 'FO-EM-04' })).ok).toBe(true);
   });
 
   it('fails closed when the storage fails: the error comes out and no version is recorded', async () => {
-    const { templates, register } = setup();
+    const { templates, register, entries } = await createFormTemplateFixture();
     templates.storageFails(new Error('The operation was aborted due to timeout'));
 
     await expect(register()).rejects.toThrow('timeout');
     expect(templates.store.versions).toEqual([]);
+    expect(entries()).toEqual([]);
   });
 
-  it('completes a retry with the same version id without a second version', async () => {
-    const { templates, register } = setup();
-    const versionId = '0190f3c1-0000-7000-8000-0000000000f1';
+  it('answers a retry with what it stored and completes the missing entry (CA11)', async () => {
+    const { templates, register, entries, team } = await createFormTemplateFixture();
+    const versionId = newId();
 
-    const first = await register(input({ versionId }));
-    const retry = await register(input({ versionId }));
+    const first = await register({ versionId });
+    team.platform.store.activityEntries.length = 0;
+    const retry = await register({ versionId });
+    await register({ versionId });
 
-    expect(first).toEqual(retry);
-    expect(templates.store.versions.map((v) => v.id)).toEqual([versionId]);
-    expect(templates.store.objects.size).toBe(1);
+    expect(retry).toEqual(first);
+    expect(templates.store.versions).toHaveLength(1);
+    expect(templates.store.inspected).toHaveLength(1);
+    expect(entries().map((e) => e.id)).toEqual([versionId]);
   });
 });

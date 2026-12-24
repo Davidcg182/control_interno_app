@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as AuthenticatedEntitiesRouteImport } from './routes/_authenticated/entities'
+import { Route as AuthenticatedFormTemplatesRouteImport } from './routes/_authenticated/form-templates'
 import { Route as AuthenticatedHomeRouteImport } from './routes/_authenticated/home'
 import { Route as AuthenticatedTeamRouteImport } from './routes/_authenticated/team'
 import { Route as AuthenticatedAuditsIndexRouteImport } from './routes/_authenticated/audits/index'
@@ -34,6 +35,12 @@ const AuthenticatedEntitiesRoute = AuthenticatedEntitiesRouteImport.update({
   path: '/entities',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedFormTemplatesRoute =
+  AuthenticatedFormTemplatesRouteImport.update({
+    id: '/form-templates',
+    path: '/form-templates',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedHomeRoute = AuthenticatedHomeRouteImport.update({
   id: '/home',
   path: '/home',
@@ -77,6 +84,7 @@ const AuthenticatedRegulationsVersionsVersionIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/entities': typeof AuthenticatedEntitiesRoute
+  '/form-templates': typeof AuthenticatedFormTemplatesRoute
   '/home': typeof AuthenticatedHomeRoute
   '/team': typeof AuthenticatedTeamRoute
   '/audits/$auditId': typeof AuthenticatedAuditsAuditIdRoute
@@ -88,6 +96,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/entities': typeof AuthenticatedEntitiesRoute
+  '/form-templates': typeof AuthenticatedFormTemplatesRoute
   '/home': typeof AuthenticatedHomeRoute
   '/team': typeof AuthenticatedTeamRoute
   '/audits/$auditId': typeof AuthenticatedAuditsAuditIdRoute
@@ -101,6 +110,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/_authenticated/entities': typeof AuthenticatedEntitiesRoute
+  '/_authenticated/form-templates': typeof AuthenticatedFormTemplatesRoute
   '/_authenticated/home': typeof AuthenticatedHomeRoute
   '/_authenticated/team': typeof AuthenticatedTeamRoute
   '/_authenticated/audits/$auditId': typeof AuthenticatedAuditsAuditIdRoute
@@ -114,6 +124,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/entities'
+    | '/form-templates'
     | '/home'
     | '/team'
     | '/audits/$auditId'
@@ -125,6 +136,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/entities'
+    | '/form-templates'
     | '/home'
     | '/team'
     | '/audits/$auditId'
@@ -137,6 +149,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_authenticated'
     | '/_authenticated/entities'
+    | '/_authenticated/form-templates'
     | '/_authenticated/home'
     | '/_authenticated/team'
     | '/_authenticated/audits/$auditId'
@@ -172,6 +185,13 @@ declare module '@tanstack/react-router' {
       path: '/entities'
       fullPath: '/entities'
       preLoaderRoute: typeof AuthenticatedEntitiesRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/form-templates': {
+      id: '/_authenticated/form-templates'
+      path: '/form-templates'
+      fullPath: '/form-templates'
+      preLoaderRoute: typeof AuthenticatedFormTemplatesRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/home': {
@@ -228,6 +248,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteChildren {
   AuthenticatedEntitiesRoute: typeof AuthenticatedEntitiesRoute
+  AuthenticatedFormTemplatesRoute: typeof AuthenticatedFormTemplatesRoute
   AuthenticatedHomeRoute: typeof AuthenticatedHomeRoute
   AuthenticatedTeamRoute: typeof AuthenticatedTeamRoute
   AuthenticatedAuditsAuditIdRoute: typeof AuthenticatedAuditsAuditIdRoute
@@ -239,6 +260,7 @@ interface AuthenticatedRouteChildren {
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedEntitiesRoute: AuthenticatedEntitiesRoute,
+  AuthenticatedFormTemplatesRoute: AuthenticatedFormTemplatesRoute,
   AuthenticatedHomeRoute: AuthenticatedHomeRoute,
   AuthenticatedTeamRoute: AuthenticatedTeamRoute,
   AuthenticatedAuditsAuditIdRoute: AuthenticatedAuditsAuditIdRoute,

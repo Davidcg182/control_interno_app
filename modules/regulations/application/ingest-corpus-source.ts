@@ -7,6 +7,7 @@ import { sha256Hex } from './content-hash.ts';
 import { embedMissing } from './embed-missing.ts';
 import type {
   CorpusRepository,
+  EmbeddingFailure,
   EmbeddingModel,
   FetchFailure,
   ParseFailure,
@@ -39,7 +40,7 @@ export type IngestOutcome =
 export type IngestResult =
   | Result<
       IngestOutcome,
-      'source_not_found' | 'source_needs_file' | 'embedding_unavailable' | 'time_limit_exceeded'
+      'source_not_found' | 'source_needs_file' | EmbeddingFailure | 'time_limit_exceeded'
     >
   | { ok: false; error: 'no_articles_in_scope'; missingArticles: string[] }
   | { ok: false; error: 'fetch_failed'; failure: FetchFailure }
@@ -87,7 +88,13 @@ export async function ingestCorpusSource(
     chunks.flatMap((c) => (c.locator.kind === 'article' ? [c.locator.article] : [])),
   ).size;
   const indexable = chunks.filter((c) => c.indexable);
-  const vectors = await embedMissing(deps, source.id, indexable, embeddingTextOf, signal);
+  const vectors = await embedMissing(
+    deps.embedder,
+    (model) => deps.corpus.findEmbeddings(source.id, model, indexable),
+    indexable,
+    embeddingTextOf,
+    signal,
+  );
   if (signal?.aborted) return err('time_limit_exceeded');
   if (!vectors.ok) return vectors;
 

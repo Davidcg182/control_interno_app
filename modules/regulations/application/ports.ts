@@ -9,6 +9,11 @@ import type {
   CorpusVersionDismissal,
 } from '../domain/corpus-version.ts';
 import type { DocumentChunk, LayoutLine } from '../domain/document-layout.ts';
+import type {
+  DocumentHistory,
+  EntityDocumentAnnulment,
+  EntityDocumentRetirement,
+} from '../domain/document-history.ts';
 import type { EntityDocument, EntityDocumentVersion } from '../domain/entity-document.ts';
 import type { CatalogEntry, ReferenceTarget, SectionCatalogEntry } from '../domain/references.ts';
 import type { IngestionFailure, RegulationIngestion } from '../domain/regulation-ingestion.ts';
@@ -66,6 +71,8 @@ export interface EmbeddingInput {
   readonly text: string;
 }
 
+export type EmbeddingFailure = 'embedding_unavailable' | 'embedding_quota_exhausted';
+
 // Fails closed: no answer in time is an error, never an empty or partial result.
 export interface EmbeddingModel {
   readonly model: string;
@@ -73,8 +80,8 @@ export interface EmbeddingModel {
   embedDocuments(
     inputs: readonly EmbeddingInput[],
     signal?: AbortSignal,
-  ): Promise<Result<number[][], 'embedding_unavailable'>>;
-  embedQuery(text: string): Promise<Result<number[], 'embedding_unavailable'>>;
+  ): Promise<Result<number[][], EmbeddingFailure>>;
+  embedQuery(text: string): Promise<Result<number[], EmbeddingFailure>>;
 }
 
 export interface StoredChunk extends CorpusChunk {
@@ -213,9 +220,18 @@ export interface RegulationsActivity {
     | 'regulations:request:created'
     | 'regulations:request:cancelled'
     | 'regulations:request:fulfilled'
-    | 'regulations:request:rejected';
+    | 'regulations:request:rejected'
+    | 'regulations:document:registered'
+    | 'regulations:document:retired'
+    | 'regulations:document:annulled';
   subject: {
-    type: 'corpus_source' | 'corpus_version' | 'regulation_ingestion' | 'regulation_request';
+    type:
+      | 'corpus_source'
+      | 'corpus_version'
+      | 'regulation_ingestion'
+      | 'regulation_request'
+      | 'entity_document_version'
+      | 'entity_document_retirement';
     id: string;
   };
   correlationId?: string;
@@ -242,7 +258,15 @@ export interface RetiredSource {
 }
 
 export type DocumentReadFailure =
-  'not_a_pdf' | 'too_large' | 'encrypted' | 'too_many_pages' | 'no_text' | 'timeout' | 'unreadable';
+  | 'not_a_pdf'
+  | 'too_large'
+  | 'encrypted'
+  | 'too_many_pages'
+  | 'no_text'
+  // Another file is being read and its turn did not come in time.
+  | 'busy'
+  | 'timeout'
+  | 'unreadable';
 
 export interface DocumentLayout {
   readonly lines: readonly LayoutLine[];
@@ -260,27 +284,31 @@ export interface StoredDocumentChunk extends DocumentChunk {
   readonly embedding: readonly number[] | null;
 }
 
-export type EntityDocumentRetirement = Retirement & { readonly entityId: string };
-
 // Every method is scoped to one entity: the adapter filters by entity_id under its RLS context.
 export interface EntityDocumentRepository {
-  findDocument(entityId: string, code: string): Promise<EntityDocument | null>;
+  // Annulled events too, by date.
+  findHistory(entityId: string, code: string): Promise<DocumentHistory | null>;
+  list(entityId: string): Promise<DocumentHistory[]>;
   listCodes(entityId: string): Promise<string[]>;
-  listVersions(entityId: string, documentId: string): Promise<EntityDocumentVersion[]>;
-  listRetirements(entityId: string, documentId: string): Promise<EntityDocumentRetirement[]>;
-  findVersionByContent(
+  // The stored vector of each text, null for the ones the entity never had. Annulled versions
+  // count too: a vector depends only on the text and the model.
+  findEmbeddings(
     entityId: string,
-    documentId: string,
-    contentSha256: string,
-  ): Promise<EntityDocumentVersion | null>;
-  // One transaction: the document if it is new, the version, its chunks and their vectors.
+    model: string,
+    texts: readonly { heading: string; body: string }[],
+  ): Promise<(readonly number[] | null)[]>;
+  // The saves check their rules again under a lock and answer false when another decision arrived
+  // first. This one is a single transaction: the document if it is new, the version, its chunks
+  // and their vectors.
   saveVersion(
     document: EntityDocument,
     version: EntityDocumentVersion,
     chunks: readonly StoredDocumentChunk[],
     model: string,
-  ): Promise<void>;
-  saveRetirement(retirement: EntityDocumentRetirement): Promise<void>;
+  ): Promise<boolean>;
+  saveRetirement(document: EntityDocument, retirement: EntityDocumentRetirement): Promise<boolean>;
+  saveAnnulment(document: EntityDocument, annulment: EntityDocumentAnnulment): Promise<boolean>;
+  // What governs on a date, without what was annulled.
   catalogEntries(filters: { entityId: string; asOf: string }): Promise<SectionCatalogEntry[]>;
   retiredAt(filters: { entityId: string; asOf: string }): Promise<RetiredSource[]>;
 }

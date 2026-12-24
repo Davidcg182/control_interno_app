@@ -36,23 +36,34 @@ const isHeaderRun = (run: PdfRun) =>
 const frameKey = (line: PdfLine) => line.text.replace(/\d+/g, '#');
 
 // Header and footer: the same text (page numbers aside) at the same height on half the pages or
-// more, and on two at least.
+// more, and on two at least. By groups and with a window that only moves down: a whole document
+// may repeat one line, and this runs in the API's own process.
 export function frameLines(pages: readonly PdfPage[]): Set<PdfLine> {
   const needed = Math.max(2, Math.ceil(pages.length / 2));
-  const all = pages.flatMap((page) => page.lines.map((line) => ({ page: page.number, line })));
-  const repeated = all.filter(
-    ({ line }) =>
-      new Set(
-        all
-          .filter(
-            (other) =>
-              frameKey(other.line) === frameKey(line) &&
-              Math.abs(other.line.top - line.top) <= repeatTolerance,
-          )
-          .map((other) => other.page),
-      ).size >= needed,
-  );
-  return new Set(repeated.map(({ line }) => line));
+  const lines = pages.flatMap((page) => page.lines.map((line) => ({ page: page.number, line })));
+  const frame = new Set<PdfLine>();
+  for (const group of Map.groupBy(lines, ({ line }) => frameKey(line)).values()) {
+    const same = group.toSorted((a, b) => a.line.top - b.line.top);
+    const linesOnPage = new Map<number, number>();
+    let from = 0;
+    let to = 0;
+    for (const { line } of same) {
+      for (let next = same[to]; next && next.line.top - line.top <= repeatTolerance;) {
+        linesOnPage.set(next.page, (linesOnPage.get(next.page) ?? 0) + 1);
+        to += 1;
+        next = same[to];
+      }
+      for (let first = same[from]; first && line.top - first.line.top > repeatTolerance;) {
+        const left = (linesOnPage.get(first.page) ?? 0) - 1;
+        if (left > 0) linesOnPage.set(first.page, left);
+        else linesOnPage.delete(first.page);
+        from += 1;
+        first = same[from];
+      }
+      if (linesOnPage.size >= needed) frame.add(line);
+    }
+  }
+  return frame;
 }
 
 function bordersOf(lines: readonly PdfLine[], headerTop: number): Borders | null {
@@ -72,7 +83,7 @@ const columnOf = (run: PdfRun, borders: Borders): LayoutColumn => {
   return run.x0 >= borders.responsible - borderTolerance ? 'responsible' : 'main';
 };
 
-// Same assembly as the worker: a space where the gap between runs shows one.
+// Same assembly as the reader of the pages: a space where the gap between runs shows one.
 export function lineOf(page: number, line: PdfLine, runs: readonly PdfRun[], column: LayoutColumn) {
   let text = '';
   let bold = '';
