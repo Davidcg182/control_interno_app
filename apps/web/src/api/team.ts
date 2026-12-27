@@ -1,4 +1,9 @@
-import { idempotencyKeyHeader, invitedMemberSchema, teamSchema } from '@app/platform/contracts';
+import {
+  idempotencyKeyHeader,
+  invitedMemberSchema,
+  memberStatusChangeSchema,
+  teamSchema,
+} from '@app/platform/contracts';
 import type { InviteMemberRequestDto, TeamDto } from '@app/platform/contracts';
 import { queryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
@@ -30,8 +35,10 @@ export const resendInvitation = (userId: string, idempotencyKey: string) =>
 export const changeMemberRole = (userId: string, roleId: string) =>
   putJson(`${userPath('members', userId)}/role`, z.undefined(), { body: { roleId } });
 
-export const setMemberStatus = (userId: string, status: 'active' | 'disabled') =>
-  putJson(`${userPath('members', userId)}/status`, z.undefined(), { body: { status } });
+export type MemberStatusChange = 'active' | 'disabled';
+
+export const setMemberStatus = (userId: string, status: MemberStatusChange) =>
+  putJson(`${userPath('members', userId)}/status`, memberStatusChangeSchema, { body: { status } });
 
 type Member = TeamDto['members'][number];
 export type InvitationState = Pick<Member, 'status' | 'expired' | 'emailStatus'>;

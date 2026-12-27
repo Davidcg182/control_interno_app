@@ -16,3 +16,5 @@ export { createDrizzleReminderRepository } from './drizzle-reminder-repository.t
 export { createDrizzleEmailDeliveryRepository } from './drizzle-email-delivery-repository.ts';
 export { createPostgresReminderMailQueue } from './postgres-reminder-mail-queue.ts';
 export { createSmtpMailer, type SmtpMailerOptions, type SmtpSecurity } from './smtp-mailer.ts';
+export { createKeycloakIdentityAccounts } from './keycloak-identity-accounts.ts';
+export { createZitadelIdentityAccounts } from './zitadel-identity-accounts.ts';

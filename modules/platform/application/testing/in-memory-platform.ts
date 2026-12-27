@@ -1,8 +1,13 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { err, ok } from '@app/kernel/result';
 import type { RecordedActivity } from '../../domain/activity-log-entry.ts';
-import { type EmailStatus, isStaleClaim, type MailFailure } from '../../domain/email-delivery.ts';
+import {
+  type DeliveryFailure,
+  type EmailStatus,
+  isStaleClaim,
+} from '../../domain/email-delivery.ts';
 import type { Entity } from '../../domain/entity.ts';
+import { ExternalIdentity } from '../../domain/external-identity.ts';
 import type { IdempotencyKey } from '../../domain/idempotency-key.ts';
 import {
   noticeFor,
@@ -50,7 +55,7 @@ export interface StoredEmailDelivery {
   kind: EmailDeliveryDraft['kind'];
   status: EmailStatus;
   reminder: { reminderId: string; notice: ReminderNotice; dueOn: string } | null;
-  failureCode: MailFailure | null;
+  failureCode: DeliveryFailure | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -126,10 +131,16 @@ export function createInMemoryPlatform(
       store.assignments.push({ entityId: user.entityId, userId: user.id, roleId });
     }
   };
+  const dropIdentity = (userId: string, issuer?: string) => {
+    store.identities = store.identities.filter(
+      (i) => i.userId !== userId || (issuer !== undefined && i.issuer !== issuer),
+    );
+  };
   // Like the cascading foreign key of email_deliveries.
   const removeUser = (userId: string) => {
     store.users = store.users.filter((u) => u.id !== userId);
     store.assignments = store.assignments.filter((a) => a.userId !== userId);
+    dropIdentity(userId);
     store.emailDeliveries = store.emailDeliveries.filter((d) => d.userId !== userId);
   };
   const replaceUser = (
@@ -229,6 +240,22 @@ export function createInMemoryPlatform(
       store.identities.push({ entityId, userId, issuer, subject });
       return Promise.resolve(ok(undefined));
     },
+    identityOf: (entityId, userId, issuer) => {
+      const found = store.identities.find(
+        (i) => i.entityId === entityId && i.userId === userId && i.issuer === issuer,
+      );
+      const identity = found ? ExternalIdentity.create(found) : null;
+      return Promise.resolve(identity?.ok ? identity.value : null);
+    },
+    replaceIdentity: (entityId, userId, { issuer, subject }) => {
+      const holder = store.identities.find((i) => i.issuer === issuer && i.subject === subject);
+      if (holder && holder.userId !== userId) {
+        return Promise.resolve(err('identity_already_linked'));
+      }
+      dropIdentity(userId, issuer);
+      store.identities.push({ entityId, userId, issuer, subject });
+      return Promise.resolve(ok(undefined));
+    },
     findById: (entityId, userId) =>
       Promise.resolve(store.users.find((u) => u.entityId === entityId && u.id === userId) ?? null),
     updateStatus: (user) => {
@@ -288,24 +315,20 @@ export function createInMemoryPlatform(
       }
       return Promise.resolve(decided);
     },
-    activate: (entityId, userId, identity) => {
+    activate: (entityId, userId) => {
       const user = store.users.find((u) => u.entityId === entityId && u.id === userId);
       if (user?.status !== 'invited' || isExpiredInvitation(user)) {
         return Promise.resolve(err('not_pending'));
       }
-      if (isLinked(identity.issuer, identity.subject)) {
-        return Promise.resolve(err('identity_already_linked'));
-      }
       replaceUser(userId, { status: 'active', invitationExpiresAt: null });
-      const { issuer, subject } = identity;
-      store.identities.push({ entityId, userId, issuer, subject });
       return Promise.resolve(ok(undefined));
     },
   };
 
   const invitations: InvitationDirectory = {
-    findPending: (email) => {
-      const user = holderOf(email);
+    findPending: ({ issuer, subject }) => {
+      const identity = store.identities.find((i) => i.issuer === issuer && i.subject === subject);
+      const user = store.users.find((u) => u.id === identity?.userId);
       if (user?.status !== 'invited' || isExpiredInvitation(user)) return Promise.resolve(null);
       return Promise.resolve({ userId: user.id, entityId: user.entityId });
     },

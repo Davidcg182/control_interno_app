@@ -17,6 +17,7 @@ export {
   emailKinds,
   type EmailKind,
   emailStatuses,
+  type DeliveryFailure,
   type EmailStatus,
   type MailFailure,
   staleClaimMinutes,
@@ -32,6 +33,7 @@ export {
   type ReminderSubjectType,
   reminderSubjectTypes,
 } from '../domain/reminder.ts';
+export type { AccountSync } from './account-access.ts';
 export { acceptInvitation, type AcceptInvitationError } from './accept-invitation.ts';
 export {
   annulFormTemplateVersion,
@@ -90,6 +92,8 @@ export type {
   FormTemplateRepository,
   FormTemplateVersionView,
   IdempotencyKeyStore,
+  IdentityAccount,
+  IdentityAccounts,
   IdentityDirectory,
   InvitationDelivery,
   InvitationDirectory,

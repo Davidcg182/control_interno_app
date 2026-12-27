@@ -37,6 +37,8 @@ describe('inviteHead', () => {
       roleId: team.roleIdOf(entityId, 'Jefe de Control'),
     });
     expect(team.mailer.sent.map((email) => email.to)).toEqual(['marta@itagui.gov.co']);
+    expect(team.identity.activationsSent).toEqual(['marta@itagui.gov.co']);
+    expect(team.subjectOf(userId)).toBe(team.identity.store[0]?.subject);
     expect(team.platform.store.activityEntries).toMatchObject([
       {
         id: userId,

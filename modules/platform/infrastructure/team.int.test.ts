@@ -1,6 +1,7 @@
 import { withEntityContext } from '@app/database/client';
 import { ownerPool, runtimeDatabase } from '@app/database/testing';
 import { newId } from '@app/kernel/id';
+import { eq } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
   acceptInvitation,
@@ -18,6 +19,7 @@ import {
   testCatalogs,
   testRoleTemplates,
 } from '../application/testing/catalogs.ts';
+import { createFakeIdentityAccounts } from '../application/testing/fake-identity-accounts.ts';
 import { createFakeMailer } from '../application/testing/fake-mailer.ts';
 import { plantOperator } from '../application/testing/operator-fixture.ts';
 import { testMailContext } from '../application/testing/team-fixture.ts';
@@ -27,7 +29,7 @@ import { createDrizzleEntityRepository } from './drizzle-entity-repository.ts';
 import { createDrizzleRoleRepository } from './drizzle-role-repository.ts';
 import { createDrizzleTeamRepository } from './drizzle-team-repository.ts';
 import { createDrizzleUserRepository } from './drizzle-user-repository.ts';
-import { userRoles, users } from './platform.schema.ts';
+import { externalIdentities, userRoles, users } from './platform.schema.ts';
 import { createPostgresIdentityDirectory } from './postgres-identity-directory.ts';
 import { createPostgresInvitationDirectory } from './postgres-invitation-directory.ts';
 
@@ -35,6 +37,7 @@ const issuer = 'https://idp.test/realms/control-interno';
 const { db, close } = runtimeDatabase();
 const owner = ownerPool();
 const policy: AccessPolicy = { can: (actor, c) => actor.capabilities.includes(c) };
+const identity = createFakeIdentityAccounts();
 const deps = {
   entities: createDrizzleEntityRepository(db),
   roles: createDrizzleRoleRepository(db),
@@ -44,6 +47,7 @@ const deps = {
   invitations: createPostgresInvitationDirectory(db),
   activityLog: createDrizzleActivityLog(db),
   emailDeliveries: createDrizzleEmailDeliveryRepository(db),
+  accounts: identity.accounts,
   mail: { mailer: createFakeMailer().mailer, ...testMailContext },
   catalogs: testCatalogs,
   defaultRoles: testRoleTemplates,
@@ -71,6 +75,13 @@ const actorOf = async (subject: string) => {
   return actor.value;
 };
 
+// The subject of the account that the invitation created and linked.
+const subjectOf = async (entityId: string, userId: string) => {
+  const linked = await deps.users.identityOf(entityId, userId, issuer);
+  if (!linked) throw new Error(`no identity linked to ${userId}`);
+  return linked.subject;
+};
+
 // The full path of a new entity: invited by the operator, accepted at the first login.
 async function plantEntityWithHead(email = address()) {
   const invited = await inviteTenant(deps, {
@@ -81,13 +92,8 @@ async function plantEntityWithHead(email = address()) {
     name: 'Jefa',
   });
   if (!invited.ok) throw new Error(invited.error);
-  const subject = newId();
-  const accepted = await acceptInvitation(deps, {
-    issuer,
-    subject,
-    email,
-    emailVerified: true,
-  });
+  const subject = await subjectOf(invited.value.entityId, invited.value.userId);
+  const accepted = await acceptInvitation(deps, { issuer, subject, emailVerified: true });
   if (!accepted.ok) throw new Error(accepted.error);
   return { entityId: invited.value.entityId, head: await actorOf(subject), email };
 }
@@ -182,9 +188,10 @@ describe('invitations in Postgres', () => {
     const { head } = await plantEntityWithHead();
     const other = await plantEntityWithHead();
     const expired = await invite(head, 'Auditor');
+    const subject = await subjectOf(head.entityId, expired.userId);
     await expire(expired.userId);
 
-    expect(await deps.invitations.findPending(expired.email)).toBeNull();
+    expect(await deps.invitations.findPending({ issuer, subject })).toBeNull();
     expect(await deps.invitations.registeredSince(expired.email)).toBeNull();
     const again = await invite(other.head, 'Auditor', expired.email);
     expect(again.result.ok).toBe(true);
@@ -195,20 +202,76 @@ describe('invitations in Postgres', () => {
     expect((await invite(head, 'Auditor', expired.email)).result.ok).toBe(true);
   });
 
+  it('deletes the identity of a revoked invitation and of an expired one with the person', async () => {
+    const { head } = await plantEntityWithHead();
+    const revoked = await invite(head, 'Auditor');
+    const expired = await invite(head, 'Auditor');
+    const identitiesOf = async (userId: string) => {
+      const { rows } = await owner.query('select id from external_identities where user_id = $1', [
+        userId,
+      ]);
+      return rows.length;
+    };
+    expect([await identitiesOf(revoked.userId), await identitiesOf(expired.userId)]).toEqual([
+      1, 1,
+    ]);
+
+    await revokeInvitation(deps, { actor: head, userId: revoked.userId });
+    await expire(expired.userId);
+    await deps.invitations.releaseExpired(expired.email);
+
+    expect([await identitiesOf(revoked.userId), await identitiesOf(expired.userId)]).toEqual([
+      0, 0,
+    ]);
+    expect(await rowsOf(expired.email)).toEqual([]);
+  });
+
+  it('finds a pending invitation only by its exact issuer and subject', async () => {
+    const { head } = await plantEntityWithHead();
+    const { userId } = await invite(head, 'Auditor');
+    const subject = await subjectOf(head.entityId, userId);
+    const pending = { userId, entityId: head.entityId };
+
+    expect(await deps.invitations.findPending({ issuer, subject })).toEqual(pending);
+    expect(await deps.invitations.findPending({ issuer: `${issuer}/`, subject })).toBeNull();
+    expect(await deps.invitations.findPending({ issuer, subject: newId() })).toBeNull();
+    expect(await deps.invitations.findPending({ issuer, subject: '%' })).toBeNull();
+  });
+
+  it('hides the identity of a pending invitation from another entity', async () => {
+    const { head } = await plantEntityWithHead();
+    const other = await plantEntityWithHead();
+    const { userId } = await invite(head, 'Auditor');
+
+    const touched = await withEntityContext(db, other.entityId, async (tx) => ({
+      seen: await tx.select().from(externalIdentities),
+      deleted: await tx
+        .delete(externalIdentities)
+        .where(eq(externalIdentities.userId, userId))
+        .returning(),
+    }));
+
+    expect(touched.seen.map((row) => row.userId)).toEqual([other.head.userId]);
+    expect(touched.deleted).toEqual([]);
+    expect(await subjectOf(head.entityId, userId)).toEqual(expect.any(String));
+  });
+
   it('releases only an expired invitation: not a live one, not an account', async () => {
     const { head, email } = await plantEntityWithHead();
     const live = await invite(head, 'Auditor');
+    const liveSubject = await subjectOf(head.entityId, live.userId);
+    const headSubject = await subjectOf(head.entityId, head.userId);
 
     await deps.invitations.releaseExpired(email);
     await deps.invitations.releaseExpired(live.email);
 
     expect(await rowsOf(email)).toEqual(['active']);
     expect(await rowsOf(live.email)).toEqual(['invited']);
-    expect(await deps.invitations.findPending(live.email)).toEqual({
+    expect(await deps.invitations.findPending({ issuer, subject: liveSubject })).toEqual({
       userId: live.userId,
       entityId: head.entityId,
     });
-    expect(await deps.invitations.findPending(email)).toBeNull();
+    expect(await deps.invitations.findPending({ issuer, subject: headSubject })).toBeNull();
   });
 
   it('lets only one of two simultaneous head invitations through', async () => {
@@ -228,8 +291,8 @@ describe('invitations in Postgres', () => {
   it('keeps one active head when two heads demote each other at once', async () => {
     const { head } = await plantEntityWithHead();
     const invited = await invite(head, 'Jefe de Control');
-    const subject = newId();
-    await acceptInvitation(deps, { issuer, subject, email: invited.email, emailVerified: true });
+    const subject = await subjectOf(head.entityId, invited.userId);
+    await acceptInvitation(deps, { issuer, subject, emailVerified: true });
     const second = await actorOf(subject);
     const auditor = await roleIdOf(head.entityId, 'Auditor');
 

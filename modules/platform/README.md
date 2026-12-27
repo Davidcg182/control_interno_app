@@ -8,8 +8,8 @@ porqué: `docs/diseno/003-F0-03-plataforma-roles-capacidades.md`.
 | Carpeta | Qué hay |
 |---|---|
 | `domain/` | `Capability` (formato y comodines de CASL prohibidos), `Entity`, `User` (`UserStatus`), `EmailAddress`, la invitación (`invitationExpiry`, `isInvitationLive`), el envío de correo (`email-delivery.ts`: `EmailStatus`, `canResend`, `isStaleClaim`), las reglas del equipo (`team.ts`: `canGrant`, `checkAdminLimits`), el operador (`operator.ts`: `operatorEntityId`, `isCapabilityAllowedIn`), `ExternalIdentity`, `Role` (valida contra los catálogos), `RoleAssignment`, `ModuleCatalog`, `Session` (`sessionPolicy`), `ActivityLogEntry`, `IdempotencyKey`, `FormSchema`, `FormTemplateVersion`, `matchDesignToSchema`, `Reminder` (`noticeFor`) y fechas de calendario (`calendar-date.ts`: `isCalendarDate`, `addDays`, `compareDates`) |
-| `application/` | Puertos (`ports.ts`, `access-policy.ts`), `Actor` y un caso de uso por archivo. `testing/` (publicado como `@app/platform/application/testing`) tiene el falso en memoria, que respeta la entidad como el RLS, ayudas para sesiones (`fakeClock`, `plantActiveUser`), `plantOperator` (sirve también sobre Postgres) y el correo falso (`createFakeMailer`, `testMailContext`). `testing/activity-log-contract.ts` es la prueba de contrato del puerto `ActivityLog`, y `testing/reminder-subjects-contract.ts` la de `ReminderSubjects` (con su falso, `createFakeReminderSubjects`) |
-| `infrastructure/` | `platform.schema.ts` (trece tablas), `smtp-mailer.ts` (el único adaptador de `Mailer`), `drizzle-email-delivery-repository.ts`, `postgres-reminder-mail-queue.ts`, `drizzle-team-repository.ts`, `postgres-invitation-directory.ts`, `postgres-entity-directory.ts`, `drizzle-reminder-repository.ts`, repositorios Drizzle, `drizzle-session-store.ts`, `drizzle-activity-log.ts`, `drizzle-idempotency-key-store.ts`, `postgres-identity-directory.ts`, `casl-access-policy.ts` y los adaptadores de plantillas sobre `@app/documents` y `@app/storage` |
+| `application/` | Puertos (`ports.ts`, `access-policy.ts`), `Actor` y un caso de uso por archivo. `testing/` (publicado como `@app/platform/application/testing`) tiene el falso en memoria, que respeta la entidad como el RLS, ayudas para sesiones (`fakeClock`, `plantActiveUser`), `plantOperator` (sirve también sobre Postgres) y el correo falso (`createFakeMailer`, `testMailContext`) y las cuentas falsas (`createFakeIdentityAccounts`). `testing/identity-accounts-contract.ts` es la prueba de contrato de `IdentityAccounts`: corre contra el falso y contra los dos adaptadores. `testing/activity-log-contract.ts` es la prueba de contrato del puerto `ActivityLog`, y `testing/reminder-subjects-contract.ts` la de `ReminderSubjects` (con su falso, `createFakeReminderSubjects`) |
+| `infrastructure/` | `platform.schema.ts` (trece tablas), `smtp-mailer.ts` (el único adaptador de `Mailer`), `drizzle-email-delivery-repository.ts`, `postgres-reminder-mail-queue.ts`, `drizzle-team-repository.ts`, `postgres-invitation-directory.ts`, `postgres-entity-directory.ts`, `drizzle-reminder-repository.ts`, repositorios Drizzle, `drizzle-session-store.ts`, `drizzle-activity-log.ts`, `drizzle-idempotency-key-store.ts`, `postgres-identity-directory.ts`, `keycloak-identity-accounts.ts` y `zitadel-identity-accounts.ts` (los adaptadores de `IdentityAccounts`, sobre `identity-admin-client.ts`), `casl-access-policy.ts` y los adaptadores de plantillas sobre `@app/documents` y `@app/storage` |
 | `contracts/` | `platformCatalog`, `operatorCatalog`, los esquemas del equipo (`teamSchema`, `inviteMemberRequestSchema`…) y del operador (`entityListSchema`, `inviteEntityRequestSchema`…), `actorSchema` (Zod) y `ActorDto` inferido de él, `logoutResponseSchema`, `idempotencyKeyHeader` (`'idempotency-key'`), los de los formatos (`formTemplateListSchema`, `inspectedFormDesignSchema`…) y los de recordatorios (`reminderSubjectParamsSchema`, `scheduleReminderRequestSchema`, `reminderSchema`, `reminderNoticeListSchema`) |
 
 `application/` no importa paquetes npm (regla `application-no-npm`): CASL y Drizzle solo viven en
@@ -34,14 +34,31 @@ Tres roles sembrados por entidad y jerárquicos (Jefe de Control ⊃ Auditor ⊃
 persona. El porqué: `docs/diseno/017-F0-12-invitaciones-roles-equipo.md`.
 
 - **Jefe** es quien tiene `platform:role:assign`; el nombre del rol nunca se consulta.
-- **Invitación**: un `User` en estado `invited` con vencimiento (7 días). `acceptInvitation` lo activa
-  en el primer inicio de sesión si el proveedor da ese correo como verificado.
+- **Invitación**: un `User` en estado `invited` con vencimiento (7 días) y su cuenta ya vinculada (ver
+  "Cuentas en el proveedor"). `acceptInvitation` lo activa en el primer inicio de sesión **de esa cuenta**
+  si el proveedor da su correo como verificado; el correo, solo, no abre nada.
 - **Correo único en la plataforma** (cuentas en cualquier estado e invitaciones vivas); una invitación
   anulada o vencida lo libera. Fuera del contexto de entidad solo se accede por las funciones
   `find_pending_invitation`, `release_expired_invitation` y `email_registered_since`.
 - **Límites**: entre 1 y 2 Jefes (activos más invitaciones vivas para el máximo). `TeamRepository.change`
   decide bajo un candado por entidad, así dos cambios simultáneos no los rompen.
 - **Rango**: nadie invita, asigna ni modifica un rol con capacidades que no tiene.
+
+## Cuentas en el proveedor
+
+El registro está cerrado: la app crea la cuenta de cada invitado y el proveedor le manda el enlace para
+poner su contraseña. Puerto `IdentityAccounts` (Keycloak o ZITADEL). El porqué:
+`docs/diseno/024-F0-19-registro-cerrado.md`.
+
+- **Al invitar o reenviar** (`ensureAccount`, dentro de `deliverInvitation`): una cuenta que nadie
+  verificó se borra y se crea de nuevo, porque su contraseña pudo ponerla otro; una verificada se adopta y
+  se habilita. Primero se vincula, así la cuenta de otra persona da `account_conflict` sin tocarse.
+- **Al anular**, la cuenta sin verificar se borra y la verificada se deshabilita; **al deshabilitar**, se
+  deshabilita; **al reactivar**, se habilita (`account-access.ts`).
+- **Primero la base, después el proveedor.** Si este falla, el acceso a la app ya cambió y la respuesta
+  trae `account: 'failed'`; repetir la misma acción lo completa. Al invitar, la falla es `emailStatus: 'failed'`
+  y se reenvía.
+- Al proveedor solo va el correo y un nombre fijo ("Usuario invitado").
 
 ## Operador
 

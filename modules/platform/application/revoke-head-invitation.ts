@@ -1,5 +1,6 @@
 import { newId } from '@app/kernel/id';
 import { err, ok, type Result } from '@app/kernel/result';
+import { type AccountSync, closeAccount } from './account-access.ts';
 import type { Actor } from './actor.ts';
 import { isOperableEntity, pendingHeadIn, recordOperatorActivity } from './operator-support.ts';
 import { catalogedRoles, changeTeam, type TeamDeps } from './team-support.ts';
@@ -8,10 +9,12 @@ import { catalogedRoles, changeTeam, type TeamDeps } from './team-support.ts';
 export async function revokeHeadInvitation(
   deps: TeamDeps,
   input: { actor: Actor; entityId: string; userId: string; correlationId?: string },
-): Promise<Result<void, 'forbidden' | 'unknown_entity' | 'not_found'>> {
+): Promise<Result<{ account: AccountSync }, 'forbidden' | 'unknown_entity' | 'not_found'>> {
   const { actor, entityId, userId, correlationId } = input;
   if (!deps.policy.can(actor, 'operator:head:invite')) return err('forbidden');
   if (!(await isOperableEntity(deps, entityId))) return err('unknown_entity');
+  // Read first: revoking deletes the person with their identity.
+  const identity = await deps.users.identityOf(entityId, userId, deps.accounts.issuer);
   const roles = await catalogedRoles(deps, entityId);
   const changed = await changeTeam<'not_found'>(deps, entityId, (members) =>
     pendingHeadIn(members, roles, userId)
@@ -26,5 +29,5 @@ export async function revokeHeadInvitation(
     subject: { type: 'user', id: userId },
     correlationId,
   });
-  return ok(undefined);
+  return ok({ account: await closeAccount(deps, identity, 'revoked') });
 }

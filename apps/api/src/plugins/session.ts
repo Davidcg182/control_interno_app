@@ -14,7 +14,6 @@ export interface SessionUseCases {
   acceptInvitation(input: {
     issuer: string;
     subject: string;
-    email?: string | undefined;
     emailVerified: boolean;
     correlationId?: string;
   }): Promise<Result<unknown, AcceptInvitationError>>;

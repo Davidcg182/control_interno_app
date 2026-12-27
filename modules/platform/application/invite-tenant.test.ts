@@ -60,6 +60,7 @@ describe('inviteTenant', () => {
     expect(team.mailer.sent.map((email) => email.to)).toEqual(['marta@itagui.gov.co']);
     expect(team.mailer.sent[0]?.text).toContain('Jefe de Control');
     expect(team.mailer.sent[0]?.text).not.toContain('Marta');
+    expect(team.identity.activationsSent).toEqual(['marta@itagui.gov.co']);
   });
 
   it('leaves the entry in the log of the internal entity', async () => {
@@ -119,6 +120,14 @@ describe('inviteTenant', () => {
   it('keeps the entity and its invitation when the email fails', async () => {
     const { team, invite, tenants } = await setup();
     team.mailer.control.failing = 'mail_rejected';
+
+    expect(await invite()).toMatchObject({ ok: true, value: { emailStatus: 'failed' } });
+    expect(tenants()).toHaveLength(1);
+  });
+
+  it('keeps the entity and its invitation when the identity provider is down', async () => {
+    const { team, invite, tenants } = await setup();
+    team.identity.breakDown();
 
     expect(await invite()).toMatchObject({ ok: true, value: { emailStatus: 'failed' } });
     expect(tenants()).toHaveLength(1);

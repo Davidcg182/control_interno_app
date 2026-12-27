@@ -4,7 +4,12 @@ import type {
   ActivitySubject,
   RecordedActivity,
 } from '../domain/activity-log-entry.ts';
-import type { EmailStatus, MailFailure } from '../domain/email-delivery.ts';
+import type {
+  AccountFailure,
+  DeliveryFailure,
+  EmailStatus,
+  MailFailure,
+} from '../domain/email-delivery.ts';
 import type { Entity } from '../domain/entity.ts';
 import type { ExternalIdentity } from '../domain/external-identity.ts';
 import type { DesignTag } from '../domain/form-design.ts';
@@ -101,17 +106,16 @@ export interface TeamRepository {
     entityId: string,
     decide: (members: readonly TeamMember[]) => Result<TeamChange, E>,
   ): Promise<Result<TeamChange, E | 'email_already_registered'>>;
-  // invited → active, plus the external identity.
-  activate(
-    entityId: string,
-    userId: string,
-    identity: ExternalIdentity,
-  ): Promise<Result<void, 'not_pending' | 'identity_already_linked'>>;
+  // invited → active.
+  activate(entityId: string, userId: string): Promise<Result<void, 'not_pending'>>;
 }
 
-// Runs without entity context: each method matches one exact, already normalized email.
+// Runs without entity context: each method matches one exact identity or already normalized email.
 export interface InvitationDirectory {
-  findPending(email: string): Promise<{ userId: string; entityId: string } | null>;
+  findPending(identity: {
+    issuer: string;
+    subject: string;
+  }): Promise<{ userId: string; entityId: string } | null>;
   releaseExpired(email: string): Promise<void>;
   // When the account or live invitation holding the email was created.
   registeredSince(email: string): Promise<Date | null>;
@@ -124,6 +128,13 @@ export interface UserRepository {
     roleId: string | null,
   ): Promise<Result<void, 'identity_already_linked' | 'email_already_registered'>>;
   linkIdentity(
+    entityId: string,
+    userId: string,
+    identity: ExternalIdentity,
+  ): Promise<Result<void, 'identity_already_linked'>>;
+  identityOf(entityId: string, userId: string, issuer: string): Promise<ExternalIdentity | null>;
+  // Drops the one the user had with that issuer, in the same transaction.
+  replaceIdentity(
     entityId: string,
     userId: string,
     identity: ExternalIdentity,
@@ -258,6 +269,30 @@ export interface Mailer {
   send(email: OutgoingEmail): Promise<Result<void, MailFailure>>;
 }
 
+export interface IdentityAccount {
+  readonly subject: string;
+  readonly emailVerified: boolean;
+  readonly enabled: boolean;
+}
+
+// The accounts people sign in with, at the identity provider. Every failure comes back as a code;
+// implementations never log an email.
+export interface IdentityAccounts {
+  // Exactly the `iss` claim of the ID token.
+  readonly issuer: string;
+  find(
+    by: { subject: string } | { email: string },
+  ): Promise<Result<IdentityAccount | null, AccountFailure>>;
+  create(email: string): Promise<Result<{ subject: string }, AccountFailure>>;
+  // The provider emails the link to set a password, unless the person already has one.
+  sendActivation(
+    subject: string,
+  ): Promise<Result<'sent' | 'already_activated', 'identity_unavailable'>>;
+  // Both idempotent.
+  setEnabled(subject: string, enabled: boolean): Promise<Result<void, 'identity_unavailable'>>;
+  remove(subject: string): Promise<Result<void, 'identity_unavailable'>>;
+}
+
 export type EmailDeliveryDraft =
   | { kind: 'invitation'; id: string; entityId: string; userId: string }
   | {
@@ -289,7 +324,7 @@ export interface EmailDeliveryRepository {
   settle(
     entityId: string,
     id: string,
-    outcome: { status: 'sent' } | { status: 'failed'; failureCode: MailFailure },
+    outcome: { status: 'sent' } | { status: 'failed'; failureCode: DeliveryFailure },
   ): Promise<void>;
   expireInvitations(entityId: string, userId: string, exceptId: string): Promise<void>;
   latestInvitations(entityId: string): Promise<InvitationDelivery[]>;

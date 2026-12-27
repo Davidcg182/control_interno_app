@@ -18,5 +18,6 @@ export {
   describeReminderSubjectsContract,
   type ReminderSubjectsContractSetup,
 } from './reminder-subjects-contract.ts';
+export { createFakeIdentityAccounts, type FakeIdentityAccounts } from './fake-identity-accounts.ts';
 export { createFakeMailer, type FakeMailer } from './fake-mailer.ts';
 export { plantOperator } from './operator-fixture.ts';

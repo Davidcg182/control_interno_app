@@ -31,14 +31,15 @@ describe('revokeInvitation', () => {
     const { team, head, invite, revoke } = await setup();
     const userId = await invite();
 
-    expect(await revoke(userId)).toEqual({ ok: true, value: undefined });
+    const subject = team.subjectOf(userId) ?? '';
+
+    expect(await revoke(userId)).toEqual({ ok: true, value: { account: 'synced' } });
 
     expect(team.userOf(userId)).toBeUndefined();
     expect(
       await acceptInvitation(team.deps, {
         issuer: testIssuer,
-        subject: 'sub-luis',
-        email: 'luis@itagui.gov.co',
+        subject,
         emailVerified: true,
       }),
     ).toEqual({ ok: false, error: 'no_invitation' });
@@ -73,5 +74,52 @@ describe('revokeInvitation', () => {
 
     expect(await revoke(userId, auditor)).toEqual({ ok: false, error: 'forbidden' });
     expect(await revoke(userId, clerk)).toEqual({ ok: false, error: 'cannot_grant_role' });
+  });
+
+  it('removes the account nobody verified, so the email can be invited again', async () => {
+    const { team, invite, revoke } = await setup();
+    await revoke(await invite());
+    expect(team.identity.store).toEqual([]);
+
+    await invite();
+
+    expect(team.identity.store).toHaveLength(1);
+    expect(team.identity.activationsSent).toHaveLength(2);
+  });
+
+  it('disables the account of who already verified it, and adopts it when invited again', async () => {
+    const { team, invite, revoke } = await setup();
+    const userId = await invite();
+    const subject = team.subjectOf(userId) ?? '';
+    team.identity.activate(subject);
+
+    await revoke(userId);
+    expect(team.identity.store).toMatchObject([{ subject, enabled: false }]);
+
+    const again = await invite();
+    expect(team.identity.store).toMatchObject([{ subject, enabled: true }]);
+    expect(team.subjectOf(again)).toBe(subject);
+  });
+
+  it.each(['find', 'remove'] as const)(
+    'revokes all the same when the provider fails to %s, and says so',
+    async (operation) => {
+      const { team, invite, revoke } = await setup();
+      const userId = await invite();
+      team.identity.control.failing = [operation];
+
+      expect(await revoke(userId)).toEqual({ ok: true, value: { account: 'failed' } });
+
+      expect(team.userOf(userId)).toBeUndefined();
+      expect(team.actions().at(-1)).toBe('platform:invitation:revoked');
+    },
+  );
+
+  it('revokes an invitation that never got an account', async () => {
+    const { team, invite, revoke } = await setup();
+    team.identity.breakDown();
+    const userId = await invite();
+
+    expect(await revoke(userId)).toEqual({ ok: true, value: { account: 'synced' } });
   });
 });

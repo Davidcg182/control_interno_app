@@ -10,12 +10,18 @@ describe('disableOperator', () => {
   it('ends the access of the operator, open session included', async () => {
     const team = createTeamFixture();
     await team.plantOperator();
+    const account = team.identity.plant({
+      subject: 'operador',
+      email: 'operador@plataforma.test',
+      emailVerified: true,
+    });
     const session = await startSession(team.deps, { issuer: testIssuer, subject: 'operador' });
     if (!session.ok) throw new Error(session.error);
 
     expect(await disableOperator(team.deps, { email: ' Operador@plataforma.test ' })).toEqual(
-      ok(undefined),
+      ok({ account: 'synced' }),
     );
+    expect(account.enabled).toBe(false);
 
     expect(await resumeSession(team.deps, { token: session.value.token })).toEqual(
       err('no_session'),
@@ -33,5 +39,20 @@ describe('disableOperator', () => {
     );
     expect(await disableOperator(team.deps, { email: 'jefe' })).toEqual(err('invalid_email'));
     expect(team.userOf(head.userId)?.status).toBe('active');
+  });
+
+  it('ends their access although the provider is down, and repeating it completes the account', async () => {
+    const team = createTeamFixture();
+    const operator = await team.plantOperator();
+    const email = 'operador@plataforma.test';
+    const account = team.identity.plant({ subject: 'operador', email, emailVerified: true });
+    team.identity.breakDown();
+
+    expect(await disableOperator(team.deps, { email })).toEqual(ok({ account: 'failed' }));
+    expect(team.userOf(operator.userId)?.status).toBe('disabled');
+
+    team.identity.control.failing = [];
+    expect(await disableOperator(team.deps, { email })).toEqual(ok({ account: 'synced' }));
+    expect(account.enabled).toBe(false);
   });
 });

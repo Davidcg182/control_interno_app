@@ -1,9 +1,9 @@
 import { type APIRequestContext, expect, type Page } from '@playwright/test';
 
 // Every user of the development realm shares the password of the local .env.
-const password = process.env.KEYCLOAK_AUDITOR_PASSWORD;
+const realmPassword = process.env.KEYCLOAK_AUDITOR_PASSWORD;
 
-export async function signIn(page: Page, username: string, path: string) {
+export async function signIn(page: Page, username: string, path: string, password = realmPassword) {
   if (!password) throw new Error('Set KEYCLOAK_AUDITOR_PASSWORD in .env');
   await page.goto(path);
   await page.getByRole('link', { name: 'Iniciar sesión' }).click();
@@ -41,21 +41,18 @@ export async function emailTo(request: APIRequestContext, address: string, subje
 // A throwaway account of the development realm (length 12 or more, not the email).
 const newAccountPassword = 'Registro-e2e-2026!';
 
-// Signs up at Keycloak with the email, follows the verification link it sends and sets a password.
-export async function signUp(page: Page, request: APIRequestContext, email: string) {
-  await page.goto('/');
-  await page.getByRole('link', { name: 'Iniciar sesión' }).click();
-  await page.getByRole('link', { name: 'Register' }).click();
-  await page.getByLabel('Email').fill(email);
-  await page.getByLabel('First name').fill('Persona');
-  await page.getByLabel('Last name').fill('Invitada');
-  await page.getByRole('button', { name: 'Register' }).click();
-  const verification = await emailTo(request, email, /verif/i);
-  const link = /https?:\/\/localhost:8080\S+/.exec(verification)?.[0];
-  if (!link) throw new Error('No verification link in the email');
+// Follows the link the provider emails to an invited person, and sets their first password.
+export async function activate(page: Page, request: APIRequestContext, email: string) {
+  const text = await emailTo(request, email, /update your account/i);
+  const link = /https?:\/\/localhost:8080\S+/.exec(text)?.[0];
+  if (!link) throw new Error('No activation link in the email');
   await page.goto(link);
-  // Keycloak 26.8 asks for the password last, as a required action.
+  await page.getByRole('link', { name: /proceed/i }).click();
   await page.getByLabel('New Password').fill(newAccountPassword);
   await page.getByLabel('Confirm password').fill(newAccountPassword);
   await page.getByRole('button', { name: 'Submit' }).click();
+  await expect(page.getByText('Your account has been updated.')).toBeVisible();
 }
+
+export const signInActivated = (page: Page, email: string) =>
+  signIn(page, email, '/', newAccountPassword);

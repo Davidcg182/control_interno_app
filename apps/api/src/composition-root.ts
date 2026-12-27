@@ -42,6 +42,7 @@ import {
   listEntityNames,
   listReminderNotices,
   listTeam,
+  type IdentityAccounts,
   type Mailer,
   provisionEntity,
   purgeExpiredSessions,
@@ -81,7 +82,9 @@ import {
   createPostgresIdentityDirectory,
   createPostgresInvitationDirectory,
   createPostgresReminderMailQueue,
+  createKeycloakIdentityAccounts,
   createSmtpMailer,
+  createZitadelIdentityAccounts,
   type SmtpMailerOptions,
 } from '@app/platform/infrastructure';
 import {
@@ -134,6 +137,7 @@ import { regulationsCatalog } from '@app/regulations/contracts';
 import { createGeminiEmbedder, type GeminiEmbedderOptions } from '@app/ai/gemini-embedder';
 import type { ObjectStorage } from '@app/storage/object-storage';
 import { err, ok } from '@app/kernel/result';
+import type { loadIdentityAdminConfig } from './config.ts';
 import { todayIn } from './today-in.ts';
 
 type InputOf<T> = T extends (deps: never, input: infer I) => unknown ? I : never;
@@ -193,13 +197,35 @@ export const smtpMail = (config: { appUrl: string; smtp: SmtpMailerOptions }): M
   appUrl: config.appUrl,
 });
 
+// For what never touches an account of the provider: every call fails closed.
+const accountsUnavailable = () => Promise.resolve(err('identity_unavailable'));
+export const noIdentityAccounts: IdentityAccounts = {
+  issuer: 'about:blank',
+  find: accountsUnavailable,
+  create: accountsUnavailable,
+  sendActivation: accountsUnavailable,
+  setEnabled: accountsUnavailable,
+  remove: accountsUnavailable,
+};
+
+export const identityAccountsOf = (
+  config: ReturnType<typeof loadIdentityAdminConfig>,
+): IdentityAccounts =>
+  config.provider === 'zitadel'
+    ? createZitadelIdentityAccounts({ ...config, applicationName: productName })
+    : createKeycloakIdentityAccounts(config);
+
 const mailContextOf = (setup: MailSetup) => ({
   ...setup,
   productName,
   timeZone: entityTimeZone,
 });
 
-export function composePlatform(db: Database, mailSetup: MailSetup) {
+export function composePlatform(
+  db: Database,
+  mailSetup: MailSetup,
+  accounts: IdentityAccounts = noIdentityAccounts,
+) {
   const entities = createDrizzleEntityRepository(db);
   const roles = createDrizzleRoleRepository(db);
   const users = createDrizzleUserRepository(db);
@@ -215,7 +241,7 @@ export function composePlatform(db: Database, mailSetup: MailSetup) {
   const now = () => new Date();
   const accessPolicy = createCaslAccessPolicy();
   const sessionDeps = { identities, users, roles, catalogs, sessions, activityLog, now };
-  const mailDeps = { users, entities, emailDeliveries, mail };
+  const mailDeps = { users, accounts, entities, emailDeliveries, mail };
   const teamDeps = {
     ...mailDeps,
     team,
@@ -276,8 +302,7 @@ export function composePlatform(db: Database, mailSetup: MailSetup) {
     ensureOperatorEntity: () => ensureOperatorEntity({ entities, catalogs, operatorRole }),
     inviteOperator: (input: InputOf<typeof inviteOperator>) =>
       inviteOperator({ ...teamDeps, operatorRole }, input),
-    disableOperator: (input: InputOf<typeof disableOperator>) =>
-      disableOperator({ team, users }, input),
+    disableOperator: (input: InputOf<typeof disableOperator>) => disableOperator(teamDeps, input),
     accessPolicy,
   };
 }

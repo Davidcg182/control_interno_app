@@ -3,13 +3,13 @@ import { newId } from '@app/kernel/id';
 import { err, ok, type Result } from '@app/kernel/result';
 import { and, eq } from 'drizzle-orm';
 import type { UserRepository } from '../application/index.ts';
-import type { ExternalIdentity } from '../domain/external-identity.ts';
+import { ExternalIdentity } from '../domain/external-identity.ts';
 import { User } from '../domain/user.ts';
 import { externalIdentities, users } from './platform.schema.ts';
 import { isUniqueViolation } from './postgres-errors.ts';
 import { insertUser } from './user-rows.ts';
 
-export async function insertIdentity(
+async function insertIdentity(
   tx: EntityTransaction,
   entityId: string,
   userId: string,
@@ -19,8 +19,15 @@ export async function insertIdentity(
   await tx.insert(externalIdentities).values({ id: newId(), entityId, userId, issuer, subject });
 }
 
+const identityOfUser = (entityId: string, userId: string, issuer: string) =>
+  and(
+    eq(externalIdentities.entityId, entityId),
+    eq(externalIdentities.userId, userId),
+    eq(externalIdentities.issuer, issuer),
+  );
+
 // The (issuer, subject) constraint is global; the whole transaction rolls back when it fires.
-export async function unlessAlreadyLinked<T>(
+async function unlessAlreadyLinked<T>(
   write: () => Promise<T>,
 ): Promise<Result<T, 'identity_already_linked'>> {
   try {
@@ -51,6 +58,25 @@ export function createDrizzleUserRepository(db: Database): UserRepository {
     linkIdentity: (entityId, userId, identity) =>
       unlessAlreadyLinked(() =>
         withEntityContext(db, entityId, (tx) => insertIdentity(tx, entityId, userId, identity)),
+      ),
+    identityOf: async (entityId, userId, issuer) => {
+      const [row] = await withEntityContext(db, entityId, (tx) =>
+        tx
+          .select()
+          .from(externalIdentities)
+          .where(identityOfUser(entityId, userId, issuer)),
+      );
+      const identity = row ? ExternalIdentity.create(row) : null;
+      return identity?.ok ? identity.value : null;
+    },
+    replaceIdentity: (entityId, userId, identity) =>
+      unlessAlreadyLinked(() =>
+        withEntityContext(db, entityId, async (tx) => {
+          await tx
+            .delete(externalIdentities)
+            .where(identityOfUser(entityId, userId, identity.issuer));
+          await insertIdentity(tx, entityId, userId, identity);
+        }),
       ),
     findById: async (entityId, userId) => {
       const [row] = await withEntityContext(db, entityId, (tx) =>

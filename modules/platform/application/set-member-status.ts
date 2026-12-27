@@ -1,6 +1,7 @@
 import { newId } from '@app/kernel/id';
 import { err, ok, type Result } from '@app/kernel/result';
 import { canGrant, checkAdminLimits } from '../domain/team.ts';
+import { type AccountSync, closeAccount, reopenAccount } from './account-access.ts';
 import type { Actor } from './actor.ts';
 import { recordActivity } from './record-activity.ts';
 import {
@@ -17,7 +18,7 @@ export type SetMemberStatusError =
 export async function setMemberStatus(
   deps: TeamDeps,
   input: { actor: Actor; userId: string; status: 'active' | 'disabled'; correlationId?: string },
-): Promise<Result<void, SetMemberStatusError>> {
+): Promise<Result<{ account: AccountSync }, SetMemberStatusError>> {
   const { actor, userId, status, correlationId } = input;
   const { entityId } = actor;
   if (!deps.policy.can(actor, 'platform:user:disable')) return err('forbidden');
@@ -38,15 +39,22 @@ export async function setMemberStatus(
     return ok({ kind: 'set_status' as const, userId, status });
   });
   if (!changed.ok) return changed;
-  if (changed.value.kind === 'none') return ok(undefined);
-  await recordActivity(deps, {
-    id: newId(),
-    entityId,
-    recordedBy: actor.userId,
-    origin: 'user',
-    action: status === 'active' ? 'platform:user:enabled' : 'platform:user:disabled',
-    subject: { type: 'user', id: userId },
-    ...(correlationId === undefined ? {} : { correlationId }),
-  });
-  return ok(undefined);
+  if (changed.value.kind !== 'none') {
+    await recordActivity(deps, {
+      id: newId(),
+      entityId,
+      recordedBy: actor.userId,
+      origin: 'user',
+      action: status === 'active' ? 'platform:user:enabled' : 'platform:user:disabled',
+      subject: { type: 'user', id: userId },
+      ...(correlationId === undefined ? {} : { correlationId }),
+    });
+  }
+  // Also when nothing changed here: repeating the request completes what the provider missed.
+  const identity = await deps.users.identityOf(entityId, userId, deps.accounts.issuer);
+  const account =
+    status === 'active'
+      ? await reopenAccount(deps, identity)
+      : await closeAccount(deps, identity, 'disabled');
+  return ok({ account });
 }

@@ -8,6 +8,12 @@ export type EmailStatus = (typeof emailStatuses)[number];
 export const mailFailures = ['mail_unavailable', 'mail_rejected'] as const;
 export type MailFailure = (typeof mailFailures)[number];
 
+// account_conflict: the account with that email belongs to somebody else.
+export const accountFailures = ['identity_unavailable', 'account_conflict'] as const;
+export type AccountFailure = (typeof accountFailures)[number];
+
+export type DeliveryFailure = MailFailure | AccountFailure;
+
 export const resendCooldownSeconds = 60;
 
 // A sender that died between claiming and settling leaves a pending delivery behind.

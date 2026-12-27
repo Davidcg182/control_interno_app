@@ -3,7 +3,7 @@
   "displayName": "Control Interno (desarrollo)",
   "enabled": true,
   "sslRequired": "external",
-  "registrationAllowed": true,
+  "registrationAllowed": false,
   "registrationEmailAsUsername": true,
   "verifyEmail": true,
   "resetPasswordAllowed": false,
@@ -53,9 +53,36 @@
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "http://localhost:3100/##http://localhost:5173/##http://localhost:5173/?login_error=not_registered##http://localhost:5173/?login_error=email_not_verified"
       }
+    },
+    {
+      "clientId": "control-interno-accounts",
+      "name": "Control Interno (cuentas de las personas invitadas)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${IDENTITY_ADMIN_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": ["basic", "kc-admin-api"],
+      "optionalClientScopes": [],
+      "redirectUris": [],
+      "webOrigins": []
     }
   ],
+  "clientScopeMappings": {
+    "realm-management": [{ "client": "control-interno-accounts", "roles": ["manage-users"] }]
+  },
   "users": [
+    {
+      "username": "service-account-control-interno-accounts",
+      "enabled": true,
+      "serviceAccountClientId": "control-interno-accounts",
+      "clientRoles": { "realm-management": ["manage-users"] }
+    },
     {
       "id": "3f6c1a52-7d0e-4b8a-9c41-2e5f8d7a6b10",
       "username": "auditor",

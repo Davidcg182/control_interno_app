@@ -196,3 +196,41 @@ export function loadMailConfig(env: Record<string, string | undefined>) {
     },
   };
 }
+
+const identityAdminBase = z.object({
+  OIDC_ISSUER_URL: issuerUrl,
+  IDENTITY_ADMIN_CLIENT_ID: required,
+  IDENTITY_ADMIN_CLIENT_SECRET: required,
+  IDENTITY_ADMIN_TIMEOUT_MS: z.coerce
+    .number({ error: 'must be a number of milliseconds' })
+    .int('must be a number of milliseconds')
+    .positive('must be a number of milliseconds')
+    .default(5000),
+});
+
+const identityAdminEnvironmentSchema = z.discriminatedUnion(
+  'IDENTITY_ADMIN_PROVIDER',
+  [
+    identityAdminBase.extend({ IDENTITY_ADMIN_PROVIDER: z.literal('keycloak') }),
+    identityAdminBase.extend({
+      IDENTITY_ADMIN_PROVIDER: z.literal('zitadel'),
+      IDENTITY_ADMIN_ORGANIZATION_ID: required,
+    }),
+  ],
+  { error: "must be 'keycloak' or 'zitadel'" },
+);
+
+// Read by what creates or closes accounts: the server and the operator command. The issuer goes
+// without a trailing slash, exactly as it comes in the tokens the identities are matched against.
+export function loadIdentityAdminConfig(env: Record<string, string | undefined>) {
+  const e = parseEnvironment(identityAdminEnvironmentSchema, env);
+  const common = {
+    issuer: e.OIDC_ISSUER_URL.href.replace(/\/$/, ''),
+    clientId: e.IDENTITY_ADMIN_CLIENT_ID,
+    clientSecret: e.IDENTITY_ADMIN_CLIENT_SECRET,
+    timeoutMs: e.IDENTITY_ADMIN_TIMEOUT_MS,
+  };
+  return e.IDENTITY_ADMIN_PROVIDER === 'zitadel'
+    ? { provider: 'zitadel' as const, ...common, organizationId: e.IDENTITY_ADMIN_ORGANIZATION_ID }
+    : { provider: 'keycloak' as const, ...common };
+}

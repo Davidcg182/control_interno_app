@@ -23,7 +23,7 @@ async function setup() {
   const app = buildApp({
     config: { publicOrigin, cookieSecret: 's'.repeat(32), logLevel: 'info', trustProxy: false },
     identityProvider: identity.provider,
-    ...inMemoryDeps(team.platform, team.clock.now, team.mailer.mailer).deps,
+    ...inMemoryDeps(team.platform, team.clock.now, team.mailer.mailer, team.identity.accounts).deps,
     logStream: new Writable({
       write(chunk: Buffer, _encoding, done) {
         logs.push(chunk.toString());
@@ -87,11 +87,11 @@ const problem = (response: LightMyRequestResponse) => [
 ];
 
 // An invited person signs in at the provider and comes back to the API.
-async function firstLogin(s: Setup, claims: { email?: string; emailVerified: boolean }) {
+async function firstLogin(s: Setup, account: { subject: string; emailVerified?: boolean }) {
   const start = await s.app.inject({ method: 'GET', url: '/api/auth/login?returnTo=%2Fhome' });
   const state = new URL(String(start.headers.location)).searchParams.get('state') ?? '';
   const loginCookie = [start.headers['set-cookie'] ?? []].flat()[0]?.split(';')[0] ?? '';
-  const code = s.identity.issueCode({ issuer: testIssuer, subject: 'sub-luis', ...claims });
+  const code = s.identity.issueCode({ issuer: testIssuer, emailVerified: true, ...account });
   const done = await s.app.inject({
     method: 'GET',
     url: `/api/auth/callback?code=${code}&state=${state}`,
@@ -320,8 +320,23 @@ describe('managing members', () => {
     const account = await s.send('DELETE', `/api/team/invitations/${s.ana.userId}`);
 
     expect(revoked.statusCode).toBe(204);
+    expect(s.team.identity.store).toEqual([]);
     expect(problem(again)).toEqual([404, 'not_found']);
     expect(problem(account)).toEqual([404, 'not_found']);
+  });
+
+  it('revokes although the provider is down, and leaves a warning without the address', async () => {
+    const s = await setup();
+    const userId = userIdOf(await s.invite());
+    s.team.identity.breakDown();
+
+    expect((await s.send('DELETE', `/api/team/invitations/${userId}`)).statusCode).toBe(204);
+
+    const warnings = s.logs
+      .map((line) => JSON.parse(line) as { level: number; msg: string; userId?: string })
+      .filter((entry) => entry.level === 40);
+    expect(warnings).toMatchObject([{ msg: 'Account left open at the identity provider', userId }]);
+    expect(s.logs.join('')).not.toContain('luis@itagui.gov.co');
   });
 
   it('changes a role, which applies to the next request of that user', async () => {
@@ -346,8 +361,26 @@ describe('managing members', () => {
       payload: { status: 'disabled' },
     });
 
-    expect(response.statusCode).toBe(204);
+    expect([response.statusCode, response.json()]).toEqual([200, { account: 'synced' }]);
     expect((await s.send('GET', '/api/me', { cookie: s.anaCookie })).statusCode).toBe(401);
+  });
+
+  it('ends the access although the provider is down, says so and completes it when repeated', async () => {
+    const s = await setup();
+    const account = s.team.identity.plant({ subject: 'ana', email: 'ana@itagui.gov.co' });
+    const disable = () =>
+      s.send('PUT', `/api/team/members/${s.ana.userId}/status`, {
+        payload: { status: 'disabled' },
+      });
+    s.team.identity.breakDown();
+
+    const failed = await disable();
+    expect([failed.statusCode, failed.json()]).toEqual([200, { account: 'failed' }]);
+    expect((await s.send('GET', '/api/me', { cookie: s.anaCookie })).statusCode).toBe(401);
+
+    s.team.identity.control.failing = [];
+    expect((await disable()).json()).toEqual({ account: 'synced' });
+    expect(account.enabled).toBe(false);
   });
 
   it('keeps one head of control', async () => {
@@ -395,12 +428,9 @@ describe('managing members', () => {
 describe('GET /api/auth/callback with an invitation', () => {
   it('accepts it, opens the session and shows the invited name', async () => {
     const s = await setup();
-    await s.invite();
+    const subject = s.team.subjectOf(userIdOf(await s.invite())) ?? '';
 
-    const { done, session } = await firstLogin(s, {
-      email: 'Luis@itagui.gov.co',
-      emailVerified: true,
-    });
+    const { done, session } = await firstLogin(s, { subject });
 
     expect(done.headers.location).toBe(`${publicOrigin}/home`);
     const me = await s.send('GET', '/api/me', { cookie: session ?? '' });
@@ -411,22 +441,20 @@ describe('GET /api/auth/callback with an invitation', () => {
 
   it.each([
     ['the email is not verified', { emailVerified: false }, 'email_not_verified', 0],
-    ['there is no invitation for it', { email: 'otra@itagui.gov.co' }, 'not_registered', 0],
+    ['the account is not the invited one', { subject: 'sub-otra' }, 'not_registered', 0],
     ['the invitation expired', {}, 'not_registered', 7],
-  ])('creates nothing when %s', async (_case, claims, loginError, age) => {
+  ])('lets nobody in when %s', async (_case, account, loginError, age) => {
     const s = await setup();
-    await s.invite();
+    const userId = userIdOf(await s.invite());
     s.team.clock.advanceMinutes(days(age));
-    const identities = s.team.platform.store.identities.length;
 
     const { done, session } = await firstLogin(s, {
-      email: 'luis@itagui.gov.co',
-      emailVerified: true,
-      ...claims,
+      subject: s.team.subjectOf(userId) ?? '',
+      ...account,
     });
 
     expect(done.headers.location).toBe(`${publicOrigin}/?login_error=${loginError}`);
     expect(session).toBeUndefined();
-    expect(s.team.platform.store.identities).toHaveLength(identities);
+    expect(s.team.userOf(userId)?.status).toBe('invited');
   });
 });

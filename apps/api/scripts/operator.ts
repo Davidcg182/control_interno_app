@@ -1,7 +1,13 @@
 import { parseArgs } from 'node:util';
 import { createDatabase, type Database } from '@app/database/client';
-import { composePlatform, type MailSetup, smtpMail } from '../src/composition-root.ts';
-import { loadMailConfig } from '../src/config.ts';
+import type { IdentityAccounts } from '@app/platform/application';
+import {
+  composePlatform,
+  identityAccountsOf,
+  type MailSetup,
+  smtpMail,
+} from '../src/composition-root.ts';
+import { loadIdentityAdminConfig, loadMailConfig } from '../src/config.ts';
 
 type Platform = ReturnType<typeof composePlatform>;
 interface Outcome {
@@ -34,7 +40,7 @@ async function invite(platform: Platform, email: string, name: string): Promise<
     lines: [
       `Operator ${userId} invited for seven days`,
       sent ? 'Email: sent' : 'Email: failed (the invitation is kept: repeat the command)',
-      'They get in the first time they sign in with that verified email.',
+      'Another email brings the link to create the password; with it they get in.',
     ],
   };
 }
@@ -42,13 +48,22 @@ async function invite(platform: Platform, email: string, name: string): Promise<
 async function disable(platform: Platform, email: string): Promise<Outcome> {
   const disabled = await platform.disableOperator({ email });
   if (!disabled.ok) return rejected(disabled.error);
-  return { exitCode: 0, lines: ['Operator disabled: their session ends on its next request'] };
+  const closed = disabled.value.account === 'synced';
+  return {
+    exitCode: closed ? 0 : 1,
+    lines: [
+      'Operator disabled: their session ends on its next request',
+      closed
+        ? 'Account: disabled at the identity provider'
+        : 'Account: still enabled at the identity provider (repeat the command)',
+    ],
+  };
 }
 
-// Exit codes: 0 done and emailed, 1 rejected by a rule or the email failed, 2 wrong arguments.
+// Exit codes: 0 done, 1 rejected by a rule or something outside failed (repeat it), 2 wrong arguments.
 export async function runOperator(
   argv: readonly string[],
-  deps: { db: Database; mail: MailSetup },
+  deps: { db: Database; mail: MailSetup; accounts: IdentityAccounts },
 ): Promise<Outcome> {
   const { values, positionals } = parseArgs({
     args: [...argv],
@@ -58,7 +73,7 @@ export async function runOperator(
   });
   const { email, name } = values;
   const [command] = positionals;
-  const platform = composePlatform(deps.db, deps.mail);
+  const platform = composePlatform(deps.db, deps.mail, deps.accounts);
   if (command === 'invite' && email && name) return invite(platform, email, name);
   if (command === 'disable' && email) return disable(platform, email);
   return usage;
@@ -68,9 +83,10 @@ if (import.meta.main) {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('Missing DATABASE_URL (see .env.example)');
   const mail = smtpMail(loadMailConfig(process.env));
+  const accounts = identityAccountsOf(loadIdentityAdminConfig(process.env));
   const { db, close } = createDatabase(url, { maxConnections: 1 });
   try {
-    const outcome = await runOperator(process.argv.slice(2), { db, mail });
+    const outcome = await runOperator(process.argv.slice(2), { db, mail, accounts });
     for (const line of outcome.lines) console.log(line);
     process.exitCode = outcome.exitCode;
   } finally {

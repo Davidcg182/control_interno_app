@@ -189,7 +189,7 @@ describe('inviteMember', () => {
 });
 
 describe('inviteMember email', () => {
-  it('emails the invitee where and how to sign up, and marks the delivery sent', async () => {
+  it('emails the invitee where to enter and that a link is coming, and marks the delivery sent', async () => {
     const { team, invite } = await setup();
     const userId = newId();
 
@@ -204,7 +204,8 @@ describe('inviteMember email', () => {
     expect(email?.text).toContain('Auditor');
     expect(email?.text).toContain('9 de diciembre de 2026');
     expect(email?.text).toContain('https://control-interno.test');
-    expect(email?.text).toContain('regístrate con este mismo correo (luis.perez@itagui.gov.co)');
+    expect(email?.text).toContain('Te llegará otro correo con un enlace para crear tu contraseña');
+    expect(email?.text).not.toContain('regístrate');
     expect(email?.text).not.toContain('Luis');
     expect(team.platform.store.emailDeliveries).toEqual([
       expect.objectContaining({ id: userId, kind: 'invitation', status: 'sent', userId }),
@@ -234,6 +235,8 @@ describe('inviteMember email', () => {
 
     expect(retried).toEqual({ ok: true, value: { userId, emailStatus: 'sent' } });
     expect(team.mailer.sent).toHaveLength(1);
+    expect(team.identity.activationsSent).toHaveLength(1);
+    expect(team.identity.store).toHaveLength(1);
   });
 
   it('sends on the retry the email that failed the first time', async () => {
@@ -247,5 +250,59 @@ describe('inviteMember email', () => {
 
     expect(retried).toEqual({ ok: true, value: { userId, emailStatus: 'sent' } });
     expect(team.mailer.sent).toHaveLength(1);
+  });
+
+  it('creates the account of the invitee and links it before they ever sign in', async () => {
+    const { team, invite } = await setup();
+    const userId = newId();
+
+    await invite({ userId });
+
+    const [account] = team.identity.store;
+    expect(account?.email).toBe('luis.perez@itagui.gov.co');
+    expect(team.subjectOf(userId)).toBe(account?.subject);
+    expect(team.identity.activationsSent).toEqual(['luis.perez@itagui.gov.co']);
+  });
+
+  it('tells who already has a password to enter with it', async () => {
+    const { team, invite } = await setup();
+    team.identity.plant({
+      email: 'luis.perez@itagui.gov.co',
+      emailVerified: true,
+      hasPassword: true,
+    });
+
+    await invite();
+
+    expect(team.mailer.sent[0]?.text).toContain('con tu contraseña de siempre');
+    expect(team.mailer.sent[0]?.text).not.toContain('enlace');
+    expect(team.identity.activationsSent).toEqual([]);
+  });
+
+  it('keeps the invitation without emailing when the provider is down, until it is retried', async () => {
+    const { team, invite } = await setup();
+    const userId = newId();
+    team.identity.breakDown();
+
+    const failed = await invite({ userId });
+
+    expect(failed).toEqual({ ok: true, value: { userId, emailStatus: 'failed' } });
+    expect(team.mailer.sent).toEqual([]);
+    expect(team.platform.store.emailDeliveries).toEqual([
+      expect.objectContaining({ status: 'failed', failureCode: 'identity_unavailable' }),
+    ]);
+    team.identity.control.failing = [];
+    expect(await invite({ userId })).toEqual({ ok: true, value: { userId, emailStatus: 'sent' } });
+    expect(team.identity.store).toHaveLength(1);
+  });
+
+  it('fails the delivery when the account with that email is of another person', async () => {
+    const { team, invite } = await setup();
+    team.identity.plant({ subject: 'jefe', email: 'luis.perez@itagui.gov.co' });
+
+    expect(await invite()).toMatchObject({ ok: true, value: { emailStatus: 'failed' } });
+
+    expect(team.platform.store.emailDeliveries[0]?.failureCode).toBe('account_conflict');
+    expect(team.mailer.sent).toEqual([]);
   });
 });

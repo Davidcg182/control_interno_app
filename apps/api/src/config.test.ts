@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { loadConfig, loadMailConfig, loadRegulationsConfig } from './config.ts';
+import {
+  loadConfig,
+  loadIdentityAdminConfig,
+  loadMailConfig,
+  loadRegulationsConfig,
+} from './config.ts';
 
 const valid = {
   DATABASE_URL: 'postgres://app_runtime:secret@127.0.0.1:5432/control_interno',
@@ -248,5 +253,86 @@ describe('loadMailConfig', () => {
 
     expect(message).toContain('SMTP_USER');
     expect(message).not.toContain('smtp-key-value');
+  });
+});
+
+describe('loadIdentityAdminConfig', () => {
+  const keycloak = {
+    OIDC_ISSUER_URL: 'http://localhost:8080/realms/control-interno',
+    IDENTITY_ADMIN_PROVIDER: 'keycloak',
+    IDENTITY_ADMIN_CLIENT_ID: 'control-interno-accounts',
+    IDENTITY_ADMIN_CLIENT_SECRET: 'service-secret-value',
+  };
+  const zitadel = {
+    ...keycloak,
+    OIDC_ISSUER_URL: 'https://control.example.zitadel.cloud',
+    IDENTITY_ADMIN_PROVIDER: 'zitadel',
+    IDENTITY_ADMIN_ORGANIZATION_ID: '69629026806489455',
+  };
+
+  it('reads the service account of Keycloak with a 5 s timeout by default', () => {
+    expect(loadIdentityAdminConfig(keycloak)).toEqual({
+      provider: 'keycloak',
+      issuer: 'http://localhost:8080/realms/control-interno',
+      clientId: 'control-interno-accounts',
+      clientSecret: 'service-secret-value',
+      timeoutMs: 5000,
+    });
+  });
+
+  it.each(['https://control.example.zitadel.cloud', 'https://control.example.zitadel.cloud/'])(
+    'reads ZITADEL with its organization, and %s as the exact issuer of its tokens',
+    (url) => {
+      const env = { ...zitadel, OIDC_ISSUER_URL: url, IDENTITY_ADMIN_TIMEOUT_MS: '2500' };
+
+      expect(loadIdentityAdminConfig(env)).toEqual({
+        provider: 'zitadel',
+        issuer: 'https://control.example.zitadel.cloud',
+        clientId: 'control-interno-accounts',
+        clientSecret: 'service-secret-value',
+        organizationId: '69629026806489455',
+        timeoutMs: 2500,
+      });
+    },
+  );
+
+  it.each([
+    [
+      'no provider',
+      { ...keycloak, IDENTITY_ADMIN_PROVIDER: undefined },
+      "IDENTITY_ADMIN_PROVIDER must be 'keycloak' or 'zitadel'",
+    ],
+    [
+      'an unknown provider',
+      { ...keycloak, IDENTITY_ADMIN_PROVIDER: 'auth0' },
+      "IDENTITY_ADMIN_PROVIDER must be 'keycloak' or 'zitadel'",
+    ],
+    [
+      'no client',
+      { ...keycloak, IDENTITY_ADMIN_CLIENT_ID: undefined },
+      'IDENTITY_ADMIN_CLIENT_ID is required',
+    ],
+    [
+      'no secret',
+      { ...keycloak, IDENTITY_ADMIN_CLIENT_SECRET: '' },
+      'IDENTITY_ADMIN_CLIENT_SECRET is required',
+    ],
+    [
+      'ZITADEL without its organization',
+      { ...zitadel, IDENTITY_ADMIN_ORGANIZATION_ID: undefined },
+      'IDENTITY_ADMIN_ORGANIZATION_ID is required',
+    ],
+    [
+      'an http provider outside this machine',
+      { ...zitadel, OIDC_ISSUER_URL: 'http://control.example.zitadel.cloud' },
+      'OIDC_ISSUER_URL must use https',
+    ],
+  ])('rejects %s without echoing the secret', (_case, env, problem) => {
+    expect(() => loadIdentityAdminConfig(env)).toThrow(problem);
+    expect(() => loadIdentityAdminConfig(env)).toThrow(
+      expect.objectContaining({
+        message: expect.not.stringContaining('service-secret-value') as string,
+      }),
+    );
   });
 });

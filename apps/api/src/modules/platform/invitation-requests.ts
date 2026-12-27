@@ -1,3 +1,5 @@
+import type { AccountSync } from '@app/platform/application';
+import type { FastifyRequest } from 'fastify';
 import { ProblemError } from '../../plugins/problem-details.ts';
 
 // What the routes that invite share, whether a head of control or the operator calls them.
@@ -8,3 +10,10 @@ export const emailAlreadyRegistered = (registeredSince: Date) =>
   new ProblemError(409, 'email_already_registered', 'This email is already registered', {
     registeredSince: registeredSince.toISOString(),
   });
+
+// The access already ended here: what is left is the account, which nobody can use in this app.
+export function warnOfOpenAccount(request: FastifyRequest, userId: string, account: AccountSync) {
+  if (account === 'failed') {
+    request.log.warn({ userId }, 'Account left open at the identity provider');
+  }
+}

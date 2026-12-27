@@ -19,27 +19,27 @@ async function setup() {
     roleId: team.roleIdOf(entityId, 'Auditor'),
   });
   if (!invited.ok) throw new Error(invited.error);
+  const subject = team.subjectOf(userId) ?? '';
   const accept = (overrides: Partial<Parameters<typeof acceptInvitation>[1]> = {}) =>
     acceptInvitation(team.deps, {
       issuer: testIssuer,
-      subject: 'sub-luis',
-      email: 'luis@itagui.gov.co',
+      subject,
       emailVerified: true,
       ...overrides,
     });
-  return { team, entityId, userId, accept };
+  return { team, entityId, userId, subject, accept };
 }
 
 describe('acceptInvitation', () => {
   it('activates the invited user with its role and records that they joined', async () => {
-    const { team, entityId, userId, accept } = await setup();
+    const { team, entityId, userId, subject, accept } = await setup();
 
-    const result = await accept({ email: ' Luis@Itagui.GOV.co ', correlationId: 'req-12345678' });
+    const result = await accept({ correlationId: 'req-12345678' });
 
     expect(result).toEqual({ ok: true, value: { userId, entityId } });
     const user = team.userOf(userId);
     expect(user && [user.status, user.invitationExpiresAt]).toEqual(['active', null]);
-    const actor = await resolveActor(team.deps, { issuer: testIssuer, subject: 'sub-luis' });
+    const actor = await resolveActor(team.deps, { issuer: testIssuer, subject });
     expect(actor.ok && actor.value.userId).toBe(userId);
     expect(actor.ok && actor.value.capabilities).toContain('audits:audit:create');
     expect(team.platform.store.activityEntries.at(-1)).toMatchObject({
@@ -53,10 +53,9 @@ describe('acceptInvitation', () => {
 
   it.each([
     ['the email is not verified', { emailVerified: false }, 'email_not_verified'],
-    ['the provider sends no email', { email: undefined }, 'email_not_verified'],
-    ['nobody invited the email', { email: 'otro@itagui.gov.co' }, 'no_invitation'],
-    ['the email is not an address', { email: 'luis' }, 'no_invitation'],
-    ['the identity already belongs to a user', { subject: 'jefe' }, 'identity_already_linked'],
+    ['the account is not the invited one', { subject: 'sub-impostor' }, 'no_invitation'],
+    ['another provider vouches for it', { issuer: 'https://otro.test' }, 'no_invitation'],
+    ['the account is of an active user', { subject: 'jefe' }, 'no_invitation'],
   ])('lets nobody in and changes nothing when %s', async (_case, input, error) => {
     const { team, userId, accept } = await setup();
     const identities = team.platform.store.identities.length;
@@ -81,9 +80,6 @@ describe('acceptInvitation', () => {
     const { accept } = await setup();
     await accept();
 
-    expect(await accept({ subject: 'sub-impostor' })).toEqual({
-      ok: false,
-      error: 'no_invitation',
-    });
+    expect(await accept()).toEqual({ ok: false, error: 'no_invitation' });
   });
 });

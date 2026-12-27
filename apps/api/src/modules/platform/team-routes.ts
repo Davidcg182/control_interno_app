@@ -10,6 +10,7 @@ import {
   changeMemberRoleRequestSchema,
   invitedMemberSchema,
   inviteMemberRequestSchema,
+  memberStatusChangeSchema,
   setMemberStatusRequestSchema,
   teamSchema,
 } from '@app/platform/contracts';
@@ -23,7 +24,11 @@ import {
 } from '../../idempotent-requests.ts';
 import { ProblemError } from '../../plugins/problem-details.ts';
 import { actorOf } from '../../plugins/session.ts';
-import { emailAlreadyRegistered, inviteRateLimit } from './invitation-requests.ts';
+import {
+  emailAlreadyRegistered,
+  inviteRateLimit,
+  warnOfOpenAccount,
+} from './invitation-requests.ts';
 
 export interface TeamRouteUseCases {
   claimIdempotencyKey: ClaimIdempotencyKey;
@@ -151,6 +156,7 @@ export const teamRoutes: FastifyPluginAsyncZod<{ team: TeamRouteUseCases }> = (a
         correlationId: request.id,
       });
       if (!revoked.ok) throw problemOf(revoked.error);
+      warnOfOpenAccount(request, request.params.userId, revoked.value.account);
       return reply.code(204).send();
     },
   );
@@ -177,9 +183,13 @@ export const teamRoutes: FastifyPluginAsyncZod<{ team: TeamRouteUseCases }> = (a
     '/api/team/members/:userId/status',
     {
       preValidation: app.requireCapability('platform:user:disable'),
-      schema: { params: userParams, body: setMemberStatusRequestSchema },
+      schema: {
+        params: userParams,
+        body: setMemberStatusRequestSchema,
+        response: { 200: memberStatusChangeSchema },
+      },
     },
-    async (request, reply) => {
+    async (request) => {
       const changed = await team.setMemberStatus({
         actor: actorOf(request),
         userId: request.params.userId,
@@ -187,7 +197,7 @@ export const teamRoutes: FastifyPluginAsyncZod<{ team: TeamRouteUseCases }> = (a
         correlationId: request.id,
       });
       if (!changed.ok) throw problemOf(changed.error);
-      return reply.code(204).send();
+      return changed.value;
     },
   );
 

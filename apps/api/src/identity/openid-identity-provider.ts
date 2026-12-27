@@ -101,7 +101,6 @@ export function createOpenIdIdentityProvider(options: OpenIdOptions): IdentityPr
       return {
         issuer: claims.iss,
         subject: claims.sub,
-        email: typeof source.email === 'string' ? source.email : undefined,
         emailVerified: source.email_verified === true,
         endProviderSession: () => endSessionOf(config, tokens.refresh_token),
       };

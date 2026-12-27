@@ -9,6 +9,7 @@ import {
   testCatalogs,
   testRoleTemplates,
 } from '../application/testing/catalogs.ts';
+import { createFakeIdentityAccounts } from '../application/testing/fake-identity-accounts.ts';
 import { createFakeMailer } from '../application/testing/fake-mailer.ts';
 import { plantOperator } from '../application/testing/operator-fixture.ts';
 import { testMailContext } from '../application/testing/team-fixture.ts';
@@ -46,6 +47,7 @@ async function plantInvitee() {
     identities: createPostgresIdentityDirectory(db),
     // Its own repository: the deliveries the invitation leaves are not the ones under test.
     emailDeliveries: createDrizzleEmailDeliveryRepository(db),
+    accounts: createFakeIdentityAccounts().accounts,
     mail: { mailer: createFakeMailer().mailer, ...testMailContext },
     invitations: createPostgresInvitationDirectory(db),
     activityLog: createDrizzleActivityLog(db),

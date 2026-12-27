@@ -78,6 +78,32 @@ describe('resendInvitation', () => {
     expect(await resend(userId)).toEqual({ ok: true, value: { userId, emailStatus: 'sent' } });
   });
 
+  it('completes the account that a down provider left out, without a second one', async () => {
+    const { team, invite, resend } = await setup();
+    team.identity.breakDown();
+    const userId = await invite();
+    team.identity.control.failing = [];
+
+    expect(await resend(userId)).toEqual({ ok: true, value: { userId, emailStatus: 'sent' } });
+
+    expect(team.identity.store).toHaveLength(1);
+    expect(team.subjectOf(userId)).toBe(team.identity.store[0]?.subject);
+    expect(team.mailer.sent).toHaveLength(1);
+  });
+
+  it('keeps the account of who set a password but let the invitation expire', async () => {
+    const { team, invite, resend } = await setup();
+    const userId = await invite();
+    const subject = team.subjectOf(userId) ?? '';
+    team.identity.activate(subject);
+    team.clock.advanceMinutes(days(8));
+
+    expect((await resend(userId)).ok).toBe(true);
+
+    expect(team.subjectOf(userId)).toBe(subject);
+    expect(team.mailer.sent[1]?.text).toContain('con tu contraseña de siempre');
+  });
+
   it('answers a retried request with the same email, without sending it twice', async () => {
     const { team, invite, resend } = await setup();
     const userId = await invite();

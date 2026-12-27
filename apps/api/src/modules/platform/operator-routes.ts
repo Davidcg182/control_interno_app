@@ -22,7 +22,11 @@ import {
 } from '../../idempotent-requests.ts';
 import { ProblemError } from '../../plugins/problem-details.ts';
 import { actorOf } from '../../plugins/session.ts';
-import { emailAlreadyRegistered, inviteRateLimit } from './invitation-requests.ts';
+import {
+  emailAlreadyRegistered,
+  inviteRateLimit,
+  warnOfOpenAccount,
+} from './invitation-requests.ts';
 
 export interface OperatorRouteUseCases {
   claimIdempotencyKey: ClaimIdempotencyKey;
@@ -188,6 +192,7 @@ export const operatorRoutes: FastifyPluginAsyncZod<{ operator: OperatorRouteUseC
         correlationId: request.id,
       });
       if (!revoked.ok) throw problemOf(revoked.error);
+      warnOfOpenAccount(request, request.params.userId, revoked.value.account);
       return reply.code(204).send();
     },
   );

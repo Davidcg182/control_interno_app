@@ -90,7 +90,7 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRoutesOptions> = (app, option
         return null;
       });
     if (!identity) return backHome(reply, 'failed');
-    const { issuer, subject, endProviderSession } = identity;
+    const { issuer, subject, emailVerified, endProviderSession } = identity;
     // Otherwise the next sign-in silently reuses the refused account and never asks for another.
     // Without a server side logout (ZITADEL), the browser goes through the provider's logout page.
     const refuse = async (loginError: RefusedLogin) => {
@@ -109,7 +109,12 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRoutesOptions> = (app, option
     let started = await signIn();
     if (!started.ok) {
       // An identity nobody knows may be an invited person signing in for the first time.
-      const accepted = await sessions.acceptInvitation({ ...identity, correlationId: request.id });
+      const accepted = await sessions.acceptInvitation({
+        issuer,
+        subject,
+        emailVerified,
+        correlationId: request.id,
+      });
       if (!accepted.ok) {
         const unverified = accepted.error === 'email_not_verified';
         return refuse(unverified ? 'email_not_verified' : 'not_registered');

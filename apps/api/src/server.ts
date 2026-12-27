@@ -12,17 +12,27 @@ import {
   composeRegulationRequests,
   composeRegulationSearch,
   composeReminders,
+  identityAccountsOf,
   noEmbeddingModel,
   smtpMail,
 } from './composition-root.ts';
-import { loadConfig, loadMailConfig, loadRegulationsConfig } from './config.ts';
+import {
+  loadConfig,
+  loadIdentityAdminConfig,
+  loadMailConfig,
+  loadRegulationsConfig,
+} from './config.ts';
 import { createOpenIdIdentityProvider } from './identity/openid-identity-provider.ts';
 
 const config = loadConfig(process.env);
 const mail = smtpMail(loadMailConfig(process.env));
 const regulationsConfig = loadRegulationsConfig(process.env);
 const { db, close } = createDatabase(config.databaseUrl);
-const platform = composePlatform(db, mail);
+const platform = composePlatform(
+  db,
+  mail,
+  identityAccountsOf(loadIdentityAdminConfig(process.env)),
+);
 const audits = composeAudits(
   db,
   platform,

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { emailTo, moduleNav, signIn, signUp } from './support';
+import { activate, emailTo, moduleNav, signIn, signInActivated } from './support';
 
 test('the head of control invites a person and revokes the invitation', async ({ page }) => {
   // A new address each run: an email can only be registered once in the platform.
@@ -69,7 +69,7 @@ test('a person nobody invited is told their account is not registered', async ({
   await expect(page.locator('#username')).toBeEditable();
 });
 
-test('an invited person signs up with that email, verifies it and gets in', async ({
+test('an invited person creates the password with the emailed link and gets in', async ({
   browser,
   request,
 }) => {
@@ -88,17 +88,18 @@ test('an invited person signs up with that email, verifies it and gets in', asyn
     await expect(head.getByRole('row').filter({ hasText: email })).toContainText('Correo enviado');
   });
 
-  await test.step('the email says where and with which address to sign up', async () => {
+  await test.step('the email says where to go and that another one brings the link', async () => {
     const text = await emailTo(request, email, /^Invitación a /);
 
     expect(text).toContain('http://localhost:5173');
     expect(text).toContain('Auxiliar');
-    expect(text).toContain(`regístrate con este mismo correo (${email})`);
+    expect(text).toContain('otro correo con un enlace para crear tu contraseña');
     expect(text).not.toContain(name);
   });
 
-  await test.step('she signs up, verifies her email and gets in', async () => {
-    await signUp(invitee, request, email);
+  await test.step('she creates her password, signs in and gets in', async () => {
+    await activate(invitee, request, email);
+    await signInActivated(invitee, email);
 
     await expect(invitee.getByText(name)).toBeVisible();
     await expect(moduleNav(invitee).getByRole('link')).toHaveText(['Auditorías']);
@@ -111,16 +112,12 @@ test('an invited person signs up with that email, verifies it and gets in', asyn
   });
 });
 
-test('a person nobody invited signs up, is refused and may try another account', async ({
-  page,
-  request,
-}) => {
-  await signUp(page, request, `e2e-nadie-${String(Date.now())}@control-interno.test`);
-
-  await expect(page.getByText('Tu cuenta no está registrada en ninguna entidad.')).toBeVisible();
-
+test('nobody can create an account on their own', async ({ page }) => {
+  await page.goto('/');
   await page.getByRole('link', { name: 'Iniciar sesión' }).click();
+
   await expect(page.locator('#username')).toBeEditable();
+  await expect(page.getByRole('link', { name: 'Register' })).toHaveCount(0);
 });
 
 test('signing in again asks for the password even while the provider session lives', async ({

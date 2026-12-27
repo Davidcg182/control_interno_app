@@ -2,6 +2,7 @@ import { auditListSchema, auditSchema } from '@app/audits/contracts';
 import { ownerPool, runtimeDatabase } from '@app/database/testing';
 import { newId } from '@app/kernel/id';
 import { operatorEntityId } from '@app/platform/application';
+import { createFakeIdentityAccounts } from '@app/platform/application/testing';
 import { actorSchema, teamSchema } from '@app/platform/contracts';
 import { testObjectStorage } from '@app/storage/testing';
 import type { LightMyRequestResponse } from 'fastify';
@@ -23,11 +24,12 @@ import {
 import { createFakeIdentityProvider } from './identity/testing/fake-identity-provider.ts';
 import { corpusPlanter } from './testing/plant-corpus.ts';
 
-const issuer = 'https://idp.test/realms/control-interno';
 const publicOrigin = 'https://control-interno.test';
 const { db, close } = runtimeDatabase();
+const accounts = createFakeIdentityAccounts();
+const { issuer } = accounts.accounts;
 const owner = ownerPool();
-const platform = composePlatform(db, noMail);
+const platform = composePlatform(db, noMail, accounts.accounts);
 const audits = composeAudits(
   db,
   platform,
@@ -99,10 +101,7 @@ const sessionCookieOf = (response: LightMyRequestResponse) =>
     .find((cookie) => cookie.startsWith('__Host-session='))
     ?.split(';')[0] ?? '';
 
-async function login(
-  subject: string,
-  claims: { email?: string; emailVerified?: boolean } = {},
-): Promise<string> {
+async function login(subject: string, claims: { emailVerified?: boolean } = {}): Promise<string> {
   const start = await app.inject({ method: 'GET', url: '/api/auth/login' });
   const state = new URL(String(start.headers.location)).searchParams.get('state') ?? '';
   const loginCookie = [start.headers['set-cookie'] ?? []].flat()[0]?.split(';')[0] ?? '';
@@ -187,7 +186,8 @@ describe('invitations over the real composition root', () => {
     });
     if (!tenant.ok) throw new Error(tenant.error);
 
-    const cookie = await login(newId(), { email, emailVerified: true });
+    const account = accounts.store.find((a) => a.email === email);
+    const cookie = await login(account?.subject ?? '', { emailVerified: true });
     const actor = actorSchema.parse((await me(cookie)).json());
     const team = await app.inject({ method: 'GET', url: '/api/team', headers: { cookie } });
     const { roles } = teamSchema.parse(team.json());

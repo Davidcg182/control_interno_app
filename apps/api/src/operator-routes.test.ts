@@ -31,7 +31,7 @@ async function setup() {
   const app = buildApp({
     config: { publicOrigin, cookieSecret: 's'.repeat(32), logLevel: 'info', trustProxy: false },
     identityProvider: createFakeIdentityProvider().provider,
-    ...inMemoryDeps(team.platform, team.clock.now, team.mailer.mailer).deps,
+    ...inMemoryDeps(team.platform, team.clock.now, team.mailer.mailer, team.identity.accounts).deps,
     logStream: new Writable({
       write(chunk: Buffer, _encoding, done) {
         logs.push(chunk.toString());
@@ -317,6 +317,16 @@ describe('the heads of an entity', () => {
 
     expect((await s.send('DELETE', url)).statusCode).toBe(204);
     expect(problem(await s.send('DELETE', url))).toEqual([404, 'not_found']);
+  });
+
+  it('revokes although the provider is down, and leaves a warning', async () => {
+    const s = await setup();
+    const userId = userIdOf(await s.inviteHead());
+    s.team.identity.breakDown();
+
+    expect((await s.send('DELETE', `${s.headsUrl()}/${userId}`)).statusCode).toBe(204);
+
+    expect(s.logs.join('')).toContain('Account left open at the identity provider');
   });
 
   it('answers the same 404 for an unknown entity, the internal one and another one', async () => {

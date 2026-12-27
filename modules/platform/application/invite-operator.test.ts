@@ -31,19 +31,16 @@ describe('inviteOperator', () => {
       status: 'invited',
     });
     expect(team.mailer.sent.map((email) => email.to)).toEqual(['olga@plataforma.test']);
+    expect(team.identity.activationsSent).toEqual(['olga@plataforma.test']);
     expect(team.actions()).toEqual([]);
   });
 
   it('lets the operator in at their first login, with the operator capabilities', async () => {
     const { team, invite } = setup();
     await invite();
-    const identity = { issuer: testIssuer, subject: 'sub-olga' };
+    const identity = { issuer: testIssuer, subject: team.identity.store[0]?.subject ?? '' };
 
-    await acceptInvitation(team.deps, {
-      ...identity,
-      email: 'olga@plataforma.test',
-      emailVerified: true,
-    });
+    await acceptInvitation(team.deps, { ...identity, emailVerified: true });
 
     const actor = await resolveActor(team.deps, identity);
     expect(actor.ok && [actor.value.entityId, actor.value.modules]).toEqual([

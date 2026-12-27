@@ -208,7 +208,9 @@ describe('team page', () => {
           new URL(request.url).pathname,
           request.method === 'PUT' ? await request.json() : null,
         ]);
-        return new HttpResponse(null, { status: 204 });
+        return request.method === 'PUT'
+          ? HttpResponse.json({ account: 'synced' })
+          : new HttpResponse(null, { status: 204 });
       }),
     );
     const { user } = renderApp();
@@ -219,6 +221,50 @@ describe('team page', () => {
       expect(sent).toEqual([[method, path, body]]);
     });
   });
+
+  it.each([
+    [
+      'Persona 4',
+      'Deshabilitar',
+      { status: 'disabled' },
+      'Esta persona ya no puede entrar a la plataforma, pero no pudimos desactivar su cuenta de acceso.',
+    ],
+    [
+      'Persona 7',
+      'Reactivar',
+      { status: 'active' },
+      'No pudimos reactivar su cuenta de acceso: todavía no podrá entrar.',
+    ],
+  ])(
+    'warns that the account of %s was left out and retries it',
+    async (name, action, body, text) => {
+      signedInWith(headCapabilities);
+      teamResponds();
+      const sent: unknown[] = [];
+      server.use(
+        http.put('/api/team/members/:userId/status', async ({ request, params }) => {
+          sent.push([params['userId'], await request.json()]);
+          return HttpResponse.json({ account: sent.length === 1 ? 'failed' : 'synced' });
+        }),
+      );
+      const { user } = renderApp();
+
+      await user.click((await rowOf(name)).getByRole('button', { name: action }));
+      const warning = within(await screen.findByRole('alert'));
+      expect(warning.getByText(name)).toBeTruthy();
+      expect(warning.getByText(text)).toBeTruthy();
+      await user.click(warning.getByRole('button', { name: 'Reintentar' }));
+
+      await vi.waitFor(() => {
+        expect(screen.queryByRole('alert')).toBeNull();
+      });
+      const userId = name === 'Persona 4' ? id(4) : id(7);
+      expect(sent).toEqual([
+        [userId, body],
+        [userId, body],
+      ]);
+    },
+  );
 
   it('tells whether each invitation email went out and offers to resend it', async () => {
     signedInWith(headCapabilities);

@@ -8,6 +8,7 @@ import {
   changeMemberRole,
   inviteMember,
   memberStateLabel,
+  type MemberStatusChange,
   resendInvitation,
   revokeInvitation,
   setMemberStatus,
@@ -145,15 +146,31 @@ type Member = TeamDto['members'][number];
 
 function Members({ team }: { team: TeamDto }) {
   const queryClient = useQueryClient();
+  // Also after a refusal: the table must show what is stored, not what was picked.
+  const onSettled = () => queryClient.invalidateQueries({ queryKey: teamQueryOptions.queryKey });
   const change = useMutation({
     mutationFn: (apply: () => Promise<unknown>) => apply(),
-    // Also after a refusal: the table must show what is stored, not what was picked.
-    onSettled: () => queryClient.invalidateQueries({ queryKey: teamQueryOptions.queryKey }),
+    onSettled,
   });
+  const statusChange = useMutation({
+    mutationFn: ({ member, status }: { member: Member; status: MemberStatusChange }) =>
+      setMemberStatus(member.userId, status),
+    onSettled,
+  });
+  const isPending = change.isPending || statusChange.isPending;
 
   return (
     <div className="flex flex-col gap-3">
       {change.isError && <TeamProblem error={change.error} />}
+      {statusChange.isError && <TeamProblem error={statusChange.error} />}
+      {statusChange.isSuccess && statusChange.data.account === 'failed' && (
+        <AccountLeftOut
+          {...statusChange.variables}
+          onRetry={() => {
+            statusChange.mutate(statusChange.variables);
+          }}
+        />
+      )}
       <table className="w-full text-left text-sm">
         <thead className="text-muted-foreground">
           <tr>
@@ -173,7 +190,7 @@ function Members({ team }: { team: TeamDto }) {
                 <MemberRole
                   member={member}
                   roles={team.roles}
-                  disabled={change.isPending}
+                  disabled={isPending}
                   onChange={(roleId) => {
                     change.mutate(() => changeMemberRole(member.userId, roleId));
                   }}
@@ -186,8 +203,11 @@ function Members({ team }: { team: TeamDto }) {
               <td className="py-2">
                 <MemberActions
                   member={member}
-                  disabled={change.isPending}
+                  disabled={isPending}
                   onAction={change.mutate}
+                  onStatus={(status) => {
+                    statusChange.mutate({ member, status });
+                  }}
                 />
               </td>
             </tr>
@@ -195,6 +215,34 @@ function Members({ team }: { team: TeamDto }) {
         </tbody>
       </table>
     </div>
+  );
+}
+
+const accountLeftOutTexts: Record<MemberStatusChange, string> = {
+  disabled:
+    'Esta persona ya no puede entrar a la plataforma, pero no pudimos desactivar su cuenta de acceso.',
+  active: 'No pudimos reactivar su cuenta de acceso: todavía no podrá entrar.',
+};
+
+function AccountLeftOut({
+  member,
+  status,
+  onRetry,
+}: {
+  member: Member;
+  status: MemberStatusChange;
+  onRetry: () => void;
+}) {
+  return (
+    <Alert variant="destructive">
+      <AlertTitle>{member.displayName}</AlertTitle>
+      <AlertDescription>
+        <p>{accountLeftOutTexts[status]}</p>
+        <Button variant="outline" size="sm" onClick={onRetry}>
+          Reintentar
+        </Button>
+      </AlertDescription>
+    </Alert>
   );
 }
 
@@ -242,10 +290,12 @@ function MemberActions({
   member,
   disabled,
   onAction,
+  onStatus,
 }: {
   member: Member;
   disabled: boolean;
   onAction: (apply: () => Promise<unknown>) => void;
+  onStatus: (status: MemberStatusChange) => void;
 }) {
   const { capabilities } = useActor();
   if (!member.manageable) return null;
@@ -253,10 +303,6 @@ function MemberActions({
   const invited = status === 'invited';
   const needed = invited ? 'platform:user:invite' : 'platform:user:disable';
   if (!capabilities.includes(needed)) return null;
-  const apply = () => {
-    if (invited) return revokeInvitation(userId);
-    return setMemberStatus(userId, status === 'active' ? 'disabled' : 'active');
-  };
   const label = status === 'active' ? 'Deshabilitar' : 'Reactivar';
   return (
     <div className="flex gap-2">
@@ -278,7 +324,8 @@ function MemberActions({
         size="sm"
         disabled={disabled}
         onClick={() => {
-          onAction(apply);
+          if (invited) onAction(() => revokeInvitation(userId));
+          else onStatus(status === 'active' ? 'disabled' : 'active');
         }}
       >
         {invited ? 'Anular invitación' : label}

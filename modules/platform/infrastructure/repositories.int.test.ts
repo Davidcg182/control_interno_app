@@ -133,6 +133,54 @@ describe('Drizzle repositories of platform', () => {
     expect(rows[0]).toEqual({ n: 2 });
   });
 
+  it('replaces the identity a user has with an issuer, and keeps the one of another', async () => {
+    const a = await plantEntity();
+    const other = valueOf(ExternalIdentity.create({ issuer: 'https://otro.test', subject: 'x' }));
+    valueOf(await users.linkIdentity(a.entityId, a.userId, other));
+    const next = identity();
+
+    expect(await users.replaceIdentity(a.entityId, a.userId, next)).toEqual({
+      ok: true,
+      value: undefined,
+    });
+
+    expect(await users.identityOf(a.entityId, a.userId, next.issuer)).toEqual(next);
+    expect(await users.identityOf(a.entityId, a.userId, other.issuer)).toEqual(other);
+  });
+
+  it('refuses an identity of another person and leaves both as they were', async () => {
+    const a = await plantEntity();
+    const b = await plantEntity();
+    const taken = identity();
+    const own = identity();
+    valueOf(await users.replaceIdentity(a.entityId, a.userId, taken));
+    valueOf(await users.replaceIdentity(b.entityId, b.userId, own));
+
+    expect(await users.replaceIdentity(b.entityId, b.userId, taken)).toEqual({
+      ok: false,
+      error: 'identity_already_linked',
+    });
+
+    expect(await users.identityOf(a.entityId, a.userId, taken.issuer)).toEqual(taken);
+    expect(await users.identityOf(b.entityId, b.userId, own.issuer)).toEqual(own);
+  });
+
+  it('neither reads nor replaces an identity from another entity', async () => {
+    const a = await plantEntity();
+    const b = await plantEntity();
+    const own = identity();
+    valueOf(await users.replaceIdentity(a.entityId, a.userId, own));
+
+    expect(await users.identityOf(b.entityId, a.userId, own.issuer)).toBeNull();
+    const attempt = await users.replaceIdentity(b.entityId, a.userId, identity()).then(
+      () => null,
+      (error: unknown) => error,
+    );
+
+    expect(pgErrorCode(attempt)).toBe('23503');
+    expect(await users.identityOf(a.entityId, a.userId, own.issuer)).toEqual(own);
+  });
+
   it('reports a role name already used in the entity', async () => {
     const a = await plantEntity();
     const twin = valueOf(

@@ -263,6 +263,9 @@ export const changeMemberRoleRequestSchema = z.object({ roleId: z.uuid() });
 
 export const setMemberStatusRequestSchema = z.object({ status: z.enum(['active', 'disabled']) });
 
+// 'failed': the change is done here, but the account at the identity provider did not follow it.
+export const memberStatusChangeSchema = z.object({ account: z.enum(['synced', 'failed']) });
+
 export const entityListSchema = z.object({
   entities: z.array(
     z.object({

@@ -27,12 +27,13 @@ async function setup() {
 }
 
 describe('revokeHeadInvitation', () => {
-  it('removes the pending invitation, frees its email and records it', async () => {
+  it('removes the pending invitation, frees its email, removes its account and records it', async () => {
     const { team, operator, invitedId, revoke } = await setup();
 
-    expect(await revoke({ correlationId: 'req-0123456789' })).toEqual(ok(undefined));
+    expect(await revoke({ correlationId: 'req-0123456789' })).toEqual(ok({ account: 'synced' }));
 
     expect(team.userOf(invitedId)).toBeUndefined();
+    expect(team.identity.store).toEqual([]);
     expect(await team.platform.invitations.registeredSince('marta@itagui.gov.co')).toBeNull();
     expect(team.platform.store.activityEntries.at(-1)).toMatchObject({
       entityId: operatorEntityId,
@@ -80,5 +81,13 @@ describe('revokeHeadInvitation', () => {
     const { head, revoke } = await setup();
 
     expect(await revoke({ actor: head })).toEqual(err('forbidden'));
+  });
+
+  it('revokes all the same when the provider is down, and says so', async () => {
+    const { team, invitedId, revoke } = await setup();
+    team.identity.breakDown();
+
+    expect(await revoke()).toEqual(ok({ account: 'failed' }));
+    expect(team.userOf(invitedId)).toBeUndefined();
   });
 });

@@ -5,9 +5,9 @@ import type { InvitationDirectory } from '../application/index.ts';
 // Runs without entity context on purpose: the SECURITY DEFINER functions are the only way in.
 export function createPostgresInvitationDirectory(db: Database): InvitationDirectory {
   return {
-    findPending: async (email) => {
+    findPending: async ({ issuer, subject }) => {
       const [row] = await db.execute<{ user_id: string; entity_id: string }>(
-        sql`select user_id, entity_id from find_pending_invitation(${email})`,
+        sql`select user_id, entity_id from find_pending_invitation(${issuer}, ${subject})`,
         'objects',
       );
       return row ? { userId: row.user_id, entityId: row.entity_id } : null;

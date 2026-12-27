@@ -18,10 +18,20 @@ const calendarDate = (day: string) => longDate('UTC').format(new Date(`${day}T12
 // the message, so an invitation cannot be turned into phishing.
 export function invitationEmail(
   context: MailContext,
-  input: { to: string; entityName: string; roleName: string; expiresAt: Date },
+  input: {
+    to: string;
+    entityName: string;
+    roleName: string;
+    expiresAt: Date;
+    activation: 'sent' | 'already_activated';
+  },
 ): OutgoingEmail {
   const { productName, appUrl, timeZone } = context;
-  const { to, entityName, roleName, expiresAt } = input;
+  const { to, entityName, roleName, expiresAt, activation } = input;
+  const howToEnter =
+    activation === 'sent'
+      ? `Te llegará otro correo con un enlace para crear tu contraseña; después entra en ${appUrl} con este mismo correo.`
+      : `Entra en ${appUrl} con tu contraseña de siempre.`;
   return {
     to,
     subject: `Invitación a ${productName}`,
@@ -30,7 +40,7 @@ export function invitationEmail(
       '',
       `${entityName} te invitó a ${productName} con el rol ${roleName}.`,
       '',
-      `Para entrar, abre ${appUrl} y elige "Iniciar sesión". Si aún no tienes cuenta, regístrate con este mismo correo (${to}) y confírmalo: con otro correo la plataforma no te reconocerá.`,
+      howToEnter,
       '',
       `La invitación vence el ${longDate(timeZone).format(expiresAt)}.`,
       '',

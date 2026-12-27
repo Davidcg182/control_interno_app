@@ -113,6 +113,7 @@ invitado) y con la API real; en la beta, ZITADEL Cloud y Brevo (ver "Queda abier
 - Con el despliegue: cómo informa ZITADEL el segundo factor (`amr`); ver `000-D0-6-seguridad-base.md`.
 - Registro abierto: un tercero puede gastar cupo de ZITADEL (100 usuarios activos al día) y de Brevo
   (300 correos al día); el límite de solicitudes de la API no lo frena (ese registro no pasa por ella).
-  Pasa a F0-19: la app crea la cuenta en el proveedor al invitar y se cierra el registro público.
+  **Resuelto en F0-19** (`024-F0-19-registro-cerrado.md`): la app crea la cuenta al invitar y el registro
+  público se cierra.
 - Qué exporta ZITADEL si hay que cambiar de proveedor; elegir correo por entidad cuando existan
   suscripciones.

@@ -5,6 +5,7 @@ import { provisionEntity } from '../provision-entity.ts';
 import { registerUser } from '../register-user.ts';
 import { resolveActor } from '../resolve-actor.ts';
 import { operatorTemplate, testCatalogs, testRoleTemplates } from './catalogs.ts';
+import { createFakeIdentityAccounts } from './fake-identity-accounts.ts';
 import { createFakeMailer } from './fake-mailer.ts';
 import { createInMemoryPlatform } from './in-memory-platform.ts';
 import { plantOperator } from './operator-fixture.ts';
@@ -26,8 +27,10 @@ export function createTeamFixture() {
   const clock = fakeClock();
   const platform = createInMemoryPlatform({ now: clock.now });
   const mailer = createFakeMailer();
+  const identity = createFakeIdentityAccounts();
   const deps = {
     ...platform,
+    accounts: identity.accounts,
     mail: { mailer: mailer.mailer, ...testMailContext },
     catalogs: testCatalogs,
     defaultRoles: testRoleTemplates,
@@ -75,11 +78,14 @@ export function createTeamFixture() {
   };
 
   const userOf = (userId: string) => platform.store.users.find((u) => u.id === userId);
+  const subjectOf = (userId: string) =>
+    platform.store.identities.find((i) => i.userId === userId)?.subject;
   const actions = () => platform.store.activityEntries.map((entry) => entry.action);
 
   return {
     platform,
     mailer,
+    identity,
     clock,
     deps,
     plantTeamEntity,
@@ -88,6 +94,7 @@ export function createTeamFixture() {
     plantOperator: () => plantOperator(deps, 'operador'),
     roleIdOf,
     userOf,
+    subjectOf,
     actions,
   };
 }

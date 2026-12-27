@@ -237,7 +237,7 @@ describe('GET /api/auth/callback', () => {
   ])('ends the provider session of an account that is %s', async (_case, emailVerified, error) => {
     const s = await setup();
     const { response, state } = await beginLogin(s);
-    const identity = { issuer: testIssuer, subject: 'sub-unknown', email: 'x@entidad.gov.co' };
+    const identity = { issuer: testIssuer, subject: 'sub-unknown' };
     const code = s.identity.issueCode({ ...identity, emailVerified });
 
     const done = await callback(

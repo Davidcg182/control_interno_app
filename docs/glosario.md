@@ -36,7 +36,7 @@ Los valores de enumeraciones van en `snake_case`; los tipos y clases en `PascalC
 | Crear / deshabilitar un operador | `inviteOperator`, `disableOperator`, `ensureOperatorEntity` | Solo por comando (`pnpm operator:invite`, `pnpm operator:disable`) |
 | Lista de entidades | `EntityDirectory`, `EntityOverview`, `EntityHead`; función `list_entity_ids` | Puerto que cruza entidades: la función solo devuelve ids (las 200 más recientes) y cada entidad se lee con su RLS |
 | Ver el equipo, cambiar rol y estado | `listTeam`, `changeMemberRole`, `setMemberStatus`, `listActiveMembers` | |
-| Invitaciones sin contexto de entidad | `InvitationDirectory`: `find_pending_invitation`, `release_expired_invitation`, `email_registered_since` | Puerto y funciones `SECURITY DEFINER`; igualdad exacta por correo |
+| Invitaciones sin contexto de entidad | `InvitationDirectory`: `find_pending_invitation`, `release_expired_invitation`, `email_registered_since` | Puerto y funciones `SECURITY DEFINER`; igualdad exacta: la pendiente, por (emisor, sujeto); las otras dos, por correo |
 | Emisor / sujeto de la identidad externa | `issuer`, `subject` | La pareja es única en toda la base |
 | Catálogo de capacidades de un módulo | `ModuleCatalog` | Lo publica cada módulo en `contracts` (`auditsCatalog`) |
 | Quién actúa en la solicitud | `Actor` | Usuario + entidad + capacidades + módulos visibles |
@@ -98,15 +98,19 @@ Los valores de enumeraciones van en `snake_case`; los tipos y clases en `PascalC
 | Iniciar / reanudar / cerrar sesión | `startSession`, `resumeSession`, `endSession` | Casos de uso; reanudar = token de la cookie → `Actor` |
 | Depurar sesiones vencidas | `purgeExpiredSessions` | Caso de uso del trabajo programado (`pnpm sessions:purge`) |
 | Proveedor de identidad | `IdentityProvider` | Puerto de `apps/api` (OIDC); adaptador con `openid-client` |
+| Cuentas en el proveedor de identidad | `IdentityAccounts` (`find`, `create`, `sendActivation`, `setEnabled`, `remove`), `IdentityAccount` | Puerto de `platform`; adaptadores de Keycloak (desarrollo) y ZITADEL (beta). Solo recibe el correo |
+| Asegurar / cerrar / reabrir una cuenta | `ensureAccount`, `closeAccount`, `reopenAccount` | Al invitar; al anular o deshabilitar; al reactivar. El resultado de las dos últimas es `AccountSync`: `synced` o `failed` |
+| Enlace de activación | `sendActivation`: `sent`, `already_activated` | Correo del proveedor para crear la contraseña; `already_activated` si la persona ya tiene una y su correo verificado |
+| Fallas de la cuenta | `identity_unavailable`, `account_conflict` | El proveedor no respondió bien; la cuenta de ese correo es de otra persona. Con las de `Mailer` forman `DeliveryFailure` |
 | Transacción de inicio de sesión | `LoginTransaction` | `state`, `nonce`, verificador PKCE y `returnTo`, en una cookie firmada de 10 min |
-| Invitación | `Invitation` (un `User` con estado `invited` e `invitationExpiresAt`) | Nombre + correo + rol; vence a los 7 días y se vincula a (emisor, sujeto) en el primer inicio de sesión con el correo verificado |
+| Invitación | `Invitation` (un `User` con estado `invited` e `invitationExpiresAt`) | Nombre + correo + rol; vence a los 7 días. Su cuenta se crea y se vincula a (emisor, sujeto) al enviarla; el primer inicio de sesión se reconoce por esa pareja y exige el correo verificado |
 | Nombre del producto | `productName` | Constante de `@app/platform/contracts`; la usan la web y los correos |
 | Enviar correo | `Mailer` (`send`), errores `mail_unavailable`, `mail_rejected` | Puerto; un adaptador SMTP (`smtp-mailer.ts`): Mailpit en desarrollo, Brevo en la beta |
 | Envío de correo | `EmailDelivery` (tabla `email_deliveries`) | Estado de un correo, sin dirección ni texto. Uno por invitación enviada o por aviso de un recordatorio |
 | Tipo de envío | `EmailKind`: `invitation`, `reminder` | Enum `email_kind` |
 | Estado del envío | `EmailStatus`: `pending`, `sent`, `failed`, `expired` | Enum `email_status`. `expired`: un reenvío lo reemplazó. En la API, `emailStatus` |
 | Reclamar / cerrar un envío | `EmailDeliveryRepository` (`claim`, `settle`) | Reclamar evita mandar dos veces el mismo correo; un `failed` o un `pending` de más de 10 min se reclaman otra vez |
-| Entregar una invitación | `deliverInvitation` | Reclama, envía y cierra el envío de una invitación; su fallo no deshace la invitación |
+| Entregar una invitación | `deliverInvitation` | Reclama, asegura la cuenta en el proveedor, envía y cierra el envío de una invitación; su fallo no deshace la invitación |
 | Reenviar una invitación | `resendInvitation`, `resendHeadInvitation`; error `resend_too_soon`; evento `platform:invitation:resent` | Renueva los 7 días y deja `expired` el envío anterior; no antes de 60 s (`resendCooldownSeconds`) de un envío no fallido |
 | Renovar una invitación | `TeamChange` `renew` | Nuevo vencimiento de un `User` `invited` |
 | Cola de avisos por correo | `ReminderMailQueue` (`listDue`), función `list_due_reminders` | Cruza entidades: solo devuelve (entidad, recordatorio) con aviso de usuarios activos |

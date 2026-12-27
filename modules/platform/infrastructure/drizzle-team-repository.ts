@@ -3,8 +3,7 @@ import { err, ok } from '@app/kernel/result';
 import { and, asc, eq, gt, sql } from 'drizzle-orm';
 import type { TeamChange, TeamMember, TeamRepository } from '../application/index.ts';
 import { insertUser } from './user-rows.ts';
-import { insertIdentity, unlessAlreadyLinked } from './drizzle-user-repository.ts';
-import { userRoles, users } from './platform.schema.ts';
+import { externalIdentities, userRoles, users } from './platform.schema.ts';
 import { isUniqueViolation } from './postgres-errors.ts';
 
 const membersOf = (tx: EntityTransaction, entityId: string): Promise<TeamMember[]> =>
@@ -47,6 +46,14 @@ async function apply(tx: EntityTransaction, entityId: string, change: TeamChange
     await tx
       .delete(userRoles)
       .where(and(eq(userRoles.entityId, entityId), eq(userRoles.userId, change.userId)));
+    await tx
+      .delete(externalIdentities)
+      .where(
+        and(
+          eq(externalIdentities.entityId, entityId),
+          eq(externalIdentities.userId, change.userId),
+        ),
+      );
     await tx.delete(users).where(theUser(entityId, change.userId));
   }
 }
@@ -68,26 +75,21 @@ export function createDrizzleTeamRepository(db: Database): TeamRepository {
         throw error;
       }
     },
-    activate: async (entityId, userId, identity) => {
-      const activated = await unlessAlreadyLinked(() =>
-        withEntityContext(db, entityId, async (tx) => {
-          const rows = await tx
-            .update(users)
-            .set({ status: 'active', invitationExpiresAt: null })
-            .where(
-              and(
-                theUser(entityId, userId),
-                eq(users.status, 'invited'),
-                gt(users.invitationExpiresAt, sql`now()`),
-              ),
-            )
-            .returning({ id: users.id });
-          if (rows.length > 0) await insertIdentity(tx, entityId, userId, identity);
-          return rows.length > 0;
-        }),
+    activate: async (entityId, userId) => {
+      const activated = await withEntityContext(db, entityId, (tx) =>
+        tx
+          .update(users)
+          .set({ status: 'active', invitationExpiresAt: null })
+          .where(
+            and(
+              theUser(entityId, userId),
+              eq(users.status, 'invited'),
+              gt(users.invitationExpiresAt, sql`now()`),
+            ),
+          )
+          .returning({ id: users.id }),
       );
-      if (!activated.ok) return activated;
-      return activated.value ? ok(undefined) : err('not_pending');
+      return activated.length > 0 ? ok(undefined) : err('not_pending');
     },
   };
 }

@@ -28,6 +28,7 @@ import {
   listFormTemplates,
   listReminderNotices,
   listTeam,
+  type IdentityAccounts,
   type Mailer,
   recordActivity,
   registerFormTemplateVersion,
@@ -41,6 +42,7 @@ import {
   startSession,
 } from '@app/platform/application';
 import {
+  createFakeIdentityAccounts,
   createFakeMailer,
   createInMemoryFormTemplates,
   type InMemoryPlatform,
@@ -83,6 +85,7 @@ export function inMemoryDeps(
   platform: InMemoryPlatform,
   now: () => Date,
   mailer: Mailer = createFakeMailer().mailer,
+  accounts: IdentityAccounts = createFakeIdentityAccounts().accounts,
 ) {
   const sessionDeps = { ...platform, catalogs: testCatalogs, now };
   const accessPolicy: AccessPolicy = {
@@ -136,6 +139,7 @@ export function inMemoryDeps(
     ...platform,
     catalogs: testCatalogs,
     policy: accessPolicy,
+    accounts,
     mail: { mailer, ...testMailContext },
     now,
   };

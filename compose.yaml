@@ -19,7 +19,7 @@ services:
 
   # Development and tests only (the beta uses ZITADEL Cloud). The realm is imported on start when
   # it does not exist yet; its secrets come from .env, never from the versioned JSON. To reimport
-  # it: docker compose rm -sf keycloak && pnpm dev:up (drops accounts created by hand).
+  # it: docker compose rm -sf keycloak && pnpm dev:up (drops the accounts of invited people).
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.2
     command: ['start-dev', '--import-realm']
@@ -28,6 +28,7 @@ services:
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set KEYCLOAK_ADMIN_PASSWORD in .env}
       KC_HEALTH_ENABLED: 'true'
       OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:?set OIDC_CLIENT_SECRET in .env}
+      IDENTITY_ADMIN_CLIENT_SECRET: ${IDENTITY_ADMIN_CLIENT_SECRET:?set IDENTITY_ADMIN_CLIENT_SECRET in .env}
       KEYCLOAK_AUDITOR_PASSWORD: ${KEYCLOAK_AUDITOR_PASSWORD:?set KEYCLOAK_AUDITOR_PASSWORD in .env}
     ports:
       - '127.0.0.1:8080:8080'

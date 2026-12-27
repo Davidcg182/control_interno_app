@@ -1,13 +1,18 @@
 import { ownerPool, runtimeDatabase } from '@app/database/testing';
 import { newId } from '@app/kernel/id';
 import { operatorEntityId } from '@app/platform/application';
-import { createFakeMailer, testMailContext } from '@app/platform/application/testing';
+import {
+  createFakeIdentityAccounts,
+  createFakeMailer,
+  testMailContext,
+} from '@app/platform/application/testing';
 import { afterAll, describe, expect, it } from 'vitest';
 import { runOperator } from './operator.ts';
 
 const { db, close } = runtimeDatabase();
 const owner = ownerPool();
 const fake = createFakeMailer();
+const identity = createFakeIdentityAccounts();
 const mail = { mailer: fake.mailer, appUrl: testMailContext.appUrl };
 
 afterAll(async () => {
@@ -15,7 +20,7 @@ afterAll(async () => {
   await owner.end();
 });
 
-const run = (...argv: string[]) => runOperator(argv, { db, mail });
+const run = (...argv: string[]) => runOperator(argv, { db, mail, accounts: identity.accounts });
 const freshEmail = () => `operador-${newId()}@plataforma.test`;
 const invite = (email: string) => run('invite', '--email', email, '--name', 'Olga Operadora');
 
@@ -76,9 +81,29 @@ describe('pnpm operator:disable', () => {
     expect((await run('disable', '--email', email)).exitCode).toBe(0);
 
     expect(await usersOf(email)).toMatchObject([{ status: 'disabled' }]);
+    expect(identity.store.find((a) => a.email === email)?.enabled).toBe(false);
     const again = await invite(email);
     expect(again.exitCode).toBe(1);
     expect(again.lines[0]).toMatch(/^Rejected: email_already_registered \(since \d{4}-/);
+  });
+
+  it('exits 1 when the provider is down, with the operator disabled, until it is repeated', async () => {
+    const email = freshEmail();
+    await invite(email);
+    identity.breakDown();
+    const failed = await run('disable', '--email', email);
+    identity.control.failing = [];
+
+    expect(failed).toEqual({
+      exitCode: 1,
+      lines: [
+        'Operator disabled: their session ends on its next request',
+        'Account: still enabled at the identity provider (repeat the command)',
+      ],
+    });
+    expect(await usersOf(email)).toMatchObject([{ status: 'disabled' }]);
+    expect((await run('disable', '--email', email)).exitCode).toBe(0);
+    expect(identity.store.find((a) => a.email === email)?.enabled).toBe(false);
   });
 
   it('rejects an email that is not an operator', async () => {

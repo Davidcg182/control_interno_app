@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
 import { inviteMember, provisionEntity, registerUser, resolveActor } from '../application/index.ts';
 import { testCatalogs, testRoleTemplates } from '../application/testing/catalogs.ts';
+import { createFakeIdentityAccounts } from '../application/testing/fake-identity-accounts.ts';
 import { createFakeMailer } from '../application/testing/fake-mailer.ts';
 import { testMailContext } from '../application/testing/team-fixture.ts';
 import { createDrizzleActivityLog } from './drizzle-activity-log.ts';
@@ -29,6 +30,7 @@ const deps = {
   invitations: createPostgresInvitationDirectory(db),
   activityLog: createDrizzleActivityLog(db),
   emailDeliveries: createDrizzleEmailDeliveryRepository(db),
+  accounts: createFakeIdentityAccounts().accounts,
   mail: { mailer: createFakeMailer().mailer, ...testMailContext },
   catalogs: testCatalogs,
   defaultRoles: testRoleTemplates,
