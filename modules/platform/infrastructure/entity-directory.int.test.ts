@@ -81,11 +81,20 @@ describe('PostgresEntityDirectory', () => {
 
     const own = listed.filter((e) => [a.entityId, b.entityId].includes(e.entityId));
     expect(own).toEqual([
-      { entityId: b.entityId, name: 'Alcaldía B', createdAt: expect.any(Date) as Date, heads: [] },
+      {
+        entityId: b.entityId,
+        name: 'Alcaldía B',
+        createdAt: expect.any(Date) as Date,
+        status: 'active',
+        deactivation: null,
+        heads: [],
+      },
       {
         entityId: a.entityId,
         name: 'Alcaldía A',
         createdAt: expect.any(Date) as Date,
+        status: 'active',
+        deactivation: null,
         heads: [
           {
             userId: head.userId,
@@ -120,6 +129,24 @@ describe('PostgresEntityDirectory', () => {
     const own = (await directory.list(headCapability)).find((e) => e.entityId === a.entityId);
 
     expect(own?.heads.map((h) => h.emailStatus)).toEqual(['pending']);
+  });
+
+  it('shows since when an entity is deactivated, with the last note, and nothing once it is back', async () => {
+    const { entityId } = await plantEntity('Alcaldía');
+    const set = (status: 'active' | 'deactivated', note: string | null) =>
+      deps.entities.setStatus({ id: newId(), entityId, status, note, changedByUserId: newId() });
+    const own = async () =>
+      (await directory.list(headCapability)).find((e) => e.entityId === entityId);
+    await set('deactivated', 'Primera');
+    await set('active', null);
+
+    expect(await own()).toMatchObject({ status: 'active', deactivation: null });
+
+    const last = await set('deactivated', 'Falta de pago');
+    expect(await own()).toMatchObject({
+      status: 'deactivated',
+      deactivation: { at: last?.changedAt, note: 'Falta de pago' },
+    });
   });
 
   it('leaves the tables closed without an entity context', async () => {

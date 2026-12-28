@@ -1,3 +1,4 @@
+import { err, ok, type Result } from '@app/kernel/result';
 import { operatorEntityId } from '../domain/operator.ts';
 import { adminCapability } from '../domain/team.ts';
 import type { Actor } from './actor.ts';
@@ -15,6 +16,16 @@ export const isOperableEntity = async (
   deps: { entities: EntityRepository },
   entityId: string,
 ): Promise<boolean> => entityId !== operatorEntityId && (await deps.entities.exists(entityId));
+
+// Where the operator may still send invitations.
+export const checkOpenEntity = async (
+  deps: { entities: EntityRepository },
+  entityId: string,
+): Promise<Result<void, 'unknown_entity' | 'entity_deactivated'>> => {
+  const status = entityId === operatorEntityId ? null : await deps.entities.statusOf(entityId);
+  if (!status) return err('unknown_entity');
+  return status === 'active' ? ok(undefined) : err('entity_deactivated');
+};
 
 // All the operator may touch of an entity's people.
 export const pendingHeadIn = (
@@ -35,6 +46,8 @@ export const recordOperatorActivity = (
   input: {
     id: string;
     actor: Actor;
+    // Another operator may complete the entry of who made the change.
+    recordedBy?: string;
     action: `operator:${string}`;
     subject: { type: 'entity' | 'user'; id: string };
     correlationId?: string | undefined;
@@ -44,7 +57,7 @@ export const recordOperatorActivity = (
   return recordActivity(deps, {
     id,
     entityId: actor.entityId,
-    recordedBy: actor.userId,
+    recordedBy: input.recordedBy ?? actor.userId,
     origin: 'user',
     action,
     subject,

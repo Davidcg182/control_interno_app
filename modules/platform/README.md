@@ -9,7 +9,7 @@ porqué: `docs/diseno/003-F0-03-plataforma-roles-capacidades.md`.
 |---|---|
 | `domain/` | `Capability` (formato y comodines de CASL prohibidos), `Entity`, `User` (`UserStatus`), `EmailAddress`, la invitación (`invitationExpiry`, `isInvitationLive`), el envío de correo (`email-delivery.ts`: `EmailStatus`, `canResend`, `isStaleClaim`), las reglas del equipo (`team.ts`: `canGrant`, `checkAdminLimits`), el operador (`operator.ts`: `operatorEntityId`, `isCapabilityAllowedIn`), `ExternalIdentity`, `Role` (valida contra los catálogos), `RoleAssignment`, `ModuleCatalog`, `Session` (`sessionPolicy`), `ActivityLogEntry`, `IdempotencyKey`, `FormSchema`, `FormTemplateVersion`, `matchDesignToSchema`, `Reminder` (`noticeFor`) y fechas de calendario (`calendar-date.ts`: `isCalendarDate`, `addDays`, `compareDates`) |
 | `application/` | Puertos (`ports.ts`, `access-policy.ts`), `Actor` y un caso de uso por archivo. `testing/` (publicado como `@app/platform/application/testing`) tiene el falso en memoria, que respeta la entidad como el RLS, ayudas para sesiones (`fakeClock`, `plantActiveUser`), `plantOperator` (sirve también sobre Postgres) y el correo falso (`createFakeMailer`, `testMailContext`) y las cuentas falsas (`createFakeIdentityAccounts`). `testing/identity-accounts-contract.ts` es la prueba de contrato de `IdentityAccounts`: corre contra el falso y contra los dos adaptadores. `testing/activity-log-contract.ts` es la prueba de contrato del puerto `ActivityLog`, y `testing/reminder-subjects-contract.ts` la de `ReminderSubjects` (con su falso, `createFakeReminderSubjects`) |
-| `infrastructure/` | `platform.schema.ts` (trece tablas), `smtp-mailer.ts` (el único adaptador de `Mailer`), `drizzle-email-delivery-repository.ts`, `postgres-reminder-mail-queue.ts`, `drizzle-team-repository.ts`, `postgres-invitation-directory.ts`, `postgres-entity-directory.ts`, `drizzle-reminder-repository.ts`, repositorios Drizzle, `drizzle-session-store.ts`, `drizzle-activity-log.ts`, `drizzle-idempotency-key-store.ts`, `postgres-identity-directory.ts`, `keycloak-identity-accounts.ts` y `zitadel-identity-accounts.ts` (los adaptadores de `IdentityAccounts`, sobre `identity-admin-client.ts`), `casl-access-policy.ts` y los adaptadores de plantillas sobre `@app/documents` y `@app/storage` |
+| `infrastructure/` | `platform.schema.ts` (catorce tablas), `smtp-mailer.ts` (el único adaptador de `Mailer`), `drizzle-email-delivery-repository.ts`, `postgres-reminder-mail-queue.ts`, `drizzle-team-repository.ts`, `postgres-invitation-directory.ts`, `postgres-entity-directory.ts`, `drizzle-reminder-repository.ts`, repositorios Drizzle, `drizzle-session-store.ts`, `drizzle-activity-log.ts`, `drizzle-idempotency-key-store.ts`, `postgres-identity-directory.ts`, `keycloak-identity-accounts.ts` y `zitadel-identity-accounts.ts` (los adaptadores de `IdentityAccounts`, sobre `identity-admin-client.ts`), `casl-access-policy.ts` y los adaptadores de plantillas sobre `@app/documents` y `@app/storage` |
 | `contracts/` | `platformCatalog`, `operatorCatalog`, los esquemas del equipo (`teamSchema`, `inviteMemberRequestSchema`…) y del operador (`entityListSchema`, `inviteEntityRequestSchema`…), `actorSchema` (Zod) y `ActorDto` inferido de él, `logoutResponseSchema`, `idempotencyKeyHeader` (`'idempotency-key'`), los de los formatos (`formTemplateListSchema`, `inspectedFormDesignSchema`…) y los de recordatorios (`reminderSubjectParamsSchema`, `scheduleReminderRequestSchema`, `reminderSchema`, `reminderNoticeListSchema`) |
 
 `application/` no importa paquetes npm (regla `application-no-npm`): CASL y Drizzle solo viven en
@@ -73,7 +73,13 @@ Quien da de alta entidades. El porqué: `docs/diseno/020-F0-16-cuenta-operador.m
 - **Alta** (`inviteTenant`): el primer Jefe comparte el id de la entidad, reservado por la
   `Idempotency-Key`; un reintento encuentra las dos cosas y completa lo que faltó.
 - **Bitácora**: en "Plataforma" (`operator:entity:invited`, `operator:head:invited`,
-  `operator:invitation:resent`, `operator:invitation:revoked`). La entidad afectada no las ve.
+  `operator:invitation:resent`, `operator:invitation:revoked`, `operator:entity:deactivated`,
+  `operator:entity:reactivated`). La entidad afectada no las ve.
+- **Baja y reactivación** (`setEntityStatus`; el porqué: `docs/diseno/025-F0-20-baja-entidad.md`): cambia el estado y
+  guarda el cambio en `entity_status_changes`, y luego bitácora → sesiones → solicitudes (puerto
+  `PendingEntityRequests`) → cuentas del proveedor. El acceso lo cortan las funciones de Postgres
+  (`resolve_external_identity`, `find_pending_invitation`, `list_due_reminders`), no el proveedor. Repetirla completa lo
+  que faltó. A quien el Jefe había deshabilitado no se le toca la cuenta en ningún sentido.
 - **`inviteOperator` y `disableOperator`** solo por comando y sin bitácora: no hay usuario que los firme.
 
 ## Correo
@@ -107,7 +113,7 @@ Brevo en la beta; cambiar de proveedor es configuración. El porqué:
 
 `startSession` resuelve el `Actor` y abre una `Session`; el adaptador emite un token de 256 bits y
 guarda solo su SHA-256. `resumeSession` rechaza sin consultar un token mal formado, borra la sesión
-vencida (30 min de inactividad u 8 h absolutas) o la de un usuario que ya no resuelve (deshabilitado),
+vencida (30 min de inactividad u 8 h absolutas) o la de un usuario que ya no resuelve (deshabilitado, o su entidad de baja),
 vuelve a resolver el `Actor` en cada solicitud (capacidades frescas) y renueva la última actividad
 como máximo cada 5 min. `endSession` es idempotente. `purgeExpiredSessions` borra las vencidas de
 todas las entidades con `purge_expired_sessions`; lo corre `pnpm sessions:purge` (Cloud Run Job al

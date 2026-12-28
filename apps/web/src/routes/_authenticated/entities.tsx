@@ -1,4 +1,4 @@
-import type { EntityListDto } from '@app/platform/contracts';
+import type { EntityListDto, SetEntityStatusRequestDto } from '@app/platform/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { type ReactNode, type SubmitEvent, useId, useState } from 'react';
@@ -9,10 +9,12 @@ import {
   inviteHead,
   resendHeadInvitation,
   revokeHeadInvitation,
+  setEntityStatus,
 } from '@/api/entities';
 import { useActor } from '@/api/session';
 import { memberStateLabel } from '@/api/team';
 import { useAttemptKey } from '@/api/use-attempt-key';
+import { DecisionDialog } from '@/components/decision-dialog';
 import { InvitationEmailStatus } from '@/components/invitation-email-status';
 import { NoAccess } from '@/components/no-access';
 import { TeamProblem } from '@/components/team-problem';
@@ -146,7 +148,12 @@ function EntityCard({ entity }: { entity: EntityItem }) {
     // Also after a refusal: the list must show what is stored.
     onSettled: () => queryClient.invalidateQueries({ queryKey: entitiesQueryOptions.queryKey }),
   });
+  const statusChange = useMutation({
+    mutationFn: (request: SetEntityStatusRequestDto) => setEntityStatus(entity.entityId, request),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: entitiesQueryOptions.queryKey }),
+  });
   const canInvite = capabilities.includes('operator:head:invite');
+  const isActive = entity.status === 'active';
 
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-3 rounded-lg border p-4">
@@ -157,7 +164,27 @@ function EntityCard({ entity }: { entity: EntityItem }) {
         <p className="text-sm text-muted-foreground">
           Alta: {dateFormat.format(new Date(entity.createdAt))}
         </p>
+        {entity.deactivation && <Deactivation {...entity.deactivation} />}
       </div>
+      {capabilities.includes('operator:entity:deactivate') && (
+        <StatusAction
+          entity={entity}
+          disabled={statusChange.isPending}
+          onChange={statusChange.mutateAsync}
+        />
+      )}
+      {/* The dialog already explains why a deactivation failed. */}
+      {statusChange.isError && statusChange.variables.status === 'active' && (
+        <TeamProblem error={statusChange.error} />
+      )}
+      {statusChange.isSuccess && statusChange.data.accounts === 'failed' && (
+        <AccountsLeftOut
+          status={statusChange.variables.status}
+          onRetry={() => {
+            statusChange.mutate(statusChange.variables);
+          }}
+        />
+      )}
       {change.isError && <TeamProblem error={change.error} />}
       {entity.heads.length === 0 ? (
         <p className="text-sm text-muted-foreground">Sin jefes de control.</p>
@@ -169,6 +196,7 @@ function EntityCard({ entity }: { entity: EntityItem }) {
                 <HeadActions
                   entityId={entity.entityId}
                   head={head}
+                  canResend={isActive}
                   disabled={change.isPending}
                   onAction={change.mutate}
                 />
@@ -178,6 +206,7 @@ function EntityCard({ entity }: { entity: EntityItem }) {
         </ul>
       )}
       {canInvite &&
+        isActive &&
         (inviting ? (
           <InviteHeadForm
             entityId={entity.entityId}
@@ -201,6 +230,85 @@ function EntityCard({ entity }: { entity: EntityItem }) {
   );
 }
 
+function Deactivation({ at, note }: NonNullable<EntityItem['deactivation']>) {
+  return (
+    <>
+      <p className="text-sm font-medium text-destructive">
+        De baja desde el {dateFormat.format(new Date(at))}
+      </p>
+      {note && <p className="text-sm text-muted-foreground">{note}</p>}
+    </>
+  );
+}
+
+function StatusAction({
+  entity,
+  disabled,
+  onChange,
+}: {
+  entity: EntityItem;
+  disabled: boolean;
+  onChange: (request: SetEntityStatusRequestDto) => Promise<unknown>;
+}) {
+  if (entity.status === 'deactivated') {
+    return (
+      <Button
+        variant="outline"
+        size="sm"
+        className="self-start"
+        disabled={disabled}
+        onClick={() => {
+          // The card shows the failure.
+          onChange({ status: 'active' }).catch(() => undefined);
+        }}
+      >
+        Reactivar
+      </Button>
+    );
+  }
+  return (
+    <div>
+      <DecisionDialog
+        action="Dar de baja"
+        title="Dar de baja la entidad"
+        warning={`Nadie de ${entity.name} podrá entrar y se anularán sus solicitudes de normas pendientes. Sus datos no se borran y puedes reactivarla.`}
+        noteLabel="Nota (opcional, solo la ven los operadores)"
+        noteRequired={false}
+        submitLabel="Dar de baja"
+        decide={({ note }) => onChange({ status: 'deactivated', note })}
+        onDecided={() => Promise.resolve()}
+        problem={TeamProblem}
+      />
+    </div>
+  );
+}
+
+const accountsLeftOutTexts: Record<EntityItem['status'], string> = {
+  deactivated:
+    'Nadie de la entidad puede entrar, pero no pudimos desactivar todas sus cuentas de acceso.',
+  active:
+    'La entidad está activa, pero no pudimos reactivar todas sus cuentas: algunas personas todavía no podrán entrar.',
+};
+
+function AccountsLeftOut({
+  status,
+  onRetry,
+}: {
+  status: EntityItem['status'];
+  onRetry: () => void;
+}) {
+  return (
+    <Alert variant="destructive">
+      <AlertDescription>
+        <p>{accountsLeftOutTexts[status]}</p>
+        <Button variant="outline" size="sm" onClick={onRetry}>
+          Reintentar
+        </Button>
+      </AlertDescription>
+    </Alert>
+  );
+}
+
 function HeadRow({ head, children }: { head: Head; children: ReactNode }) {
   return (
     <li className="flex flex-wrap items-center gap-x-6 gap-y-2 py-2">
@@ -220,29 +328,33 @@ function HeadRow({ head, children }: { head: Head; children: ReactNode }) {
 function HeadActions({
   entityId,
   head,
+  canResend,
   disabled,
   onAction,
 }: {
   entityId: string;
   head: Head;
+  canResend: boolean;
   disabled: boolean;
   onAction: (apply: () => Promise<unknown>) => void;
 }) {
   const { userId, displayName } = head;
   return (
     <div className="flex gap-2">
-      <Button
-        variant="outline"
-        size="sm"
-        aria-label={`Reenviar a ${displayName}`}
-        disabled={disabled}
-        onClick={() => {
-          // One key per click: the button stays disabled until the answer comes back.
-          onAction(() => resendHeadInvitation(entityId, userId, crypto.randomUUID()));
-        }}
-      >
-        Reenviar
-      </Button>
+      {canResend && (
+        <Button
+          variant="outline"
+          size="sm"
+          aria-label={`Reenviar a ${displayName}`}
+          disabled={disabled}
+          onClick={() => {
+            // One key per click: the button stays disabled until the answer comes back.
+            onAction(() => resendHeadInvitation(entityId, userId, crypto.randomUUID()));
+          }}
+        >
+          Reenviar
+        </Button>
+      )}
       <Button
         variant="outline"
         size="sm"

@@ -34,12 +34,13 @@ const headCapabilities = [
   'regulations:request:read',
 ];
 
-describe('the migrations that grant the norms, forms and documents to the roles that already exist (CA2)', () => {
+describe('the migrations that grant the later capabilities to the roles that already exist (CA2)', () => {
   it('give the operator and the heads of control theirs, and no other role any', async () => {
     const grants = [
       await migrationSql('grant-operator-regulations'),
       await migrationSql('grant-regulation-requests'),
       await migrationSql('grant-forms-and-documents'),
+      await migrationSql('grant-entity-deactivate'),
     ];
     await composePlatform(db, noMail).ensureOperatorEntity();
     const client = await owner.connect();
@@ -69,7 +70,8 @@ describe('the migrations that grant the norms, forms and documents to the roles 
       // The state before the features, rolled back: other tests share the operator role.
       await client.query('begin');
       await client.query(
-        `delete from role_capabilities where entity_id = $1 and capability like 'regulations:%'`,
+        `delete from role_capabilities where entity_id = $1
+            and (capability like 'regulations:%' or capability = 'operator:entity:deactivate')`,
         [operatorEntityId],
       );
       await client.query('insert into entities (entity_id, name) values ($1, $2)', [

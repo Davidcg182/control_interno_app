@@ -5,6 +5,7 @@ import { operatorEntityId } from '../domain/operator.ts';
 import { inviteHead } from './invite-head.ts';
 import { inviteMember } from './invite-member.ts';
 import { revokeHeadInvitation } from './revoke-head-invitation.ts';
+import { setEntityStatus } from './set-entity-status.ts';
 import { createTeamFixture } from './testing/team-fixture.ts';
 
 async function setup() {
@@ -81,6 +82,16 @@ describe('revokeHeadInvitation', () => {
     const { head, revoke } = await setup();
 
     expect(await revoke({ actor: head })).toEqual(err('forbidden'));
+  });
+
+  it('still revokes in a deactivated entity, and frees the email (CA4)', async () => {
+    const { team, operator, entityId, invitedId, revoke } = await setup();
+    await setEntityStatus(team.deps, { actor: operator, entityId, status: 'deactivated' });
+
+    expect(await revoke()).toEqual(ok({ account: 'synced' }));
+
+    expect(team.userOf(invitedId)).toBeUndefined();
+    expect(await team.platform.invitations.registeredSince('marta@itagui.gov.co')).toBeNull();
   });
 
   it('revokes all the same when the provider is down, and says so', async () => {

@@ -17,6 +17,7 @@ import { createDrizzleUserRepository } from './drizzle-user-repository.ts';
 import {
   activityLogEntries,
   entities,
+  entityStatusChanges,
   externalIdentities,
   roleCapabilities,
   roles,
@@ -43,6 +44,7 @@ const platformTables = [
   roleCapabilities,
   userRoles,
   activityLogEntries,
+  entityStatusChanges,
 ];
 
 afterAll(async () => {
@@ -78,6 +80,15 @@ async function plantMunicipality(name: string) {
     origin: 'user',
     action: 'platform:user:registered',
   });
+  for (const status of ['deactivated', 'active'] as const) {
+    await ports.entities.setStatus({
+      id: newId(),
+      entityId,
+      status,
+      note: null,
+      changedByUserId: newId(),
+    });
+  }
   return { entityId, userId, subject };
 }
 

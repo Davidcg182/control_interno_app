@@ -74,6 +74,24 @@ describe('Drizzle regulation request repository', () => {
     expect(await requests.find(entityId, include.id)).toEqual({ ...include, ...cancelled });
   });
 
+  it('closes every pending one of an entity at once, and nothing else (CA5)', async () => {
+    const [entityId, stranger] = [newEntityId(), newEntityId()];
+    const [one, two, answered] = [pending(entityId), pending(entityId), pending(entityId)];
+    const foreign = pending(stranger);
+    for (const request of [one, two, answered, foreign]) await requests.save(request);
+    const answer = closure();
+    await requests.close(entityId, answered.id, answer);
+    const cancelled = closure({ status: 'cancelled', response: 'Desactivación de la entidad' });
+
+    await requests.closePending(entityId, cancelled);
+    await requests.closePending(entityId, closure({ status: 'cancelled' }));
+
+    expect(await requests.find(entityId, one.id)).toEqual({ ...one, ...cancelled });
+    expect(await requests.find(entityId, two.id)).toEqual({ ...two, ...cancelled });
+    expect(await requests.find(entityId, answered.id)).toEqual({ ...answered, ...answer });
+    expect(await requests.find(stranger, foreign.id)).toEqual(foreign);
+  });
+
   it('lists the 100 most recent of the entity, latest first', async () => {
     const entityId = newEntityId();
     const ids: string[] = [];

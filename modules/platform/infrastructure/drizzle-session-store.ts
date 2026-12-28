@@ -70,6 +70,11 @@ export function createDrizzleSessionStore(db: Database): SessionStore {
         tx.delete(sessions).where(sameSession(entityId, sessionId)),
       );
     },
+    removeAllOf: async (entityId) => {
+      await withEntityContext(db, entityId, (tx) =>
+        tx.delete(sessions).where(eq(sessions.entityId, entityId)),
+      );
+    },
     purgeExpired: async (idleTimeoutMs) => {
       const [row] = await db.execute<{ purged: number }>(
         sql`select purge_expired_sessions(make_interval(secs => ${idleTimeoutMs / 1000})) as purged`,

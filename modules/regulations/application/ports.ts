@@ -191,6 +191,8 @@ export interface RegulationRequestRepository {
   list(entityId: string): Promise<RegulationRequest[]>;
   // Only a pending one: false when someone closed it before.
   close(entityId: string, requestId: string, closure: RequestClosure): Promise<boolean>;
+  // Every pending one of the entity, with the same closure.
+  closePending(entityId: string, closure: RequestClosure): Promise<void>;
   // The 200 oldest, oldest first.
   listPending(): Promise<RegulationRequest[]>;
 }

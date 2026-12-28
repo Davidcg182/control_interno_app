@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { operatorEntityId } from '../domain/operator.ts';
 import { inviteMember } from './invite-member.ts';
 import { resendHeadInvitation, resendInvitation } from './resend-invitation.ts';
+import { setEntityStatus } from './set-entity-status.ts';
 import { createTeamFixture, days } from './testing/team-fixture.ts';
 
 async function setup() {
@@ -240,6 +241,18 @@ describe('resendHeadInvitation', () => {
     const userId = await invite('Jefe de Control', 'marta@itagui.gov.co');
 
     expect(await resendHead(userId, { entityId })).toEqual({ ok: false, error: 'unknown_entity' });
+  });
+
+  it('sends nothing to a deactivated entity, and leaves the account disabled (CA4)', async () => {
+    const { team, operator, entityId, invite, resendHead, deliveriesOf } = await setupHead();
+    const userId = await invite('Jefe de Control', 'marta@itagui.gov.co');
+    await setEntityStatus(team.deps, { actor: operator, entityId, status: 'deactivated' });
+    team.clock.advanceMinutes(1);
+
+    expect(await resendHead(userId)).toEqual({ ok: false, error: 'entity_deactivated' });
+
+    expect(deliveriesOf(userId)).toEqual([[userId, 'sent']]);
+    expect(team.identity.store.map((account) => account.enabled)).toEqual([false]);
   });
 
   it('forbids a head of control', async () => {

@@ -4,13 +4,16 @@ import type {
   listEntities,
   resendHeadInvitation,
   revokeHeadInvitation,
+  setEntityStatus,
 } from '@app/platform/application';
 import {
   entityListSchema,
+  entityStatusChangeSchema,
   invitedEntitySchema,
   invitedMemberSchema,
   inviteEntityRequestSchema,
   inviteHeadRequestSchema,
+  setEntityStatusRequestSchema,
 } from '@app/platform/contracts';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -35,6 +38,7 @@ export interface OperatorRouteUseCases {
   inviteHead: UseCase<typeof inviteHead>;
   resendHeadInvitation: UseCase<typeof resendHeadInvitation>;
   revokeHeadInvitation: UseCase<typeof revokeHeadInvitation>;
+  setEntityStatus: UseCase<typeof setEntityStatus>;
 }
 
 // unknown_entity and not_found answer the same, so the internal entity looks like any missing one.
@@ -42,6 +46,7 @@ const problems = {
   forbidden: [403, 'forbidden', 'You are not allowed to do this'],
   unknown_entity: [404, 'not_found', 'No such entity or invitation'],
   not_found: [404, 'not_found', 'No such entity or invitation'],
+  entity_deactivated: [409, 'entity_deactivated', 'The entity is deactivated'],
   admin_limit_reached: [409, 'admin_limit_reached', 'The entity has at most two heads of control'],
   resend_too_soon: [429, 'resend_too_soon', 'Wait a minute before sending this invitation again'],
   empty_name: [400, 'validation_failed', 'The entity name is required'],
@@ -53,6 +58,8 @@ const problemOf = (error: keyof typeof problems) => {
   const [status, code, detail] = problems[error];
   return new ProblemError(status, code, detail);
 };
+
+const statusRateLimit = { max: 10, timeWindow: '1 minute' };
 
 const entityParams = z.object({ entityId: z.uuid() });
 const headParams = entityParams.extend({ userId: z.uuid() });
@@ -74,6 +81,10 @@ export const operatorRoutes: FastifyPluginAsyncZod<{ operator: OperatorRouteUseC
         entities: listed.value.map((entity) => ({
           ...entity,
           createdAt: entity.createdAt.toISOString(),
+          deactivation: entity.deactivation && {
+            ...entity.deactivation,
+            at: entity.deactivation.at.toISOString(),
+          },
           heads: entity.heads.map((head) => ({
             ...head,
             invitationExpiresAt: head.invitationExpiresAt?.toISOString() ?? null,
@@ -113,6 +124,37 @@ export const operatorRoutes: FastifyPluginAsyncZod<{ operator: OperatorRouteUseC
         throw emailAlreadyRegistered(invited.registeredSince);
       }
       throw problemOf(invited.error);
+    },
+  );
+
+  // Without an idempotency key: it sets a state, so repeating it changes nothing.
+  app.put(
+    '/api/operator/entities/:entityId/status',
+    {
+      config: { rateLimit: statusRateLimit },
+      preValidation: app.requireCapability('operator:entity:deactivate'),
+      schema: {
+        params: entityParams,
+        body: setEntityStatusRequestSchema,
+        response: { 200: entityStatusChangeSchema },
+      },
+    },
+    async (request) => {
+      const { entityId } = request.params;
+      const changed = await operator.setEntityStatus({
+        actor: actorOf(request),
+        entityId,
+        ...request.body,
+        correlationId: request.id,
+      });
+      if (!changed.ok) throw problemOf(changed.error);
+      if (changed.value.accounts === 'failed') {
+        request.log.warn(
+          { entityId },
+          'Accounts of the entity out of step at the identity provider',
+        );
+      }
+      return changed.value;
     },
   );
 

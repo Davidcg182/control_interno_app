@@ -11,6 +11,7 @@ import type {
   MailFailure,
 } from '../domain/email-delivery.ts';
 import type { Entity } from '../domain/entity.ts';
+import type { EntityStatus, EntityStatusChange } from '../domain/entity-status.ts';
 import type { ExternalIdentity } from '../domain/external-identity.ts';
 import type { DesignTag } from '../domain/form-design.ts';
 import type { FormField } from '../domain/form-schema.ts';
@@ -46,6 +47,9 @@ export interface EntityOverview {
   readonly entityId: string;
   readonly name: string;
   readonly createdAt: Date;
+  readonly status: EntityStatus;
+  // Null while the entity is active.
+  readonly deactivation: { readonly at: Date; readonly note: string | null } | null;
   readonly heads: readonly EntityHead[];
 }
 
@@ -65,6 +69,17 @@ export interface EntityRepository {
   ): Promise<Result<void, 'already_provisioned' | 'email_already_registered'>>;
   exists(entityId: string): Promise<boolean>;
   nameOf(entityId: string): Promise<string | null>;
+  // Null when it does not exist.
+  statusOf(entityId: string): Promise<EntityStatus | null>;
+  // Writes only when the status is another one, so two at once leave one change. Answers the last
+  // stored change, or null when the entity never changed. The store sets changedAt.
+  setStatus(change: Omit<EntityStatusChange, 'changedAt'>): Promise<EntityStatusChange | null>;
+}
+
+// Consumer port towards the module that owns the requests of an entity, as if it crossed the
+// network. Idempotent: repeating it only cancels what is still pending.
+export interface PendingEntityRequests {
+  cancelAll(input: { actor: Actor; entityId: string; closureId: string }): Promise<void>;
 }
 
 export interface RoleRepository {
@@ -112,6 +127,7 @@ export interface TeamRepository {
 
 // Runs without entity context: each method matches one exact identity or already normalized email.
 export interface InvitationDirectory {
+  // Never one of a deactivated entity.
   findPending(identity: {
     issuer: string;
     subject: string;
@@ -143,7 +159,8 @@ export interface UserRepository {
   updateStatus(user: User): Promise<void>;
 }
 
-// Answers only for an active user's exact (issuer, subject) pair: it cannot list anything.
+// Answers only for the exact (issuer, subject) pair of an active user in an active entity: it cannot
+// list anything.
 export interface IdentityDirectory {
   resolve(issuer: string, subject: string): Promise<{ userId: string; entityId: string } | null>;
 }
@@ -155,6 +172,7 @@ export interface SessionStore {
   findByToken(token: string): Promise<Session | null>;
   touch(entityId: string, sessionId: string, at: Date): Promise<void>;
   remove(entityId: string, sessionId: string): Promise<void>;
+  removeAllOf(entityId: string): Promise<void>;
   purgeExpired(idleTimeoutMs: number): Promise<number>;
 }
 
@@ -330,7 +348,7 @@ export interface EmailDeliveryRepository {
   latestInvitations(entityId: string): Promise<InvitationDelivery[]>;
 }
 
-// Crosses entities (scheduled command): answers only ids, the reading happens in each entity.
+// Crosses the active entities (scheduled command): answers only ids, the reading happens in each one.
 export interface ReminderMailQueue {
   listDue(today: string): Promise<{ entityId: string; reminderId: string }[]>;
 }

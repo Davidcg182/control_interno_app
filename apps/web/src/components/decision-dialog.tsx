@@ -27,6 +27,7 @@ interface DecisionDialogProps {
   warning: string;
   dateLabel?: string;
   noteLabel?: string;
+  noteRequired?: boolean;
   submitLabel: string;
   variant?: 'default' | 'outline';
   decide: (decision: Decision, idempotencyKey: string) => Promise<unknown>;
@@ -62,6 +63,7 @@ function DecisionForm({
   warning,
   dateLabel,
   noteLabel = 'Motivo',
+  noteRequired = true,
   submitLabel,
   decide,
   onDecided,
@@ -108,7 +110,7 @@ function DecisionForm({
         <Label htmlFor={`${fieldId}-note`}>{noteLabel}</Label>
         <Input
           id={`${fieldId}-note`}
-          required
+          required={noteRequired}
           maxLength={500}
           value={note}
           onChange={(event) => {

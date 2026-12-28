@@ -79,6 +79,7 @@ export {
 } from '../domain/regulation-text.ts';
 export { addCorpusSource, type AddCorpusSourceInput } from './add-corpus-source.ts';
 export { approveCorpusVersion, type ApproveCorpusVersionInput } from './approve-corpus-version.ts';
+export { cancelEntityRequests } from './cancel-entity-requests.ts';
 export { cancelRegulationRequest } from './cancel-regulation-request.ts';
 export { compareCorpusVersion, type CorpusVersionComparison } from './compare-corpus-version.ts';
 export {

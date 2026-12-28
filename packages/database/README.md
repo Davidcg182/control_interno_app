@@ -99,6 +99,9 @@ RLS, así que se escriben acotadas y en una migración a mano:
   recordatorio de lo que avisa hoy; `list_entity_ids`: las 200 entidades más recientes; `list_pending_regulation_requests`: entidad y
   solicitud de las 200 pendientes más antiguas; el resto se lee
   dentro de cada entidad, con RLS).
+- `resolve_external_identity`, `find_pending_invitation` y `list_due_reminders` exigen que la entidad esté activa: así se
+  corta una entidad de baja (`docs/diseno/025-F0-20-baja-entidad.md`). Una función nueva que abra un acceso también debe
+  hacerlo.
 - `SET search_path = public, pg_temp` y nombres calificados (`public.users`).
 - `REVOKE ALL ON FUNCTION … FROM PUBLIC` y `GRANT EXECUTE … TO app_runtime` en la misma migración.
 
@@ -107,7 +110,7 @@ RLS, así que se escriben acotadas y en una migración a mano:
 ## Tablas de solo escritura
 
 Una tabla que nadie debe editar ni borrar (hoy, `activity_log_entries`,
-`form_template_versions` y sus anulaciones, las siete `corpus_*` del corpus normativo, retiros incluidos, y
+`entity_status_changes`, `form_template_versions` y sus anulaciones, las siete `corpus_*` del corpus normativo, retiros incluidos, y
 las seis `entity_document*` de los documentos de la entidad) se crea con
 `entityScopedTable` (o `pgTable` si es una tabla sin entidad) y, en una migración a mano aparte, se
 cierra así:
@@ -119,7 +122,8 @@ cierra así:
   también al dueño. Solo una migración que quite los triggers puede cambiar una fila, y eso se ve en
   la revisión del historial de migraciones.
 - Si la tabla lleva la hora del hecho, un trigger `BEFORE INSERT` la fija con `now()` (hora de la
-  transacción) para que nadie pueda antedatar (`public.stamp_occurred_at()` en la bitácora).
+  transacción) para que nadie pueda antedatar (`public.stamp_occurred_at()` en la bitácora). Si además importa el orden
+  entre filas que se esperan por un bloqueo, la columna usa `clock_timestamp()` (`entity_status_changes`).
 
 Las funciones de trigger son `SECURITY INVOKER` con `search_path` fijo y `REVOKE ALL … FROM PUBLIC`:
 Postgres no comprueba `EXECUTE` al disparar un trigger, solo al crearlo.

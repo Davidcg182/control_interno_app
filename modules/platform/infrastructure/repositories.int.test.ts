@@ -9,7 +9,7 @@ import { User } from '../domain/user.ts';
 import { createDrizzleEntityRepository } from './drizzle-entity-repository.ts';
 import { createDrizzleRoleRepository } from './drizzle-role-repository.ts';
 import { createDrizzleUserRepository } from './drizzle-user-repository.ts';
-import { userRoles } from './platform.schema.ts';
+import { entityStatusChanges, userRoles } from './platform.schema.ts';
 
 const catalogs = [{ module: 'audits', capabilities: ['audits:access', 'audits:audit:read'] }];
 const { db, close } = runtimeDatabase();
@@ -49,6 +49,26 @@ async function plantEntity() {
   valueOf(await users.register(user, identity(), role.id));
   return { entityId: entity.id, roleId: role.id, userId: user.id };
 }
+
+const changeOf = (
+  entityId: string,
+  status: 'active' | 'deactivated',
+  note: string | null = null,
+) => ({
+  id: newId(),
+  entityId,
+  status,
+  note,
+  changedByUserId: newId(),
+});
+
+const errorCodeOf = async (attempt: Promise<unknown>) =>
+  pgErrorCode(
+    await attempt.then(
+      () => null,
+      (error: unknown) => error,
+    ),
+  );
 
 function pgErrorCode(error: unknown): unknown {
   for (let e = error; e instanceof Error; e = e.cause) {
@@ -215,5 +235,107 @@ describe('Drizzle repositories of platform', () => {
         ),
       ),
     ).toBe('23503');
+  });
+});
+
+describe('the status of an entity in Postgres', () => {
+  const storedChanges = async (entityId: string) => {
+    const { rows } = await owner.query<{ id: string; status: string }>(
+      'select id, status from entity_status_changes where entity_id = $1 order by created_at',
+      [entityId],
+    );
+    return rows;
+  };
+
+  it('starts active, without any change', async () => {
+    const { entityId } = await plantEntity();
+
+    expect(await entities.statusOf(entityId)).toBe('active');
+    expect(await entities.statusOf(newId())).toBeNull();
+    expect(await entities.setStatus(changeOf(entityId, 'active'))).toBeNull();
+    expect(await storedChanges(entityId)).toEqual([]);
+  });
+
+  it('stores each change once and answers the last one when repeated (CA8)', async () => {
+    const { entityId } = await plantEntity();
+    const deactivation = changeOf(entityId, 'deactivated', 'Falta de pago');
+
+    const first = await entities.setStatus(deactivation);
+
+    expect(first).toEqual({ ...deactivation, changedAt: expect.any(Date) as Date });
+    expect(await entities.setStatus(changeOf(entityId, 'deactivated', 'Otra'))).toEqual(first);
+    expect(await entities.statusOf(entityId)).toBe('deactivated');
+
+    const reactivation = changeOf(entityId, 'active');
+    expect(await entities.setStatus(reactivation)).toMatchObject(reactivation);
+    expect(await entities.statusOf(entityId)).toBe('active');
+    expect((await storedChanges(entityId)).map((row) => row.id)).toEqual([
+      deactivation.id,
+      reactivation.id,
+    ]);
+  });
+
+  it('leaves one change when two operators deactivate at once, and both get it', async () => {
+    for (let round = 0; round < 10; round++) {
+      const { entityId } = await plantEntity();
+
+      const [one, another] = await Promise.all([
+        entities.setStatus(changeOf(entityId, 'deactivated')),
+        entities.setStatus(changeOf(entityId, 'deactivated')),
+      ]);
+
+      expect(one).toEqual(another);
+      expect(await storedChanges(entityId)).toHaveLength(1);
+    }
+  });
+
+  it('keeps the changes in the order they were applied, also when they arrive together', async () => {
+    const { entityId } = await plantEntity();
+
+    await Promise.all(
+      Array.from({ length: 12 }, (_, i) =>
+        entities.setStatus(changeOf(entityId, i % 2 === 0 ? 'deactivated' : 'active')),
+      ),
+    );
+
+    const stored = (await storedChanges(entityId)).map((row) => row.status);
+    expect(stored).toEqual(stored.map((_, i) => (i % 2 === 0 ? 'deactivated' : 'active')));
+    expect(await entities.statusOf(entityId)).toBe(stored.at(-1));
+  });
+
+  it('lets nobody edit or delete the history, not even the owner (CA11)', async () => {
+    const { entityId } = await plantEntity();
+    await entities.setStatus(changeOf(entityId, 'deactivated', 'Falta de pago'));
+    const asApp = (statement: string) =>
+      errorCodeOf(withEntityContext(db, entityId, (tx) => tx.execute(statement)));
+    const asOwner = (statement: string) => errorCodeOf(owner.query(statement));
+    const statements = [
+      `update entity_status_changes set note = 'x' where entity_id = '${entityId}'`,
+      `delete from entity_status_changes where entity_id = '${entityId}'`,
+      'truncate entity_status_changes',
+    ];
+
+    for (const statement of statements) {
+      expect(await asApp(statement)).toBe('42501');
+      expect(await asOwner(statement)).toBe('2F003');
+    }
+    expect(await storedChanges(entityId)).toHaveLength(1);
+  });
+
+  it('neither shows nor changes the status of an entity from another one (CA11)', async () => {
+    const a = await plantEntity();
+    const b = await plantEntity();
+    await entities.setStatus(changeOf(a.entityId, 'deactivated', 'Falta de pago'));
+
+    const seen = await withEntityContext(db, b.entityId, (tx) =>
+      tx.select().from(entityStatusChanges),
+    );
+    const forged = withEntityContext(db, b.entityId, (tx) =>
+      tx.insert(entityStatusChanges).values(changeOf(a.entityId, 'active')),
+    );
+
+    expect(seen).toEqual([]);
+    expect(await errorCodeOf(forged)).toBe('42501');
+    expect(await entities.statusOf(b.entityId)).toBe('active');
   });
 });

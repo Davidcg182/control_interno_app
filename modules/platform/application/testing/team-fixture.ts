@@ -7,6 +7,7 @@ import { resolveActor } from '../resolve-actor.ts';
 import { operatorTemplate, testCatalogs, testRoleTemplates } from './catalogs.ts';
 import { createFakeIdentityAccounts } from './fake-identity-accounts.ts';
 import { createFakeMailer } from './fake-mailer.ts';
+import { createFakePendingEntityRequests } from './fake-pending-entity-requests.ts';
 import { createInMemoryPlatform } from './in-memory-platform.ts';
 import { plantOperator } from './operator-fixture.ts';
 import { fakeClock, testIssuer } from './sessions.ts';
@@ -28,9 +29,11 @@ export function createTeamFixture() {
   const platform = createInMemoryPlatform({ now: clock.now });
   const mailer = createFakeMailer();
   const identity = createFakeIdentityAccounts();
+  const pendingRequests = createFakePendingEntityRequests();
   const deps = {
     ...platform,
     accounts: identity.accounts,
+    requests: pendingRequests.requests,
     mail: { mailer: mailer.mailer, ...testMailContext },
     catalogs: testCatalogs,
     defaultRoles: testRoleTemplates,
@@ -86,6 +89,7 @@ export function createTeamFixture() {
     platform,
     mailer,
     identity,
+    pendingRequests,
     clock,
     deps,
     plantTeamEntity,

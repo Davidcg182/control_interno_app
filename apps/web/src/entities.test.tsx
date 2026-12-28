@@ -13,6 +13,7 @@ const operatorCapabilities = [
   'operator:entity:read',
   'operator:entity:invite',
   'operator:head:invite',
+  'operator:entity:deactivate',
 ];
 const id = (n: number) => `00000000-0000-4000-8000-00000000000${String(n)}`;
 const base = '/api/operator/entities';
@@ -39,12 +40,16 @@ const list: EntityListDto = {
       entityId: id(1),
       name: 'Alcaldía de Itagüí',
       createdAt: '2026-12-14T15:00:00.000Z',
+      status: 'active',
+      deactivation: null,
       heads: [head(3), head(4, invited)],
     },
     {
       entityId: id(2),
       name: 'Alcaldía de Envigado',
       createdAt: '2026-12-02T15:00:00.000Z',
+      status: 'active',
+      deactivation: null,
       heads: [head(5, { ...invited, expired: true, emailStatus: 'failed' })],
     },
   ],
@@ -284,5 +289,189 @@ describe('entities page', () => {
         'La invitación se envió hace menos de un minuto. Espera para reenviarla.',
       ),
     ).toBeTruthy();
+  });
+});
+
+describe('deactivating and reactivating an entity', () => {
+  const [itagui, envigado] = list.entities;
+  if (!itagui || !envigado) throw new Error('two entities expected');
+  const deactivated = (note: string | null = 'Falta de pago'): EntityListDto => ({
+    entities: [
+      {
+        ...itagui,
+        status: 'deactivated',
+        deactivation: { at: '2026-12-27T15:00:00.000Z', note },
+      },
+      envigado,
+    ],
+  });
+
+  // Answers each PUT with the next result, and the list with what that PUT left stored.
+  const entityFollows = (initial: EntityListDto, results: ('synced' | 'failed')[]) => {
+    const sent: unknown[] = [];
+    let stored = initial;
+    server.use(
+      http.get(base, () => HttpResponse.json(stored)),
+      http.put(`${base}/:entityId/status`, async ({ request, params }) => {
+        const body = (await request.json()) as { status: string };
+        sent.push([params['entityId'], body]);
+        stored = body.status === 'active' ? list : deactivated();
+        return HttpResponse.json({ accounts: results.shift() ?? 'synced' });
+      }),
+    );
+    return sent;
+  };
+
+  const openDialog = async (user: ReturnType<typeof userEvent.setup>) => {
+    const card = await entity('Alcaldía de Itagüí');
+    await user.click(card.getByRole('button', { name: 'Dar de baja' }));
+    return within(await screen.findByRole('dialog'));
+  };
+
+  it('warns first, then sends the note and shows since when it is deactivated', async () => {
+    signedInWith(operatorCapabilities);
+    const sent = entityFollows(list, []);
+    const { user } = renderApp();
+
+    const dialog = await openDialog(user);
+    expect(
+      dialog.getByText(
+        'Nadie de Alcaldía de Itagüí podrá entrar y se anularán sus solicitudes de normas pendientes. Sus datos no se borran y puedes reactivarla.',
+      ),
+    ).toBeTruthy();
+    expect(sent).toEqual([]);
+    await user.type(
+      dialog.getByLabelText('Nota (opcional, solo la ven los operadores)'),
+      'Falta de pago',
+    );
+    await user.click(dialog.getByRole('button', { name: 'Dar de baja' }));
+
+    const card = await entity('Alcaldía de Itagüí');
+    expect(await card.findByText('De baja desde el 27 de diciembre de 2026')).toBeTruthy();
+    expect(card.getByText('Falta de pago')).toBeTruthy();
+    expect(sent).toEqual([[id(1), { status: 'deactivated', note: 'Falta de pago' }]]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(card.queryByText(/no pudimos/)).toBeNull();
+  });
+
+  it('does not require the note', async () => {
+    signedInWith(operatorCapabilities);
+    const sent = entityFollows(list, []);
+    const { user } = renderApp();
+
+    const dialog = await openDialog(user);
+    await user.click(dialog.getByRole('button', { name: 'Dar de baja' }));
+
+    await vi.waitFor(() => {
+      expect(sent).toEqual([[id(1), { status: 'deactivated', note: '' }]]);
+    });
+  });
+
+  it('offers a deactivated entity only to revoke an invitation and to come back', async () => {
+    signedInWith(operatorCapabilities);
+    entitiesRespond(deactivated(null));
+    renderApp();
+
+    const card = await entity('Alcaldía de Itagüí');
+    expect(card.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Reactivar',
+      'Anular invitación',
+    ]);
+    const other = await entity('Alcaldía de Envigado');
+    expect(other.getByRole('button', { name: 'Dar de baja' })).toBeTruthy();
+    expect(other.getByRole('button', { name: 'Invitar otro Jefe' })).toBeTruthy();
+  });
+
+  it('reactivates', async () => {
+    signedInWith(operatorCapabilities);
+    const sent = entityFollows(deactivated(), []);
+    const { user } = renderApp();
+
+    const card = await entity('Alcaldía de Itagüí');
+    await user.click(card.getByRole('button', { name: 'Reactivar' }));
+
+    expect(await card.findByRole('button', { name: 'Dar de baja' })).toBeTruthy();
+    expect(card.queryByText(/De baja desde/)).toBeNull();
+    expect(sent).toEqual([[id(1), { status: 'active' }]]);
+  });
+
+  it('says that some accounts were not disabled, and retries the same change', async () => {
+    signedInWith(operatorCapabilities);
+    const sent = entityFollows(list, ['failed', 'synced']);
+    const { user } = renderApp();
+    const dialog = await openDialog(user);
+    await user.click(dialog.getByRole('button', { name: 'Dar de baja' }));
+    const card = await entity('Alcaldía de Itagüí');
+    const warning =
+      'Nadie de la entidad puede entrar, pero no pudimos desactivar todas sus cuentas de acceso.';
+    expect(await card.findByText(warning)).toBeTruthy();
+
+    await user.click(card.getByRole('button', { name: 'Reintentar' }));
+
+    await vi.waitFor(() => {
+      expect(card.queryByText(warning)).toBeNull();
+    });
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toEqual(sent[0]);
+  });
+
+  it('says that some accounts were not enabled', async () => {
+    signedInWith(operatorCapabilities);
+    entityFollows(deactivated(), ['failed']);
+    const { user } = renderApp();
+    const card = await entity('Alcaldía de Itagüí');
+
+    await user.click(card.getByRole('button', { name: 'Reactivar' }));
+
+    expect(
+      await card.findByText(
+        'La entidad está activa, pero no pudimos reactivar todas sus cuentas: algunas personas todavía no podrán entrar.',
+      ),
+    ).toBeTruthy();
+    expect(card.getByRole('button', { name: 'Reintentar' })).toBeTruthy();
+  });
+
+  it('explains a change that failed, in the dialog and in the card', async () => {
+    signedInWith(operatorCapabilities);
+    entitiesRespond(deactivated());
+    server.use(http.put(`${base}/:entityId/status`, () => problem(500, 'internal_error')));
+    const { user } = renderApp();
+    const message = 'No se pudo completar la acción. Intenta de nuevo.';
+
+    const card = await entity('Alcaldía de Itagüí');
+    await user.click(card.getByRole('button', { name: 'Reactivar' }));
+    expect(await card.findByText(message)).toBeTruthy();
+
+    const other = await entity('Alcaldía de Envigado');
+    await user.click(other.getByRole('button', { name: 'Dar de baja' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.click(dialog.getByRole('button', { name: 'Dar de baja' }));
+    expect(await dialog.findByText(message)).toBeTruthy();
+  });
+
+  it('explains that nobody can be invited into an entity deactivated meanwhile', async () => {
+    signedInWith(operatorCapabilities);
+    entitiesRespond();
+    server.use(
+      http.post(`${base}/:entityId/heads/:userId/resend`, () => problem(409, 'entity_deactivated')),
+    );
+    const { user } = renderApp();
+    const card = await entity('Alcaldía de Itagüí');
+
+    await user.click(card.getByRole('button', { name: 'Reenviar a Jefa 4' }));
+
+    expect(
+      await card.findByText('La entidad está de baja. Reactívala para enviar invitaciones.'),
+    ).toBeTruthy();
+  });
+
+  it('is not offered without the capability', async () => {
+    signedInWith(operatorCapabilities.filter((c) => c !== 'operator:entity:deactivate'));
+    entitiesRespond(deactivated());
+    renderApp();
+
+    const card = await entity('Alcaldía de Itagüí');
+    expect(card.getByText('De baja desde el 27 de diciembre de 2026')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Dar de baja|Reactivar/ })).toBeNull();
   });
 });

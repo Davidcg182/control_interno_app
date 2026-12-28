@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { emailTo, moduleNav, signIn } from './support';
+import { activate, emailTo, moduleNav, signIn, signInActivated } from './support';
 
 test('the operator invites an entity with its first head and revokes the invitation', async ({
   page,
@@ -88,4 +88,56 @@ test('a head of control asks for a norm, cancels it and opens its forms, without
   await moduleNav(page).getByRole('link', { name: 'Formatos' }).click();
   await expect(page.getByRole('heading', { name: 'Formatos', level: 1 })).toBeVisible();
   await expect(page.getByRole('form', { name: 'Subir un formato' })).toBeVisible();
+});
+
+test('deactivating an entity puts its head out, and reactivating it lets them in again', async ({
+  page,
+  browser,
+  request,
+}) => {
+  const stamp = String(Date.now());
+  const entityName = `Alcaldía baja e2e ${stamp}`;
+  const email = `e2e-baja-${stamp}@control-interno.test`;
+  const entity = page.getByRole('region', { name: entityName });
+  const headPage = await (await browser.newContext()).newPage();
+
+  await test.step('invite the entity, whose head activates the account and signs in', async () => {
+    await signIn(page, 'operador', '/entities');
+    await page.getByLabel('Nombre de la entidad').fill(entityName);
+    await page.getByLabel('Nombre del Jefe de Control').fill('Jefa e2e');
+    await page.getByLabel('Correo del Jefe de Control').fill(email);
+    await page.getByRole('button', { name: 'Invitar entidad' }).click();
+    await expect(entity).toContainText('Correo enviado');
+
+    await activate(headPage, request, email);
+    await signInActivated(headPage, email);
+    await expect(moduleNav(headPage)).toBeVisible();
+  });
+
+  await test.step('deactivate it', async () => {
+    await entity.getByRole('button', { name: 'Dar de baja' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel(/^Nota/).fill('Falta de pago');
+    await dialog.getByRole('button', { name: 'Dar de baja' }).click();
+
+    await expect(entity).toContainText('De baja desde el');
+    await expect(entity).toContainText('Falta de pago');
+    await expect(entity).not.toContainText('no pudimos');
+  });
+
+  await test.step('the open session ends, and the account no longer signs in', async () => {
+    await headPage.goto('/');
+    await expect(headPage.getByRole('link', { name: 'Iniciar sesión' })).toBeVisible();
+    await signInActivated(headPage, email);
+    await expect(headPage.getByText(/account is disabled/i)).toBeVisible();
+  });
+
+  await test.step('reactivate it, and the head signs in again', async () => {
+    await entity.getByRole('button', { name: 'Reactivar' }).click();
+    await expect(entity.getByRole('button', { name: 'Dar de baja' })).toBeVisible();
+    await expect(entity).not.toContainText('De baja desde el');
+
+    await signInActivated(headPage, email);
+    await expect(moduleNav(headPage)).toBeVisible();
+  });
 });

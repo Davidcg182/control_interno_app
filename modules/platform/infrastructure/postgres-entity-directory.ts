@@ -4,6 +4,7 @@ import type { EntityDirectory, EntityHead, EntityOverview } from '../application
 import {
   emailDeliveries,
   entities,
+  entityStatusChanges,
   roleCapabilities,
   userRoles,
   users,
@@ -67,10 +68,20 @@ async function overviewOf(
       .where(and(eq(emailDeliveries.entityId, entityId), eq(emailDeliveries.kind, 'invitation')))
       .orderBy(emailDeliveries.userId, desc(emailDeliveries.createdAt), desc(emailDeliveries.id))
       .as('latest_email');
+    const lastChange = tx
+      .select({ at: entityStatusChanges.createdAt, note: entityStatusChanges.note })
+      .from(entityStatusChanges)
+      .where(eq(entityStatusChanges.entityId, entityId))
+      .orderBy(desc(entityStatusChanges.createdAt))
+      .limit(1)
+      .as('last_change');
     return tx
       .select({
         name: entities.name,
         createdAt: entities.createdAt,
+        entityStatus: entities.status,
+        changedAt: lastChange.at,
+        note: lastChange.note,
         userId: heads.userId,
         displayName: heads.displayName,
         email: heads.email,
@@ -79,6 +90,7 @@ async function overviewOf(
         emailStatus: latestEmail.emailStatus,
       })
       .from(entities)
+      .leftJoin(lastChange, sql`true`)
       .leftJoin(heads, sql`true`)
       .leftJoin(latestEmail, eq(latestEmail.userId, heads.userId))
       .where(eq(entities.entityId, entityId))
@@ -91,5 +103,7 @@ async function overviewOf(
     if (userId === null || displayName === null || status === null) return [];
     return [{ userId, displayName, email, status, invitationExpiresAt, emailStatus }];
   });
-  return { entityId, name: entity.name, createdAt: entity.createdAt, heads };
+  const { name, createdAt, entityStatus: status, changedAt, note } = entity;
+  const deactivation = status === 'deactivated' && changedAt ? { at: changedAt, note } : null;
+  return { entityId, name, createdAt, status, deactivation, heads };
 }

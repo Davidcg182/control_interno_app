@@ -11,6 +11,7 @@ import { buildApp } from './app.ts';
 import {
   auditRegulationsOf,
   composeAudits,
+  composeEntityAdministration,
   composeEntityDocuments,
   composeFormTemplates,
   composePlatform,
@@ -20,6 +21,7 @@ import {
   noEmbeddingModel,
   noMail,
   operatorRole,
+  pendingEntityRequestsOf,
 } from './composition-root.ts';
 import { createFakeIdentityProvider } from './identity/testing/fake-identity-provider.ts';
 import { corpusPlanter } from './testing/plant-corpus.ts';
@@ -35,6 +37,7 @@ const audits = composeAudits(
   platform,
   auditRegulationsOf(composeRegulationSearch(db, noEmbeddingModel)),
 );
+const regulationRequests = composeRegulationRequests(db, platform);
 const objectStorage = testObjectStorage();
 const corpus = await corpusPlanter({
   db,
@@ -49,10 +52,18 @@ const app = buildApp({
   sessions: platform,
   accessPolicy: platform.accessPolicy,
   team: platform,
-  operator: platform,
+  operator: {
+    ...platform,
+    ...composeEntityAdministration(
+      db,
+      platform,
+      pendingEntityRequestsOf(regulationRequests),
+      accounts.accounts,
+    ),
+  },
   formTemplates: composeFormTemplates(db, platform, objectStorage),
   documents: composeEntityDocuments(db, platform, { objectStorage, embedder: noEmbeddingModel }),
-  regulations: { ...corpus.administration, ...composeRegulationRequests(db, platform) },
+  regulations: { ...corpus.administration, ...regulationRequests },
   audits,
   reminders: composeReminders(db, audits, noMail),
 });

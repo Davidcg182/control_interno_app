@@ -13,12 +13,13 @@ const { db, close } = runtimeDatabase();
 const users = createDrizzleUserRepository(db);
 const reminders = createDrizzleReminderRepository(db);
 const queue = createPostgresReminderMailQueue(db);
+const entities = createDrizzleEntityRepository(db);
 
 afterAll(close);
 
 async function plantUser() {
   const entity = await provisionEntity(
-    { entities: createDrizzleEntityRepository(db), catalogs: [], defaultRoles: [] },
+    { entities, catalogs: [], defaultRoles: [] },
     { name: 'Alcaldía' },
   );
   if (!entity.ok) throw new Error(entity.error);
@@ -80,5 +81,23 @@ describe('PostgresReminderMailQueue', () => {
     );
     expect(due.map((item) => item.reminderId)).not.toContain(tooEarly);
     expect(due.map((item) => item.reminderId)).not.toContain(ofDisabled);
+  });
+
+  it('lists none of a deactivated entity until it is back (CA4, CA6)', async () => {
+    const ana = await plantUser();
+    const bea = await plantUser();
+    const ofAna = await plantReminder(ana, '2026-12-14');
+    const ofBea = await plantReminder(bea, '2026-12-14');
+    const change = { entityId: ana.entityId, note: null, changedByUserId: newId() };
+    const listed = async () =>
+      (await queue.listDue('2026-12-14'))
+        .map((item) => item.reminderId)
+        .filter((id) => [ofAna, ofBea].includes(id));
+
+    await entities.setStatus({ ...change, id: newId(), status: 'deactivated' });
+    expect(await listed()).toEqual([ofBea]);
+
+    await entities.setStatus({ ...change, id: newId(), status: 'active' });
+    expect((await listed()).sort()).toEqual([ofAna, ofBea].sort());
   });
 });

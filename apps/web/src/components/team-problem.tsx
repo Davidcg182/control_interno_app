@@ -4,6 +4,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 
 const messages: Record<string, string> = {
   admin_limit_reached: 'Una entidad tiene como máximo dos jefes de control.',
+  entity_deactivated: 'La entidad está de baja. Reactívala para enviar invitaciones.',
   last_admin_required: 'Debe haber al menos un jefe de control.',
   cannot_grant_role: 'No puedes asignar un rol con permisos que no tienes.',
   validation_failed: 'Revisa los datos del formulario.',

@@ -1,12 +1,17 @@
-import type { InviteEntityRequestDto, InviteHeadRequestDto } from '@app/platform/contracts';
+import type {
+  InviteEntityRequestDto,
+  InviteHeadRequestDto,
+  SetEntityStatusRequestDto,
+} from '@app/platform/contracts';
 import {
   entityListSchema,
+  entityStatusChangeSchema,
   idempotencyKeyHeader,
   invitedEntitySchema,
   invitedMemberSchema,
 } from '@app/platform/contracts';
 import { queryOptions } from '@tanstack/react-query';
-import { deleteResource, getJson, postJson } from './client';
+import { deleteResource, getJson, postJson, putJson } from './client';
 
 const entitiesPath = '/api/operator/entities';
 
@@ -17,7 +22,12 @@ export const entitiesQueryOptions = queryOptions({
   refetchOnWindowFocus: false,
 });
 
-const headsPath = (entityId: string) => `${entitiesPath}/${encodeURIComponent(entityId)}/heads`;
+const entityPath = (entityId: string) => `${entitiesPath}/${encodeURIComponent(entityId)}`;
+
+export const setEntityStatus = (entityId: string, change: SetEntityStatusRequestDto) =>
+  putJson(`${entityPath(entityId)}/status`, entityStatusChangeSchema, { body: change });
+
+const headsPath = (entityId: string) => `${entityPath(entityId)}/heads`;
 const headPath = (entityId: string, userId: string) =>
   `${headsPath(entityId)}/${encodeURIComponent(userId)}`;
 

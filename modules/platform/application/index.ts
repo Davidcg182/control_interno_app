@@ -10,6 +10,7 @@ export {
   formFieldKinds,
   type FormSchemaChanges,
 } from '../domain/form-schema.ts';
+export type { EntityStatus, EntityStatusChange } from '../domain/entity-status.ts';
 export { operatorEntityId } from '../domain/operator.ts';
 export { IdempotencyKey } from '../domain/idempotency-key.ts';
 export type { UserStatus } from '../domain/user.ts';
@@ -63,6 +64,7 @@ export {
 export { listTeam, type TeamView } from './list-team.ts';
 export { revokeHeadInvitation } from './revoke-head-invitation.ts';
 export { revokeInvitation } from './revoke-invitation.ts';
+export { type EntityStatusDeps, setEntityStatus } from './set-entity-status.ts';
 export { setMemberStatus } from './set-member-status.ts';
 export type { OperatorDeps } from './operator-support.ts';
 export type { TeamDeps } from './team-support.ts';
@@ -99,6 +101,7 @@ export type {
   InvitationDirectory,
   Mailer,
   OutgoingEmail,
+  PendingEntityRequests,
   ReminderMailQueue,
   ReminderRepository,
   ReminderSubjects,

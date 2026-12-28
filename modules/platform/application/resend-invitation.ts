@@ -4,7 +4,7 @@ import { invitationExpiry } from '../domain/invitation.ts';
 import { canGrant, checkAdminLimits } from '../domain/team.ts';
 import type { Actor } from './actor.ts';
 import { deliverInvitation } from './deliver-invitation.ts';
-import { isOperableEntity, pendingHeadIn, recordOperatorActivity } from './operator-support.ts';
+import { checkOpenEntity, pendingHeadIn, recordOperatorActivity } from './operator-support.ts';
 import type { TeamMember, TeamRole } from './ports.ts';
 import { recordActivity } from './record-activity.ts';
 import {
@@ -100,10 +100,11 @@ export async function resendHeadInvitation(
     deliveryId: string;
     correlationId?: string;
   },
-): Promise<ResendResult | Result<never, 'forbidden' | 'unknown_entity'>> {
+): Promise<ResendResult | Result<never, 'forbidden' | 'unknown_entity' | 'entity_deactivated'>> {
   const { actor, entityId, userId, deliveryId, correlationId } = input;
   if (!deps.policy.can(actor, 'operator:head:invite')) return err('forbidden');
-  if (!(await isOperableEntity(deps, entityId))) return err('unknown_entity');
+  const open = await checkOpenEntity(deps, entityId);
+  if (!open.ok) return open;
   const roles = await catalogedRoles(deps, entityId);
   const member = pendingHeadIn(await deps.team.list(entityId), roles, userId);
   if (!member) return err('not_found');

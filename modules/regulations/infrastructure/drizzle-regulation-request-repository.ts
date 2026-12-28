@@ -83,6 +83,19 @@ export function createDrizzleRegulationRequestRepository(
           .returning({ id: regulationRequests.id });
         return closed.length > 0;
       }),
+    closePending: async (entityId, closure) => {
+      await withEntityContext(db, entityId, (tx) =>
+        tx
+          .update(regulationRequests)
+          .set({ ...closure, closedAt: new Date(closure.closedAt) })
+          .where(
+            and(
+              eq(regulationRequests.entityId, entityId),
+              eq(regulationRequests.status, 'pending'),
+            ),
+          ),
+      );
+    },
     // The function is the only step across entities and answers ids; each entity is then read under
     // its own RLS, one at a time so a long list never takes every connection of the pool.
     listPending: async () => {

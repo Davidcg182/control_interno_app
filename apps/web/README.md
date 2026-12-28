@@ -27,7 +27,7 @@ las reglas de seguridad: `docs/diseno/000-D0-6-seguridad-base.md`.
 | `src/api/client.ts` | `getJson` / `postJson` / `putJson(path, schema, { body?, headers? })` y `deleteResource(path)` (espera 204) del mismo origen (cuerpo JSON con `content-type: application/json`, o un `File` tal cual, con su tipo; `src/api/uploads.ts` se lo fija, porque un equipo sin Word lo deja vacío) y `ApiProblem` (`status`, `code`, `correlationId` de la cabecera `x-correlation-id` y `extensions`, los demás miembros del problema) |
 | `src/api/audits.ts` | `auditsQueryOptions`, `auditQueryOptions(id)` (sin consultas al enfocar la ventana), `createAudit(title, idempotencyKey)`, los participantes (`auditParticipantsQueryOptions`, `addParticipant`, `removeParticipant`) y las etiquetas en español del tipo y del papel |
 | `src/api/team.ts` | `teamQueryOptions`, `inviteMember`, `revokeInvitation`, `changeMemberRole`, `setMemberStatus` y `memberStateLabel` |
-| `src/api/entities.ts` | `entitiesQueryOptions`, `inviteEntity`, `inviteHead`, `resendHeadInvitation`, `revokeHeadInvitation` (operador) |
+| `src/api/entities.ts` | `entitiesQueryOptions`, `inviteEntity`, `inviteHead`, `resendHeadInvitation`, `revokeHeadInvitation`, `setEntityStatus` (operador) |
 | `src/api/regulations.ts` | `regulationsQueryOptions` (consulta cada 5 s **solo** mientras haya una carga en curso), `versionComparisonQueryOptions(id)` y las acciones del operador sobre las normas |
 | `src/api/entity-regulations.ts` | Las del Jefe: `regulationsInForceQueryOptions`, `regulationRequestsQueryOptions`, `createRequest` y `cancelRequest` |
 | `src/api/form-templates.ts` | `formTemplatesQueryOptions`, `inspectionQueryOptions` (lee el .docx elegido sin guardar), `registerFormVersion` y `annulFormVersion` |
@@ -53,7 +53,7 @@ las reglas de seguridad: `docs/diseno/000-D0-6-seguridad-base.md`.
 | `/audits/$auditId` | Título, tipo, papel del actor y fecha; un 404 muestra "No encontramos esta auditoría.". Botón "Programar recordatorio" o "Recordatorio: vence el …", que abre `ReminderDialog`; lista de participantes y, para quien puede compartir, agregar y quitar. Quien solo lee ve "No participas" |
 | `/team` | "Equipo": invitar (con la pista del correo oficial), miembros e invitaciones, cambiar rol, anular, deshabilitar y reactivar (con aviso y "Reintentar" si la cuenta del proveedor no siguió el cambio). Cada control sale solo con su capacidad; "Sin acceso" sin el módulo `platform` |
 | `/form-templates` | "Formatos" (`platform:form_template:read`): por formato, sus versiones con estado, firma y anulación; subir uno nuevo o su siguiente versión, viendo los campos y los cambios al elegir el archivo; anular la última |
-| `/entities` | "Entidades" (operador): invitar una entidad con su primer Jefe; por entidad, sus Jefes con el estado de la invitación y del correo, invitar otro Jefe, reenviar y anular. "Sin acceso" sin el módulo `operator` |
+| `/entities` | "Entidades" (operador): invitar una entidad con su primer Jefe; por entidad, sus Jefes con el estado de la invitación y del correo, invitar otro Jefe, reenviar y anular; dar de baja (con nota opcional) y reactivar, con aviso y "Reintentar" si alguna cuenta del proveedor no siguió el cambio. "Sin acceso" sin el módulo `operator` |
 | `/regulations` | "Normas". **Jefe:** normas vigentes, "Solicitar un cambio", "Mis solicitudes" y "Documentos de tu entidad" (registrar, nueva versión, retirar y anular). **Operador** (`regulations:source:read`): "Solicitudes pendientes", "Por revisar", registrar una norma y una tarjeta por norma con su estado, historial, última carga y acciones (buscar cambios, cambiar artículos o subir el PDF, retirar, reactivar). `?recalibrate=<código>` avisa que falta recalibrar la búsqueda |
 | `/regulations/versions/$versionId` | Solo con `regulations:source:read`. Qué cambia una versión frente a la última aprobada, artículo por artículo, y aprobar o descartar. El texto de la norma se pinta como texto, nunca como HTML |
 
@@ -92,7 +92,7 @@ verificación CSRF. `PUBLIC_ORIGIN` debe ser `http://localhost:5173`. Componente
 - `pnpm e2e`: el recorrido de sesión (`e2e/session.spec.ts`) el de crear una auditoría vacía
   (`e2e/audits.spec.ts`, criterio de salida de la Fase 0) y el de programar un recordatorio y marcarlo
   como hecho desde la campana (`e2e/reminders.spec.ts`) y el del equipo: invitar, activar la cuenta con el enlace del correo, compartir y
-  no registrado (`e2e/team.spec.ts`) y el del operador (`e2e/operator.spec.ts`; de las normas, solo lectura, porque el corpus es inmutable; el Jefe solicita una y la anula), con Keycloak real. Antes: `pnpm dev:up && pnpm db:setup &&
+  no registrado (`e2e/team.spec.ts`) y el del operador (`e2e/operator.spec.ts`; de las normas, solo lectura, porque el corpus es inmutable; el Jefe solicita una y la anula; y la baja y reactivación de una entidad), con Keycloak real. Antes: `pnpm dev:up && pnpm db:setup &&
   pnpm db:seed` y, una vez, `pnpm --filter @app/web exec playwright install chromium`. Levanta la
   API y Vite si no están arriba. Lee `KEYCLOAK_AUDITOR_PASSWORD` del `.env`. No corre en
   `pnpm check` ni en la integración continua (necesita Keycloak).

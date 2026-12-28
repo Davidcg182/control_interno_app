@@ -109,6 +109,19 @@ describe('DrizzleSessionStore', () => {
     expect(await storedRow(session.id)).toBeUndefined();
   });
 
+  it('removes every session of an entity and none of another one (CA1)', async () => {
+    const a = await plantUser();
+    const b = await plantUser();
+    const own = [sessionOf(a), sessionOf(a)];
+    const foreign = sessionOf(b);
+    for (const session of [...own, foreign]) await store.open(session);
+
+    await store.removeAllOf(a.entityId);
+
+    for (const session of own) expect(await storedRow(session.id)).toBeUndefined();
+    expect(await storedRow(foreign.id)).toBeDefined();
+  });
+
   it('cannot point a session of A at a user of B', async () => {
     const a = await plantUser();
     const b = await plantUser();

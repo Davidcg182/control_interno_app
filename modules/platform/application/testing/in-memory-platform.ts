@@ -7,6 +7,7 @@ import {
   isStaleClaim,
 } from '../../domain/email-delivery.ts';
 import type { Entity } from '../../domain/entity.ts';
+import type { EntityStatusChange } from '../../domain/entity-status.ts';
 import { ExternalIdentity } from '../../domain/external-identity.ts';
 import type { IdempotencyKey } from '../../domain/idempotency-key.ts';
 import {
@@ -70,6 +71,7 @@ export interface InMemoryPlatform {
     entities: Entity[];
     // When each entity row was written: the database's created_at.
     provisionedAt: Map<string, Date>;
+    entityStatusChanges: EntityStatusChange[];
     roles: Role[];
     users: User[];
     // When each user row was written: the database's created_at.
@@ -108,6 +110,7 @@ export function createInMemoryPlatform(
   const store: InMemoryPlatform['store'] = {
     entities: [],
     provisionedAt: new Map(),
+    entityStatusChanges: [],
     roles: [],
     users: [],
     registeredAt: new Map(),
@@ -166,6 +169,11 @@ export function createInMemoryPlatform(
     user.invitationExpiresAt !== null &&
     !isInvitationLive(user.invitationExpiresAt, options.now());
 
+  const lastChangeOf = (entityId: string) =>
+    store.entityStatusChanges.findLast((change) => change.entityId === entityId) ?? null;
+  const currentStatusOf = (entityId: string) => lastChangeOf(entityId)?.status ?? 'active';
+  const isOpen = (entityId: string) => currentStatusOf(entityId) === 'active';
+
   const entities: EntityRepository = {
     provision: (entity, defaultRoles, firstInvitee) => {
       if (store.entities.some((e) => e.id === entity.id)) {
@@ -183,6 +191,16 @@ export function createInMemoryPlatform(
     exists: (entityId) => Promise.resolve(store.entities.some((e) => e.id === entityId)),
     nameOf: (entityId) =>
       Promise.resolve(store.entities.find((e) => e.id === entityId)?.name ?? null),
+    statusOf: (entityId) =>
+      Promise.resolve(
+        store.entities.some((e) => e.id === entityId) ? currentStatusOf(entityId) : null,
+      ),
+    setStatus: (change) => {
+      if (change.status !== currentStatusOf(change.entityId)) {
+        store.entityStatusChanges.push({ ...change, changedAt: options.now() });
+      }
+      return Promise.resolve(lastChangeOf(change.entityId));
+    },
   };
 
   const roles: RoleRepository = {
@@ -270,7 +288,9 @@ export function createInMemoryPlatform(
     resolve: (issuer, subject) => {
       const identity = store.identities.find((i) => i.issuer === issuer && i.subject === subject);
       const user = store.users.find((u) => u.id === identity?.userId);
-      if (!identity || user?.status !== 'active') return Promise.resolve(null);
+      if (!identity || user?.status !== 'active' || !isOpen(user.entityId)) {
+        return Promise.resolve(null);
+      }
       return Promise.resolve({ userId: identity.userId, entityId: identity.entityId });
     },
   };
@@ -329,7 +349,9 @@ export function createInMemoryPlatform(
     findPending: ({ issuer, subject }) => {
       const identity = store.identities.find((i) => i.issuer === issuer && i.subject === subject);
       const user = store.users.find((u) => u.id === identity?.userId);
-      if (user?.status !== 'invited' || isExpiredInvitation(user)) return Promise.resolve(null);
+      if (user?.status !== 'invited' || isExpiredInvitation(user) || !isOpen(user.entityId)) {
+        return Promise.resolve(null);
+      }
       return Promise.resolve({ userId: user.id, entityId: user.entityId });
     },
     releaseExpired: (email) => {
@@ -369,6 +391,10 @@ export function createInMemoryPlatform(
     },
     remove: (entityId, sessionId) => {
       store.sessions = store.sessions.filter((stored) => !isTarget(entityId, sessionId)(stored));
+      return Promise.resolve();
+    },
+    removeAllOf: (entityId) => {
+      store.sessions = store.sessions.filter(({ session }) => session.entityId !== entityId);
       return Promise.resolve();
     },
     purgeExpired: (idleTimeoutMs) => {
@@ -577,7 +603,11 @@ export function createInMemoryPlatform(
               emailStatus: deliveries.find((d) => d.userId === userId)?.status ?? null,
             }));
           const createdAt = store.provisionedAt.get(entityId) ?? options.now();
-          return { entityId, name, createdAt, heads };
+          const last = lastChangeOf(entityId);
+          const deactivation =
+            last?.status === 'deactivated' ? { at: last.changedAt, note: last.note } : null;
+          const status = currentStatusOf(entityId);
+          return { entityId, name, createdAt, status, deactivation, heads };
         }),
       ),
   };
@@ -588,7 +618,7 @@ export function createInMemoryPlatform(
         store.reminders
           .filter((r) => {
             const user = store.users.find((u) => u.id === r.userId);
-            return user?.status === 'active' && noticeFor(r, today) !== null;
+            return user?.status === 'active' && isOpen(r.entityId) && noticeFor(r, today) !== null;
           })
           .map((r) => ({ entityId: r.entityId, reminderId: r.id })),
       ),

@@ -3,6 +3,7 @@ import { err } from '@app/kernel/result';
 import { describe, expect, it } from 'vitest';
 import { operatorEntityId } from '../domain/operator.ts';
 import { inviteHead } from './invite-head.ts';
+import { setEntityStatus } from './set-entity-status.ts';
 import { createTeamFixture } from './testing/team-fixture.ts';
 
 async function setup() {
@@ -95,6 +96,16 @@ describe('inviteHead', () => {
 
     expect(await invite({ entityId })).toEqual(err('unknown_entity'));
     expect(team.mailer.sent).toEqual([]);
+  });
+
+  it('invites nobody into a deactivated entity: no email and no account (CA4)', async () => {
+    const { team, operator, entityId, invite } = await setup();
+    await setEntityStatus(team.deps, { actor: operator, entityId, status: 'deactivated' });
+
+    expect(await invite()).toEqual(err('entity_deactivated'));
+
+    expect(team.mailer.sent).toEqual([]);
+    expect(team.identity.store).toEqual([]);
   });
 
   it('forbids a head of control, even in their own entity', async () => {

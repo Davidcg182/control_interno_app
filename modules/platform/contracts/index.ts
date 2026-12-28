@@ -24,6 +24,7 @@ const operatorCapabilities = [
   'operator:entity:read',
   'operator:entity:invite',
   'operator:head:invite',
+  'operator:entity:deactivate',
 ] as const;
 
 export const operatorCatalog = {
@@ -266,12 +267,20 @@ export const setMemberStatusRequestSchema = z.object({ status: z.enum(['active',
 // 'failed': the change is done here, but the account at the identity provider did not follow it.
 export const memberStatusChangeSchema = z.object({ account: z.enum(['synced', 'failed']) });
 
+// Repeats the domain's values on purpose: contracts never import the domain (see contracts.test.ts).
+export const entityStatusSchema = z.enum(['active', 'deactivated']);
+
 export const entityListSchema = z.object({
   entities: z.array(
     z.object({
       entityId: z.uuid(),
       name: z.string(),
       createdAt: z.iso.datetime({ offset: true }),
+      status: entityStatusSchema,
+      // Null while the entity is active.
+      deactivation: z
+        .object({ at: z.iso.datetime({ offset: true }), note: z.string().nullable() })
+        .nullable(),
       heads: z.array(
         z.object({
           userId: z.uuid(),
@@ -288,6 +297,17 @@ export const entityListSchema = z.object({
 });
 
 export type EntityListDto = z.infer<typeof entityListSchema>;
+
+export const setEntityStatusRequestSchema = z.object({
+  status: entityStatusSchema,
+  // An empty one counts as none.
+  note: z.string().trim().max(500).optional(),
+});
+
+export type SetEntityStatusRequestDto = z.input<typeof setEntityStatusRequestSchema>;
+
+// 'failed': the change is done here, but some account at the identity provider did not follow it.
+export const entityStatusChangeSchema = z.object({ accounts: z.enum(['synced', 'failed']) });
 
 export const inviteHeadRequestSchema = z.object({
   name: personNameSchema,

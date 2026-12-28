@@ -3,6 +3,7 @@ import { err } from '@app/kernel/result';
 import { describe, expect, it } from 'vitest';
 import { inviteTenant } from './invite-tenant.ts';
 import { listEntities } from './list-entities.ts';
+import { setEntityStatus } from './set-entity-status.ts';
 import { createTeamFixture, days } from './testing/team-fixture.ts';
 
 async function setup() {
@@ -37,6 +38,8 @@ describe('listEntities', () => {
           entityId: invitedId,
           name: 'Envigado',
           createdAt: team.clock.now(),
+          status: 'active',
+          deactivation: null,
           heads: [
             {
               userId: invitedId,
@@ -53,6 +56,8 @@ describe('listEntities', () => {
           entityId,
           name: 'Itagüí',
           createdAt,
+          status: 'active',
+          deactivation: null,
           heads: [
             {
               userId: head.userId,
@@ -93,6 +98,30 @@ describe('listEntities', () => {
       value: { kind: 'set_status', userId: invitedId, status: 'active' },
     }));
     expect(await headsNow()).toEqual([['active', false, null]]);
+  });
+
+  it('keeps a deactivated entity in the list, with the date and the note, until it is back', async () => {
+    const { team, operator, entityId } = await setup();
+    const set = (status: 'active' | 'deactivated', note?: string) =>
+      setEntityStatus(team.deps, {
+        actor: operator,
+        entityId,
+        status,
+        ...(note === undefined ? {} : { note }),
+      });
+    const listed = () => listEntities(team.deps, { actor: operator });
+
+    await set('deactivated', 'Falta de pago');
+    const at = team.clock.now();
+    team.clock.advanceMinutes(5);
+    expect(await listed()).toMatchObject({
+      value: [{ entityId, status: 'deactivated', deactivation: { at, note: 'Falta de pago' } }],
+    });
+
+    await set('active');
+    expect(await listed()).toMatchObject({
+      value: [{ entityId, status: 'active', deactivation: null }],
+    });
   });
 
   it('forbids a head of control', async () => {

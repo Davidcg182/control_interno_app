@@ -44,6 +44,7 @@ import {
   listTeam,
   type IdentityAccounts,
   type Mailer,
+  type PendingEntityRequests,
   provisionEntity,
   purgeExpiredSessions,
   purgeIdempotencyKeys,
@@ -61,6 +62,7 @@ import {
   type RoleTemplate,
   scheduleReminder,
   sendReminderEmails,
+  setEntityStatus,
   setMemberStatus,
   startSession,
 } from '@app/platform/application';
@@ -90,6 +92,7 @@ import {
 import {
   addCorpusSource,
   approveCorpusVersion,
+  cancelEntityRequests,
   cancelRegulationRequest,
   compareCorpusVersion,
   annulEntityDocumentEvent,
@@ -523,6 +526,43 @@ export function composeRegulationRequests(db: Database, platform: Platform) {
       listPendingRegulationRequests(deps, input),
     resolveRegulationRequest: (input: InputOf<typeof resolveRegulationRequest>) =>
       resolveRegulationRequest(deps, input),
+    cancelEntityRequests: (input: InputOf<typeof cancelEntityRequests>) =>
+      cancelEntityRequests(deps, input),
+  };
+}
+
+type RegulationRequests = ReturnType<typeof composeRegulationRequests>;
+
+// platform never imports regulations: its consumer port is wired here to the regulations facade.
+// An operator without the capability to answer requests is a badly granted role: it throws.
+export const pendingEntityRequestsOf = (
+  regulations: Pick<RegulationRequests, 'cancelEntityRequests'>,
+): PendingEntityRequests => ({
+  cancelAll: async (input) => {
+    const cancelled = await regulations.cancelEntityRequests(input);
+    if (!cancelled.ok) throw new Error(`cancelEntityRequests failed: ${cancelled.error}`);
+  },
+});
+
+// Apart from composePlatform: it needs regulations, which is composed over platform.
+export function composeEntityAdministration(
+  db: Database,
+  platform: Pick<Platform, 'accessPolicy'>,
+  requests: PendingEntityRequests,
+  accounts: IdentityAccounts,
+) {
+  const deps = {
+    entities: createDrizzleEntityRepository(db),
+    sessions: createDrizzleSessionStore(db),
+    team: createDrizzleTeamRepository(db),
+    users: createDrizzleUserRepository(db),
+    activityLog: createDrizzleActivityLog(db),
+    policy: platform.accessPolicy,
+    requests,
+    accounts,
+  };
+  return {
+    setEntityStatus: (input: InputOf<typeof setEntityStatus>) => setEntityStatus(deps, input),
   };
 }
 

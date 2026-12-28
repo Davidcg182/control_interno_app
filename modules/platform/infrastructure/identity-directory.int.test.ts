@@ -13,6 +13,7 @@ const { db, close } = runtimeDatabase();
 const owner = ownerPool();
 const users = createDrizzleUserRepository(db);
 const directory = createPostgresIdentityDirectory(db);
+const entities = createDrizzleEntityRepository(db);
 
 afterAll(async () => {
   await close();
@@ -21,7 +22,7 @@ afterAll(async () => {
 
 async function plantUser(subject: string) {
   const entity = await provisionEntity(
-    { entities: createDrizzleEntityRepository(db), catalogs: [], defaultRoles: [] },
+    { entities, catalogs: [], defaultRoles: [] },
     { name: 'Alcaldía' },
   );
   if (!entity.ok) throw new Error(entity.error);
@@ -57,6 +58,22 @@ describe('resolve_external_identity, called by app_runtime without entity contex
     await disableUser({ users }, planted);
 
     expect(await directory.resolve(issuer, subject)).toBeNull();
+  });
+
+  it('returns nothing while the entity is deactivated, and the user again once it is back (CA2, CA6)', async () => {
+    const subject = newId();
+    const planted = await plantUser(subject);
+    const other = newId();
+    const untouched = await plantUser(other);
+    const { entityId } = planted;
+    const change = { entityId, note: null, changedByUserId: newId() };
+
+    await entities.setStatus({ ...change, id: newId(), status: 'deactivated' });
+    expect(await directory.resolve(issuer, subject)).toBeNull();
+    expect(await directory.resolve(issuer, other)).toEqual(untouched);
+
+    await entities.setStatus({ ...change, id: newId(), status: 'active' });
+    expect(await directory.resolve(issuer, subject)).toEqual(planted);
   });
 
   it('leaves the table itself unreadable without context', async () => {

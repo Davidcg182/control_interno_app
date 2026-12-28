@@ -34,6 +34,7 @@ const operatorCapabilities = [
   'operator:entity:read',
   'operator:entity:invite',
   'operator:head:invite',
+  'operator:entity:deactivate',
 ];
 
 export const operatorCatalog = {

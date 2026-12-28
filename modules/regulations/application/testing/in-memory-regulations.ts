@@ -423,6 +423,12 @@ export function createInMemoryRegulations(
       if (pending) store.requests[index] = { ...pending, ...closure };
       return Promise.resolve(pending !== undefined);
     },
+    closePending: (entityId, closure) => {
+      store.requests = store.requests.map((r) =>
+        r.entityId === entityId && r.status === 'pending' ? { ...r, ...closure } : r,
+      );
+      return Promise.resolve();
+    },
     listPending: () => Promise.resolve(store.requests.filter((r) => r.status === 'pending')),
   };
 

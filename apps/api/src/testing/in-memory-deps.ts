@@ -38,6 +38,7 @@ import {
   revokeHeadInvitation,
   revokeInvitation,
   scheduleReminder,
+  setEntityStatus,
   setMemberStatus,
   startSession,
 } from '@app/platform/application';
@@ -54,6 +55,7 @@ import {
   addCorpusSource,
   annulEntityDocumentEvent,
   approveCorpusVersion,
+  cancelEntityRequests,
   cancelRegulationRequest,
   compareCorpusVersion,
   createRegulationRequest,
@@ -75,6 +77,7 @@ import type { AppDeps } from '../app.ts';
 import {
   auditTeamDirectoryOf,
   entityTimeZone,
+  pendingEntityRequestsOf,
   regulationsEntityNamesOf,
   reminderSubjectsOf,
 } from '../composition-root.ts';
@@ -152,7 +155,13 @@ export function inMemoryDeps(
     policy: accessPolicy,
     today: () => '2026-12-09',
   };
-  const operatorDeps = { ...teamDeps, defaultRoles: testRoleTemplates };
+  const operatorDeps = {
+    ...teamDeps,
+    defaultRoles: testRoleTemplates,
+    requests: pendingEntityRequestsOf({
+      cancelEntityRequests: (input) => cancelEntityRequests(regulationDeps, input),
+    }),
+  };
   const deps = {
     operator: {
       claimIdempotencyKey: (input) =>
@@ -162,6 +171,7 @@ export function inMemoryDeps(
       inviteHead: (input) => inviteHead(teamDeps, input),
       resendHeadInvitation: (input) => resendHeadInvitation(teamDeps, input),
       revokeHeadInvitation: (input) => revokeHeadInvitation(teamDeps, input),
+      setEntityStatus: (input) => setEntityStatus(operatorDeps, input),
     },
     formTemplates: {
       claimIdempotencyKey: (input) =>

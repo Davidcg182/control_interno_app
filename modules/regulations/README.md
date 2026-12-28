@@ -33,6 +33,8 @@ búsqueda: `docs/diseno/011-S0-03-rag-citas.md`.
 - **El Jefe pide, el operador decide.** Una solicitud (`include`, `change` o `remove`) no cambia ninguna norma. Se cierra
   una sola vez: la anula cualquier Jefe de su entidad o la responde el operador, y gana quien llegue primero
   (`request_closed`). El Jefe ve la respuesta, no quién la firmó; el operador ve la entidad, no la persona.
+  Si el operador da de baja la entidad, `cancelEntityRequests` anula las pendientes con "Desactivación de la entidad"; no
+  vuelven al reactivarla.
 - **Descartar.** Una candidata descartada no se puede aprobar ni vuelve a salir por revisar; el mismo texto,
   cargado otra vez, es una candidata nueva.
 - **El alcance es de cada versión** (`articlePrefixes`): títulos, capítulos o artículos sueltos, sin punto final; vacío es la

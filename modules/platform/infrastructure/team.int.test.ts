@@ -238,6 +238,21 @@ describe('invitations in Postgres', () => {
     expect(await deps.invitations.findPending({ issuer, subject: '%' })).toBeNull();
   });
 
+  it('finds no invitation of a deactivated entity until it is back (CA2, CA6)', async () => {
+    const { head } = await plantEntityWithHead();
+    const { entityId } = head;
+    const { userId } = await invite(head, 'Auditor');
+    const subject = await subjectOf(entityId, userId);
+    const change = { entityId, note: null, changedByUserId: newId() };
+    const accept = () => acceptInvitation(deps, { issuer, subject, emailVerified: true });
+
+    await deps.entities.setStatus({ ...change, id: newId(), status: 'deactivated' });
+    expect(await accept()).toEqual({ ok: false, error: 'no_invitation' });
+
+    await deps.entities.setStatus({ ...change, id: newId(), status: 'active' });
+    expect(await accept()).toEqual({ ok: true, value: { userId, entityId } });
+  });
+
   it('hides the identity of a pending invitation from another entity', async () => {
     const { head } = await plantEntityWithHead();
     const other = await plantEntityWithHead();

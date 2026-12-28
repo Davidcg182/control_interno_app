@@ -20,4 +20,9 @@ export {
 } from './reminder-subjects-contract.ts';
 export { createFakeIdentityAccounts, type FakeIdentityAccounts } from './fake-identity-accounts.ts';
 export { createFakeMailer, type FakeMailer } from './fake-mailer.ts';
+export { createFakePendingEntityRequests } from './fake-pending-entity-requests.ts';
+export {
+  describePendingEntityRequestsContract,
+  type PendingEntityRequestsContractSetup,
+} from './pending-entity-requests-contract.ts';
 export { plantOperator } from './operator-fixture.ts';

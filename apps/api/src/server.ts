@@ -6,6 +6,7 @@ import {
   composeAudits,
   composeCorpusAdministration,
   composeCorpusOutbound,
+  composeEntityAdministration,
   composeEntityDocuments,
   composeFormTemplates,
   composePlatform,
@@ -14,6 +15,7 @@ import {
   composeReminders,
   identityAccountsOf,
   noEmbeddingModel,
+  pendingEntityRequestsOf,
   smtpMail,
 } from './composition-root.ts';
 import {
@@ -28,11 +30,9 @@ const config = loadConfig(process.env);
 const mail = smtpMail(loadMailConfig(process.env));
 const regulationsConfig = loadRegulationsConfig(process.env);
 const { db, close } = createDatabase(config.databaseUrl);
-const platform = composePlatform(
-  db,
-  mail,
-  identityAccountsOf(loadIdentityAdminConfig(process.env)),
-);
+const accounts = identityAccountsOf(loadIdentityAdminConfig(process.env));
+const platform = composePlatform(db, mail, accounts);
+const regulationRequests = composeRegulationRequests(db, platform);
 const audits = composeAudits(
   db,
   platform,
@@ -52,10 +52,18 @@ const app = buildApp({
   sessions: platform,
   accessPolicy: platform.accessPolicy,
   team: platform,
-  operator: platform,
+  operator: {
+    ...platform,
+    ...composeEntityAdministration(
+      db,
+      platform,
+      pendingEntityRequestsOf(regulationRequests),
+      accounts,
+    ),
+  },
   formTemplates: composeFormTemplates(db, platform, objectStorage),
   documents: composeEntityDocuments(db, platform, outbound),
-  regulations: { ...corpus, ...composeRegulationRequests(db, platform) },
+  regulations: { ...corpus, ...regulationRequests },
   audits,
   reminders: composeReminders(db, audits, mail),
 });

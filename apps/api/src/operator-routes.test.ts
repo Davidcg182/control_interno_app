@@ -2,7 +2,7 @@ import { Writable } from 'node:stream';
 import { newId } from '@app/kernel/id';
 import { operatorEntityId, startSession } from '@app/platform/application';
 import { createTeamFixture, testIssuer } from '@app/platform/application/testing';
-import { actorSchema, entityListSchema } from '@app/platform/contracts';
+import { actorSchema, entityListSchema, entityStatusChangeSchema } from '@app/platform/contracts';
 import type { LightMyRequestResponse } from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
 import { type App, buildApp } from './app.ts';
@@ -28,10 +28,16 @@ interface SendOptions {
 async function setup() {
   const team = createTeamFixture();
   const logs: string[] = [];
+  const fakes = inMemoryDeps(
+    team.platform,
+    team.clock.now,
+    team.mailer.mailer,
+    team.identity.accounts,
+  );
   const app = buildApp({
     config: { publicOrigin, cookieSecret: 's'.repeat(32), logLevel: 'info', trustProxy: false },
     identityProvider: createFakeIdentityProvider().provider,
-    ...inMemoryDeps(team.platform, team.clock.now, team.mailer.mailer, team.identity.accounts).deps,
+    ...fakes.deps,
     logStream: new Writable({
       write(chunk: Buffer, _encoding, done) {
         logs.push(chunk.toString());
@@ -69,6 +75,8 @@ async function setup() {
   const headsUrl = (id = entityId) => `${entitiesUrl}/${id}/heads`;
   const inviteHead = (body: object = {}, key = newId(), id = entityId) =>
     send('POST', headsUrl(id), { key, payload: { ...marta, ...body } });
+  const statusUrl = (id = entityId) => `${entitiesUrl}/${id}/status`;
+  const setStatus = (payload: object, id = entityId) => send('PUT', statusUrl(id), { payload });
 
   return {
     app,
@@ -82,6 +90,8 @@ async function setup() {
     inviteEntity,
     inviteHead,
     headsUrl,
+    setStatus,
+    requestStore: fakes.regulations.store,
   };
 }
 
@@ -98,6 +108,7 @@ const routes: [Method, string, object | undefined][] = [
   ['POST', `${entitiesUrl}/${anyId}/heads`, { name: 'Marta', email: 'marta@envigado.gov.co' }],
   ['POST', `${entitiesUrl}/${anyId}/heads/${anyId}/resend`, undefined],
   ['DELETE', `${entitiesUrl}/${anyId}/heads/${anyId}`, undefined],
+  ['PUT', `${entitiesUrl}/${anyId}/status`, { status: 'deactivated' }],
 ];
 
 describe('who may use the operator routes', () => {
@@ -357,12 +368,132 @@ describe('the heads of an entity', () => {
   });
 });
 
-it('keeps names and addresses out of the logs', async () => {
+describe('PUT /api/operator/entities/:entityId/status', () => {
+  const deactivate = { status: 'deactivated', note: 'Falta de pago' };
+
+  it('cuts an open session at its next request, and lets the head in again once active', async () => {
+    const s = await setup();
+    const cookie = await s.signIn('jefe');
+    const asked = await s.send('POST', '/api/regulations/requests', {
+      cookie,
+      key: newId(),
+      payload: { kind: 'include', norm: 'Ley 909 de 2004', reason: 'Talento Humano' },
+    });
+    expect(asked.statusCode).toBe(201);
+
+    const response = await s.setStatus(deactivate);
+
+    expect(response.statusCode).toBe(200);
+    expect(entityStatusChangeSchema.parse(response.json())).toEqual({ accounts: 'synced' });
+    expect(problem(await s.send('GET', '/api/me', { cookie }))).toEqual([401, 'unauthenticated']);
+    await expect(s.signIn('jefe')).rejects.toThrow('unknown_identity');
+    expect(s.requestStore.requests).toMatchObject([
+      { status: 'cancelled', response: 'Desactivación de la entidad' },
+    ]);
+
+    expect((await s.setStatus({ status: 'active' })).json()).toEqual({ accounts: 'synced' });
+    const back = await s.send('GET', '/api/me', { cookie: await s.signIn('jefe') });
+    expect(actorSchema.parse(back.json()).userId).toBe(s.head.userId);
+  });
+
+  it('shows the state, the date and the note in the list', async () => {
+    const s = await setup();
+    const stateOf = async () => {
+      const { entities } = entityListSchema.parse((await s.send('GET', entitiesUrl)).json());
+      return entities.map(({ status, deactivation }) => ({ status, deactivation }));
+    };
+    expect(await stateOf()).toEqual([{ status: 'active', deactivation: null }]);
+
+    await s.setStatus(deactivate);
+
+    const deactivation = { at: s.team.clock.now().toISOString(), note: 'Falta de pago' };
+    expect(await stateOf()).toEqual([{ status: 'deactivated', deactivation }]);
+  });
+
+  it('takes an empty note as none', async () => {
+    const s = await setup();
+
+    expect((await s.setStatus({ status: 'deactivated', note: ' ' })).statusCode).toBe(200);
+
+    expect(s.team.platform.store.entityStatusChanges).toMatchObject([{ note: null }]);
+  });
+
+  it('answers 409 to inviting and resending while it is deactivated, but still revokes', async () => {
+    const s = await setup();
+    const url = `${s.headsUrl()}/${userIdOf(await s.inviteHead())}`;
+    await s.setStatus(deactivate);
+    s.team.clock.advanceMinutes(1);
+
+    expect(problem(await s.inviteHead({ email: 'otra@itagui.gov.co' }))).toEqual([
+      409,
+      'entity_deactivated',
+    ]);
+    expect(problem(await s.send('POST', `${url}/resend`, { key: newId() }))).toEqual([
+      409,
+      'entity_deactivated',
+    ]);
+    expect((await s.send('DELETE', url)).statusCode).toBe(204);
+  });
+
+  it('says that the provider did not follow and leaves a warning; repeating it completes it', async () => {
+    const s = await setup();
+    const account = s.team.identity.plant({
+      subject: 'jefe',
+      email: 'jefe@itagui.gov.co',
+      emailVerified: true,
+    });
+    s.team.identity.breakDown();
+
+    const failed = await s.setStatus(deactivate);
+
+    expect([failed.statusCode, failed.json()]).toEqual([200, { accounts: 'failed' }]);
+    const warning = s.logs.find((line) => line.includes('Accounts of the entity out of step'));
+    expect(JSON.parse(warning ?? '{}')).toMatchObject({ level: 40, entityId: s.entityId });
+    s.team.identity.control.failing = [];
+    expect((await s.setStatus(deactivate)).json()).toEqual({ accounts: 'synced' });
+    expect(account.enabled).toBe(false);
+  });
+
+  it.each([
+    ['an unknown status', { status: 'deleted' }],
+    ['no status', { note: 'x' }],
+    ['a long note', { status: 'deactivated', note: 'x'.repeat(501) }],
+  ])('answers 400 to %s', async (_case, payload) => {
+    const s = await setup();
+
+    expect(problem(await s.setStatus(payload))).toEqual([400, 'validation_failed']);
+    expect(s.team.platform.store.entityStatusChanges).toEqual([]);
+  });
+
+  it('answers 400 to a bad id and the same 404 to an unknown entity and the internal one', async () => {
+    const s = await setup();
+
+    expect(problem(await s.setStatus(deactivate, 'itagui'))).toEqual([400, 'validation_failed']);
+    for (const id of [newId(), operatorEntityId]) {
+      expect(problem(await s.setStatus(deactivate, id))).toEqual([404, 'not_found']);
+    }
+  });
+
+  it('allows ten a minute', async () => {
+    const s = await setup();
+    for (let i = 0; i < 10; i++) {
+      expect((await s.setStatus(deactivate)).statusCode).toBe(200);
+    }
+
+    expect(problem(await s.setStatus(deactivate))).toEqual([429, 'rate_limited']);
+  });
+});
+
+it('keeps names, addresses and notes out of the logs', async () => {
   const s = await setup();
+  s.team.identity.breakDown();
+  await s.setStatus({ status: 'deactivated', note: 'Falta de pago' });
+  s.team.identity.control.failing = [];
+  await s.setStatus({ status: 'active' });
   await s.inviteEntity();
   await s.inviteHead({ email: 'pedro@itagui.gov.co' });
   await s.inviteEntity({ email: 'jefe@itagui.gov.co' });
   await s.send('GET', entitiesUrl);
 
-  expect(s.logs.join('')).not.toMatch(/gov\.co|Marta|Envigado/);
+  expect(s.logs.join('')).not.toMatch(/gov\.co|Marta|Envigado|Falta de pago/);
 });

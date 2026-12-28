@@ -5,7 +5,7 @@ import { adminCapability } from '../domain/team.ts';
 import { User } from '../domain/user.ts';
 import type { Actor } from './actor.ts';
 import { deliverInvitation } from './deliver-invitation.ts';
-import { isOperableEntity, recordOperatorActivity } from './operator-support.ts';
+import { checkOpenEntity, recordOperatorActivity } from './operator-support.ts';
 import { type EmailTaken, placeInvitation } from './place-invitation.ts';
 import { catalogedRoles, type TeamDeps } from './team-support.ts';
 
@@ -14,6 +14,7 @@ export type InviteHeadResult =
       { entityId: string; userId: string; emailStatus: EmailStatus },
       | 'forbidden'
       | 'unknown_entity'
+      | 'entity_deactivated'
       | 'empty_display_name'
       | 'invalid_email'
       | 'admin_limit_reached'
@@ -35,7 +36,8 @@ export async function inviteHead(
 ): Promise<InviteHeadResult> {
   const { actor, entityId, userId, correlationId } = input;
   if (!deps.policy.can(actor, 'operator:head:invite')) return err('forbidden');
-  if (!(await isOperableEntity(deps, entityId))) return err('unknown_entity');
+  const open = await checkOpenEntity(deps, entityId);
+  if (!open.ok) return open;
   const email = EmailAddress.parse(input.email);
   if (!email.ok) return email;
   const invitee = User.invite({

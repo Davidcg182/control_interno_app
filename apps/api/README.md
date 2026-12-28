@@ -11,7 +11,7 @@ Adaptador HTTP (Fastify 5) del núcleo y raíz de composición. Las reglas de se
 | `src/server.ts` | Arranque: `loadConfig` → `createDatabase` → `buildApp` → `listen`; `SIGTERM` cierra la app y el pool |
 | `src/app.ts` | `buildApp(deps)`: crea la instancia sin escuchar (las pruebas usan `inject()`) |
 | `src/config.ts` | `loadConfig(env)`: esquema Zod de las variables; falla al arrancar nombrando cada variable inválida. `loadRegulationsConfig(env)`: además, las `OBJECT_STORAGE_*` y las del modelo de vectores. `loadMailConfig(env)`: `PUBLIC_ORIGIN` y las `SMTP_*` y `MAIL_FROM`, para lo que envía correo (`SMTP_SECURITY=none` solo hacia *loopback*). `loadIdentityAdminConfig(env)`: las `IDENTITY_ADMIN_*` y el emisor sin barra final, para lo que crea o cierra cuentas (servidor y comando del operador) |
-| `src/composition-root.ts` | Único archivo que importa `infrastructure/` de los módulos: arma los casos de uso (`composePlatform(db, mail)`, `composeFormTemplates`, `composeEntityDocuments`, `composeAudits`, `composeReminders(db, audits, mail)`; `smtpMail(config)` o `noMail`, que falla cerrado, para lo que no envía) y conecta los puertos consumidores: los de `audits` a la fachada de `platform` (`auditActivityLogOf`, `accessPolicy`) y `ReminderSubjects` de `platform` a `getAudit` (`reminderSubjectsOf`). `entityTimeZone` (`America/Bogota`) fija el "hoy" de los recordatorios |
+| `src/composition-root.ts` | Único archivo que importa `infrastructure/` de los módulos: arma los casos de uso (`composePlatform(db, mail)`, `composeFormTemplates`, `composeEntityDocuments`, `composeAudits`, `composeReminders(db, audits, mail)`; `smtpMail(config)` o `noMail`, que falla cerrado, para lo que no envía) y conecta los puertos consumidores: los de `audits` a la fachada de `platform` (`auditActivityLogOf`, `accessPolicy`) y `ReminderSubjects` de `platform` a `getAudit` (`reminderSubjectsOf`) y `PendingEntityRequests` a `regulations` (`pendingEntityRequestsOf`, en `composeEntityAdministration`). `entityTimeZone` (`America/Bogota`) fija el "hoy" de los recordatorios |
 | `src/binary-body.ts` | `binaryBodyParser(app, contentType, maxBytes)`: el cuerpo de una ruta con archivo. Va en su propio plugin, con el permiso en `onRequest`: se niega antes de leer el archivo |
 | `src/today-in.ts` | `todayIn(timeZone, now?)`: la fecha `YYYY-MM-DD` en una zona horaria |
 | `src/plugins/` | Plugins comunes (tabla siguiente) |
@@ -79,10 +79,11 @@ de su entidad; aún no tiene ruta (la usa el redactor de hallazgos en la Fase 1)
 
 | Ruta | Capacidad | Respuestas |
 |---|---|---|
-| `GET /api/operator/entities` | `operator:entity:read` | 200 `{ entities }`: las 200 más recientes con nombre, fecha y Jefes; sin "Plataforma" |
+| `GET /api/operator/entities` | `operator:entity:read` | 200 `{ entities }`: las 200 más recientes con nombre, fecha, Jefes, estado (`status`) y `deactivation` (`{ at, note }` o `null`); sin "Plataforma" |
+| `PUT /api/operator/entities/:entityId/status` (`{ status, note? }`; 10/min) | `operator:entity:deactivate` | 200 `{ accounts }`: `failed` si alguna cuenta del proveedor no siguió el cambio (repetir la solicitud lo completa; `warn` con el `entityId`); 404 |
 | `POST /api/operator/entities` (`{ entityName, name, email }`, `Idempotency-Key`; 10/min) | `operator:entity:invite` | 201 `{ entityId, userId, emailStatus }`; el reintento con la misma clave no duplica nada; 409 `email_already_registered` con `registeredSince`; 422 `idempotency_key_reused` |
-| `POST /api/operator/entities/:entityId/heads` (`{ name, email }`, `Idempotency-Key`; 10/min) | `operator:head:invite` | 201 como la anterior; 404; 409 `admin_limit_reached` o `email_already_registered`; 422 |
-| `POST /api/operator/entities/:entityId/heads/:userId/resend` (`Idempotency-Key`; 10/min) | `operator:head:invite` | 201 `{ userId, emailStatus }`; 404; 409 `admin_limit_reached`; 429 `resend_too_soon` |
+| `POST /api/operator/entities/:entityId/heads` (`{ name, email }`, `Idempotency-Key`; 10/min) | `operator:head:invite` | 201 como la anterior; 404; 409 `entity_deactivated`, `admin_limit_reached` o `email_already_registered`; 422 |
+| `POST /api/operator/entities/:entityId/heads/:userId/resend` (`Idempotency-Key`; 10/min) | `operator:head:invite` | 201 `{ userId, emailStatus }`; 404; 409 `entity_deactivated` o `admin_limit_reached`; 429 `resend_too_soon` |
 | `DELETE /api/operator/entities/:entityId/heads/:userId` | `operator:head:invite` | 204 (con el mismo aviso en el log); 404 |
 
 El 404 es el mismo para una entidad que no existe, para "Plataforma" y para quien no sea un Jefe con

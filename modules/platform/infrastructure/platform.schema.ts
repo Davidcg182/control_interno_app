@@ -18,6 +18,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { activityOrigins } from '../domain/activity-log-entry.ts';
 import { emailKinds, emailStatuses } from '../domain/email-delivery.ts';
+import { entityStatuses } from '../domain/entity-status.ts';
 import type { FormField } from '../domain/form-schema.ts';
 import { type EarlyNoticeDays, reminderNotices, reminderSubjectTypes } from '../domain/reminder.ts';
 
@@ -30,10 +31,39 @@ export const userStatus = pgEnum('user_status', ['active', 'disabled', 'invited'
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
 
+export const entityStatus = pgEnum('entity_status', entityStatuses);
+
 export const entities = entityScopedTable(
   'entities',
-  { name: text('name').notNull(), createdAt: createdAt() },
+  {
+    name: text('name').notNull(),
+    status: entityStatus('status').notNull().default('active'),
+    createdAt: createdAt(),
+  },
   (t) => [primaryKey({ name: 'entities_pkey', columns: [t.entityId] })],
+);
+
+export const entityStatusChanges = entityScopedTable(
+  'entity_status_changes',
+  {
+    id: uuid('id').primaryKey(),
+    status: entityStatus('status').notNull(),
+    note: text('note'),
+    // No foreign key: the operator is a user of another entity.
+    changedByUserId: uuid('changed_by_user_id').notNull(),
+    // Not now(): that is when the transaction began, before it waited for the entity's row.
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .default(sql`clock_timestamp()`),
+  },
+  (t) => [
+    index('entity_status_changes_entity_idx').on(t.entityId, t.createdAt),
+    foreignKey({
+      name: 'entity_status_changes_entity_fk',
+      columns: [t.entityId],
+      foreignColumns: [entities.entityId],
+    }),
+  ],
 );
 
 export const users = entityScopedTable(
