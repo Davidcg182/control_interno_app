@@ -772,14 +772,6 @@
     "reason": "Tema vecino: el corpus habla de capacitación, pero no de horas exigidas al auditor."
   },
   {
-    "id": "N15",
-    "type": "no-answer",
-    "group": "validation",
-    "text": "¿Qué norma regula las vacaciones de los empleados públicos?",
-    "expected": [],
-    "reason": "Antes S22: el Título 2.2.5 del 1083 (vacaciones) no está en el corpus; el 648 lo modifica, pero su texto compilado no se indexa."
-  },
-  {
     "id": "N16",
     "type": "no-answer",
     "group": "calibration",
@@ -1463,5 +1455,228 @@
     "text": "¿Cuánto se paga de honorarios a un auditor externo contratado por la entidad?",
     "expected": [],
     "reason": "Ni el corpus ni los documentos de la entidad fijan honorarios."
+  },
+  {
+    "id": "E28",
+    "type": "exact",
+    "group": "calibration",
+    "text": "¿Qué dice el artículo 2.2.11.1.1 del Decreto 1083 de 2015?",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.11.1.1"
+      }
+    ],
+    "reason": "Causales de retiro del servicio."
+  },
+  {
+    "id": "E29",
+    "type": "exact",
+    "group": "validation",
+    "text": "Decreto 1083 de 2015, artículo 2.2.5.3.3",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.5.3.3"
+      }
+    ],
+    "reason": "Provisión de las vacancias temporales."
+  },
+  {
+    "id": "S71",
+    "type": "semantic",
+    "group": "validation",
+    "text": "¿Qué norma regula las vacaciones de los empleados públicos?",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.5.5.50"
+      }
+    ],
+    "reason": "Antes N15 (sin respuesta): con el Título 2.2.5 tiene respuesta. \"Las vacaciones se regirán por lo dispuesto en el Decreto-ley 1045 de 1978\"."
+  },
+  {
+    "id": "S72",
+    "type": "semantic",
+    "group": "calibration",
+    "text": "¿En qué plazo debe presentar su informe un servidor que terminó una comisión de servicios?",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.5.5.29"
+      }
+    ],
+    "reason": "Dentro de los tres días siguientes a la finalización de la comisión."
+  },
+  {
+    "id": "S73",
+    "type": "semantic",
+    "group": "validation",
+    "text": "¿Cuánto tiempo tiene una persona nombrada para tomar posesión del cargo?",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.5.1.7"
+      }
+    ],
+    "reason": "Diez días hábiles desde la aceptación, prorrogables por escrito hasta noventa más."
+  },
+  {
+    "id": "S74",
+    "type": "semantic",
+    "group": "calibration",
+    "text": "¿Quién debe verificar que un aspirante cumple los requisitos del empleo antes de nombrarlo?",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.5.1.5"
+      }
+    ],
+    "reason": "El jefe de la unidad de personal o quien haga sus veces: requisitos, competencias y antecedentes."
+  },
+  {
+    "id": "S75",
+    "type": "semantic",
+    "group": "validation",
+    "text": "¿Cuántos días de permiso remunerado se le pueden dar a un empleado público?",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.5.5.17"
+      }
+    ],
+    "reason": "Hasta tres días hábiles cuando medie justa causa."
+  },
+  {
+    "id": "S76",
+    "type": "semantic",
+    "group": "calibration",
+    "text": "¿En qué fechas actualizan su declaración de bienes y rentas los servidores de una alcaldía?",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.16.4"
+      }
+    ],
+    "reason": "Literal b: orden territorial, entre el 1 de junio y el 31 de julio de cada vigencia."
+  },
+  {
+    "id": "S77",
+    "type": "semantic",
+    "group": "validation",
+    "text": "¿Qué le corresponde al jefe de control interno frente a la información registrada en el SIGEP?",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.17.7"
+      }
+    ],
+    "reason": "\"Deben realizar un seguimiento permanente para que la respectiva entidad cumpla con las obligaciones derivadas del presente título\"."
+  },
+  {
+    "id": "S78",
+    "type": "semantic",
+    "group": "calibration",
+    "text": "¿En qué se deben basar los planes de capacitación de los empleados de una entidad pública?",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.9.1"
+      }
+    ],
+    "reason": "En estudios técnicos que identifiquen necesidades de las áreas de trabajo y de los empleados."
+  },
+  {
+    "id": "S79",
+    "type": "semantic",
+    "group": "validation",
+    "text": "¿Qué estudios se necesitan para modificar la planta de empleos de una entidad?",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.12.1"
+      },
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.12.3"
+      }
+    ],
+    "reason": "2.2.12.1: estudios técnicos de cargas de trabajo e impacto; 2.2.12.3: aspectos mínimos de esos estudios."
+  },
+  {
+    "id": "S80",
+    "type": "semantic",
+    "group": "calibration",
+    "text": "¿Quiénes conforman la Comisión de Personal de una entidad?",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.14.1.1"
+      }
+    ],
+    "reason": "Dos representantes de la entidad y dos de los empleados."
+  },
+  {
+    "id": "S81",
+    "type": "semantic",
+    "group": "validation",
+    "text": "¿Se tiene en cuenta la evaluación de la oficina de control interno al calificar el desempeño de los empleados de carrera?",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.8.1.3"
+      }
+    ],
+    "reason": "Los parámetros parten, entre otros, \"de la evaluación que sobre el área realicen las oficinas de control interno\"."
+  },
+  {
+    "id": "S82",
+    "type": "semantic",
+    "group": "calibration",
+    "text": "¿Qué plazo hay para concertar y formalizar el acuerdo de gestión de un gerente público?",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.13.1.9"
+      }
+    ],
+    "reason": "No mayor de cuatro meses desde la fecha de la posesión en su cargo."
+  },
+  {
+    "id": "S83",
+    "type": "semantic",
+    "group": "calibration",
+    "text": "¿Quién responde por la custodia de las hojas de vida cuando un servidor se retira?",
+    "expected": [
+      {
+        "document": "DEC-1083-2015",
+        "article": "2.2.17.11"
+      }
+    ],
+    "reason": "La unidad de personal o de contratos: la custodia es responsabilidad de su jefe."
+  },
+  {
+    "id": "N24",
+    "type": "no-answer",
+    "group": "calibration",
+    "text": "¿Qué dice el artículo 2.2.30.1.1 del Decreto 1083 de 2015?",
+    "expected": [],
+    "reason": "El Título 2.2.30 (trabajadores oficiales) no está cargado."
+  },
+  {
+    "id": "N25",
+    "type": "no-answer",
+    "group": "validation",
+    "text": "¿Cuál es el valor diario de los viáticos para un empleado público?",
+    "expected": [],
+    "reason": "El 1083 dice cuándo se reconocen los viáticos (2.2.5.5.27), no su valor: lo fija cada año un decreto salarial."
+  },
+  {
+    "id": "N26",
+    "type": "no-answer",
+    "group": "validation",
+    "text": "¿Cómo se negocia la convención colectiva de los trabajadores oficiales?",
+    "expected": [],
+    "reason": "El régimen de los trabajadores oficiales no está cargado."
   }
 ]

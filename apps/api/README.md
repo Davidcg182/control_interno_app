@@ -200,11 +200,16 @@ Alta del corpus base, desde "Registrar norma" (enlaces de la Cancillería,
 | Código | Enlace | Artículos que se cargan | Decreto que lo compila |
 |---|---|---|---|
 | `LEY-87-1993` | `ley_0087_1993.htm` | — | — |
-| `DEC-1083-2015` | `decreto_1083_2015.htm` | `2.2.21., 2.2.22., 2.2.23.` | — |
+| `DEC-1083-2015` | `decreto_1083_2015.htm` | Ver abajo | — |
 | `DEC-648-2017` | `decreto_0648_2017.htm` | — | `DEC-1083-2015` |
 | `DEC-1499-2017` | `decreto_1499_2017.htm` | — | `DEC-1083-2015` |
 | `DEC-338-2019` | `decreto_0338_2019.htm` | — | `DEC-1083-2015` |
 | `GUIA-AUD-DAFP` | `https://www.funcionpublica.gov.co/eva_/publicaciones` | — | — |
+
+Alcance vigente del 1083 (control interno, MIPG y Talento Humano): `2.2.2.6, 2.2.3, 2.2.4, 2.2.5, 2.2.6, 2.2.7, 2.2.8,
+2.2.9, 2.2.10, 2.2.11, 2.2.12, 2.2.13, 2.2.14, 2.2.16, 2.2.17, 2.2.21, 2.2.22, 2.2.23`. En una base vacía pide 989 vectores,
+casi toda la cuota diaria gratuita de Gemini (1000), y se acerca al tope de 10 min: se carga en dos tandas, en días
+distintos si hace falta. La segunda reutiliza los vectores de la primera; se aprueba solo la última.
 
 La Guía ("Guía del DAFP para la gestión estratégica de la auditoría interna") se carga con su PDF,
 `Guia_Gestion_Estrategica_Auditoria_Interna_V5.pdf`, versión `5`, y rige desde el 2026-07-01; en la revisión se

@@ -63,7 +63,9 @@ con el enlace, entrar, deshabilitar, reactivar, anular, reinvitar enseguida y el
 ## Queda abierto
 
 - **Brevo reescribe el enlace de activación para contar clics** (`sendibt2.com`, `sendibt3.com`): el enlace secreto queda
-  en su seguimiento y el dominio parece un engaño. Desactivar ese seguimiento antes de invitar a personas reales.
+  en su seguimiento y el dominio parece un engaño. No se puede apagar en el plan gratuito: su equipo solo lo ofrece a
+  clientes Enterprise (<https://community.brevo.com/t/no-way-to-disable-by-option-tracking-in-transactional-e-mail/201>).
+  Se acepta con 1 a 3 testers avisados (27/12/2026); cambiar de proveedor SMTP antes de invitar a la primera entidad real.
 - La cuenta que administra ZITADEL no puede ser la de un operador, y no hay comando para reactivar a un operador
   deshabilitado.
 - Las invitaciones pendientes anteriores a F0-19 no tienen cuenta vinculada: hay que reenviarlas.

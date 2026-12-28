@@ -54,6 +54,9 @@ En una base temporal, contra la Cancillería y Gemini reales, el 23/12/2026:
 - **Sin el candado,** fallan las carreras aprobar/descartar y retirar/retirar
   (`expected [ true, true ] to have a length of 1`).
 - **e2e:** 16 ingresos por corrida, con un tope de 20 por minuto: dos corridas en el mismo minuto dan 429.
+- **Búsqueda con el 1083 ampliado a Talento Humano** (28/12/2026, 124 consultas, 62 de validación): exactas 14/14,
+  semánticas 33/36 (91,7 %; fallan S16, S41 y S81), "sin fuente" 12/12. Cumple CA10 y el umbral calibrado sigue en 0,764.
+  El margen entre la ajena más parecida (0,740) y la respondida más débil (0,766) es de 0,026.
 
 ## Desvíos del plan
 
@@ -82,8 +85,9 @@ Cloudflare 524; Cloud Run (*billing settings*, *quotas*); Fastify (`ContentTypeP
 - **Despliegue:** adaptador de `IngestionLauncher` con Cloud Run Jobs, `regulations:watch` programado y correo al
   operador.
 - **Alcance del Decreto 1083:** los tres títulos cargados dicen cómo se hace el control interno, pero auditar Talento
-  Humano puede exigir otros (nombramientos, 2.2.5; evaluación del desempeño, 2.2.8), que hoy responden "sin fuente". Falta
-  preguntar a la oficina qué artículos cita. El alcance de una
-  norma registrada no se editaba: F0-17 permite cambiarlo y que el Jefe lo pida por artículos.
+  Humano puede exigir otros (nombramientos, 2.2.5; evaluación del desempeño, 2.2.8). El alcance de una norma registrada no
+  se editaba: F0-17 permite cambiarlo y que el Jefe lo pida por artículos. **Resuelto el 27/12/2026:** versión con 372
+  artículos (989 fragmentos con vector), con los títulos de Talento Humano elegidos por criterio técnico; los auditores de
+  la beta dirán si falta algo. Lista en `apps/api/README.md` § Corpus normativo.
 - La copia de un PDF rechazado después de guardarse queda huérfana en el almacenamiento.
 - **F0-17** liberó de `operatorOnly` las capacidades del Jefe.
