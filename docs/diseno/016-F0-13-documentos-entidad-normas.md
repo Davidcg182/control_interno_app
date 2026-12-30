@@ -113,8 +113,8 @@ CA1 a CA10 (evidencia en `tmp/mvp/fase-0/016-F0-13-documentos-entidad-normas/val
 ## Queda abierto
 
 - **Margen corto del umbral** (0,729 / 0,766): consultas bien formuladas que no repiten el vocabulario del documento
-  caen en esa franja (S16, S41, la S38 reescrita). Reordenador o búsqueda híbrida con texto completo → iniciativa de
-  búsqueda de la Fase 1.
+  caen en esa franja (S16, S41, la S38 reescrita). **Decidido en S1-01**
+  (`026-S1-01-regla-sin-fuente.md`): `gemini-decision-2` reemplaza el umbral; se implementa en la Fase 1.
 - Celdas laterales de la tabla atribuidas a la actividad en curso y no a la que las contiene verticalmente (CA1, 7
   casos) → cuando una cita de Responsable/Registro lo pida.
 - Pantalla del Jefe para sus documentos, solicitudes al operador, retiro desde la pantalla y `registeredBy` /

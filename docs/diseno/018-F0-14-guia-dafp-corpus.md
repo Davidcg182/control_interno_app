@@ -82,6 +82,7 @@ portada y anexos sin vector, perfil `regulations-gemini2-768-f0-14` con la vara 
 - Pantallas y rutas del operador → F0-16; pantalla de elección de normas → Fase 1.
 - Versión 4, figuras (OCR o descripción), caja de herramientas y NTC ISO 19011: fuera.
 - La "versión del procesamiento en la huella" sigue pendiente (`014` § Reprocesar): la Guía se fragmenta distinto.
-- El margen del umbral sigue corto (0,740 / 0,766); S16 y S41 piden reordenador o búsqueda híbrida.
+- El margen del umbral sigue corto (0,740 / 0,766); S16 y S41 quedan fuera. **Decidido en S1-01**
+  (`026-S1-01-regla-sin-fuente.md`): `gemini-decision-2` reemplaza el umbral; se implementa en la Fase 1.
 - `apps/web/src/reminders.test.tsx` ("shows how many notices…") falló una vez en el gate completo y pasa sola
   (3 de 3): prueba intermitente bajo carga, previa a esta feature.

@@ -82,6 +82,7 @@ Cloudflare 524; Cloud Run (*billing settings*, *quotas*); Fastify (`ContentTypeP
 - **Un retiro no se revierte con el mismo texto:** cargarlo otra vez responde "sin cambios". Resuelto en F0-17 con
   "Reactivar" (`022-F0-17-solicitudes-alcance-normas.md`).
 - **Aprobar una norma puede mover el umbral de "sin fuente".** La calibración sigue siendo un comando del equipo.
+  S1-01 (`026-S1-01-regla-sin-fuente.md`) decidió reemplazar el umbral por `gemini-decision-2`, cuyo corte también se recalibra.
 - **Despliegue:** adaptador de `IngestionLauncher` con Cloud Run Jobs, `regulations:watch` programado y correo al
   operador.
 - **Alcance del Decreto 1083:** los tres títulos cargados dicen cómo se hace el control interno, pero auditar Talento
