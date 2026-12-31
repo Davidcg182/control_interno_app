@@ -5,7 +5,7 @@ import { getAudit } from './get-audit.ts';
 import { listAuditParticipants } from './list-audit-participants.ts';
 import { listAudits } from './list-audits.ts';
 import { removeAuditParticipant } from './remove-audit-participant.ts';
-import { setAuditRegulations } from './set-audit-regulations.ts';
+import { changeAuditRegulations } from './change-audit-regulations.ts';
 import {
   createInMemoryAudits,
   plantAssistant,
@@ -31,7 +31,7 @@ async function setup() {
     removeAuditParticipant(audits, { actor, auditId, userId });
   const view = (actor: typeof lead) => getAudit(audits, { actor, auditId });
   const edit = (actor: typeof lead) =>
-    setAuditRegulations(audits, { actor, auditId, codes: ['LEY-87-1993'] });
+    changeAuditRegulations(audits, { actor, auditId, add: ['LEY-87-1993'], remove: [] });
   const actions = () => audits.store.activityEntries.map((entry) => entry.action);
   return { audits, lead, ana, aux, head, stranger, auditId, add, remove, view, edit, actions };
 }

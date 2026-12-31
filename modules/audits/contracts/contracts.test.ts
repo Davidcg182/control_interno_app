@@ -8,9 +8,9 @@ import {
   auditRegulationsSchema,
   auditSchema,
   auditsCatalog,
+  changeAuditRegulationsRequestSchema,
   createAuditRequestSchema,
   leadCandidatesSchema,
-  setAuditRegulationsRequestSchema,
 } from './index.ts';
 
 describe('audits contracts', () => {
@@ -48,23 +48,37 @@ describe('audits contracts', () => {
     expect(auditsCatalog.capabilities).toContain('audits:audit:update');
   });
 
-  it('accepts up to the domain limit of distinct, well-formed norm codes', () => {
+  it('accepts up to the domain limit of distinct, well-formed norm codes on each side', () => {
     const codes = (n: number) => Array.from({ length: n }, (_, i) => `LEY-${String(i + 1)}-2000`);
-    const parses = (value: unknown) => setAuditRegulationsRequestSchema.safeParse(value).success;
+    const parses = (value: object) =>
+      changeAuditRegulationsRequestSchema.safeParse({ add: [], remove: [], ...value }).success;
 
-    expect(parses({ codes: codes(maxRegulationsPerAudit) })).toBe(true);
-    expect(parses({ codes: codes(maxRegulationsPerAudit + 1) })).toBe(false);
-    expect(parses({ codes: [] })).toBe(true);
-    expect(parses({ codes: ['LEY-87-1993', 'LEY-87-1993'] })).toBe(false);
-    expect(parses({ codes: ['ley 87'] })).toBe(false);
+    expect(parses({})).toBe(true);
+    for (const side of ['add', 'remove']) {
+      expect(parses({ [side]: codes(maxRegulationsPerAudit) })).toBe(true);
+      expect(parses({ [side]: codes(maxRegulationsPerAudit + 1) })).toBe(false);
+      expect(parses({ [side]: ['LEY-87-1993', 'LEY-87-1993'] })).toBe(false);
+      expect(parses({ [side]: ['ley 87'] })).toBe(false);
+      expect(parses({ [side]: undefined })).toBe(false);
+    }
+  });
+
+  it('rejects a norm that is added and removed at once', () => {
     expect(
-      auditRegulationsSchema.parse({
-        selected: ['LEY-87-1993'],
-        available: [{ code: 'LEY-87-1993', title: 'Ley 87 de 1993' }],
-      }),
-    ).toEqual({
-      selected: ['LEY-87-1993'],
-      available: [{ code: 'LEY-87-1993', title: 'Ley 87 de 1993' }],
-    });
+      changeAuditRegulationsRequestSchema.safeParse({
+        add: ['LEY-87-1993'],
+        remove: ['DEC-1083-2015', 'LEY-87-1993'],
+      }).success,
+    ).toBe(false);
+  });
+
+  it('answers a chosen norm that is no longer in force without a title', () => {
+    const answer = {
+      selected: [{ code: 'LEY-87-1993', title: null, canRemove: false }],
+      available: [{ code: 'DEC-1083-2015', title: 'Decreto 1083 de 2015' }],
+      canEdit: true,
+    };
+
+    expect(auditRegulationsSchema.parse(answer)).toEqual(answer);
   });
 });

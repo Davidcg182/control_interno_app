@@ -2,6 +2,7 @@ import { newId } from '@app/kernel/id';
 import { err, ok } from '@app/kernel/result';
 import type { AuditProps } from '../../domain/audit.ts';
 import type { AuditParticipant } from '../../domain/audit-participant.ts';
+import type { AuditRegulationSelection } from '../../domain/audit-regulations.ts';
 import type { AuditActor } from '../actor.ts';
 import { createAudit } from '../create-audit.ts';
 import type {
@@ -37,18 +38,29 @@ const availableRegulations: AvailableRegulation[] = [
 
 export interface InMemoryAuditRegulations {
   regulations: AuditRegulations;
-  store: { searches: RegulationSearchRequest[]; availableAsOf: string[]; down: boolean };
+  store: {
+    searches: RegulationSearchRequest[];
+    availableAsOf: string[];
+    // Codes no longer in force.
+    retired: Set<string>;
+    down: boolean;
+  };
 }
 
 // Answers like the regulations module: none chosen is "no source" before any search, a reference
 // to a norm not chosen is outside_selection, and an entity sees only its own documents.
 export function createInMemoryAuditRegulations(): InMemoryAuditRegulations {
-  const store: InMemoryAuditRegulations['store'] = { searches: [], availableAsOf: [], down: false };
+  const store: InMemoryAuditRegulations['store'] = {
+    searches: [],
+    availableAsOf: [],
+    retired: new Set(),
+    down: false,
+  };
   const fixture = inMemoryRegulationsFixture;
   const regulations: AuditRegulations = {
     listAvailable: ({ asOf }) => {
       store.availableAsOf.push(asOf);
-      return Promise.resolve(availableRegulations);
+      return Promise.resolve(availableRegulations.filter((r) => !store.retired.has(r.code)));
     },
     search: (request) => {
       if (store.down) return Promise.resolve(err('unavailable'));
@@ -92,7 +104,7 @@ export interface InMemoryAudits {
       canEdit: boolean;
       active: boolean;
     }[];
-    selections: { entityId: string; auditId: string; codes: string[] }[];
+    selections: (AuditRegulationSelection & { entityId: string })[];
   };
   regulationsStore: InMemoryAuditRegulations['store'];
   audits: AuditRepository;
@@ -129,6 +141,10 @@ export function createInMemoryAudits(
         const role = partOf(entityId, id, userId)?.role ?? null;
         return role === null && !includeAll ? [] : [{ id, title, type, role, createdAt }];
       });
+
+  const selectionOf = (entityId: string, auditId: string) =>
+    store.selections.find((s) => s.entityId === entityId && s.auditId === auditId)?.regulations ??
+    [];
 
   const audits: AuditRepository = {
     create: (audit, lead) => {
@@ -179,17 +195,24 @@ export function createInMemoryAudits(
       store.participants.push(lead);
       return Promise.resolve({ previousLeadUserId: current.userId });
     },
-    findSelection: (entityId, auditId) =>
-      Promise.resolve([
-        ...(store.selections.find((s) => s.entityId === entityId && s.auditId === auditId)?.codes ??
-          []),
-      ]),
-    saveSelection: (entityId, selection) => {
-      store.selections = store.selections.filter(
-        (s) => !(s.entityId === entityId && s.auditId === selection.auditId),
+    findSelection: (entityId, auditId) => Promise.resolve([...selectionOf(entityId, auditId)]),
+    updateSelection: (entityId, auditId, decide) => {
+      if (!store.audits.some((a) => a.entityId === entityId && a.id === auditId)) {
+        return Promise.resolve(err('not_found'));
+      }
+      const current = selectionOf(entityId, auditId);
+      const decided = decide(current);
+      if (!decided.ok) return Promise.resolve(decided);
+      const { added, removed } = decided.value;
+      if (added.length + removed.length === 0) return Promise.resolve(decided);
+      const regulations = [...current.filter((r) => !removed.includes(r.code)), ...added].sort(
+        (a, b) => (a.code < b.code ? -1 : 1),
       );
-      store.selections.push({ entityId, auditId: selection.auditId, codes: [...selection.codes] });
-      return Promise.resolve();
+      store.selections = store.selections.filter(
+        (s) => !(s.entityId === entityId && s.auditId === auditId),
+      );
+      store.selections.push({ entityId, auditId, regulations });
+      return Promise.resolve(decided);
     },
   };
 

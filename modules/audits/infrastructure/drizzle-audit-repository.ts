@@ -1,5 +1,6 @@
 import { type Database, withEntityContext } from '@app/database/client';
-import { and, desc, eq, isNotNull, ne, type SQL } from 'drizzle-orm';
+import { err } from '@app/kernel/result';
+import { and, desc, eq, inArray, isNotNull, ne, type SQL } from 'drizzle-orm';
 import type { AuditRepository } from '../application/index.ts';
 import { auditParticipants, auditRegulations, audits } from './audits.schema.ts';
 
@@ -41,6 +42,27 @@ const viewsOf = (
 
 const participation = (entityId: string, auditId: string) =>
   and(eq(auditParticipants.entityId, entityId), eq(auditParticipants.auditId, auditId));
+
+const choice = (entityId: string, auditId: string) =>
+  and(eq(auditRegulations.entityId, entityId), eq(auditRegulations.auditId, auditId));
+
+const selectionOf = (tx: Transaction, entityId: string, auditId: string) =>
+  tx
+    .select({ code: auditRegulations.code, addedBy: auditRegulations.addedBy })
+    .from(auditRegulations)
+    .where(choice(entityId, auditId))
+    .orderBy(auditRegulations.code);
+
+// Simultaneous changes queue on the audit row, so each one sees what the last left. False when
+// the entity has no such audit.
+const lockAudit = async (tx: Transaction, entityId: string, auditId: string) => {
+  const locked = await tx
+    .select({ id: audits.id })
+    .from(audits)
+    .where(and(eq(audits.entityId, entityId), eq(audits.id, auditId)))
+    .for('update');
+  return locked.length > 0;
+};
 
 export function createDrizzleAuditRepository(db: Database): AuditRepository {
   return {
@@ -107,13 +129,7 @@ export function createDrizzleAuditRepository(db: Database): AuditRepository {
     assignLead: (lead) =>
       withEntityContext(db, lead.entityId, async (tx) => {
         const { entityId, auditId, userId } = lead;
-        // Simultaneous changes queue on the audit row, so each one sees the lead left by the last.
-        const locked = await tx
-          .select({ id: audits.id })
-          .from(audits)
-          .where(and(eq(audits.entityId, entityId), eq(audits.id, auditId)))
-          .for('update');
-        if (locked.length === 0) return null;
+        if (!(await lockAudit(tx, entityId, auditId))) return null;
         const leads = and(
           participation(entityId, auditId),
           eq(auditParticipants.role, 'lead_auditor'),
@@ -140,28 +156,24 @@ export function createDrizzleAuditRepository(db: Database): AuditRepository {
         return { previousLeadUserId: current.userId };
       }),
     findSelection: (entityId, auditId) =>
-      withEntityContext(db, entityId, async (tx) =>
-        (
-          await tx
-            .select({ code: auditRegulations.code })
-            .from(auditRegulations)
-            .where(
-              and(eq(auditRegulations.entityId, entityId), eq(auditRegulations.auditId, auditId)),
-            )
-            .orderBy(auditRegulations.code)
-        ).map((r) => r.code),
-      ),
-    saveSelection: (entityId, { auditId, codes }) =>
+      withEntityContext(db, entityId, (tx) => selectionOf(tx, entityId, auditId)),
+    updateSelection: (entityId, auditId, decide) =>
       withEntityContext(db, entityId, async (tx) => {
-        await tx
-          .delete(auditRegulations)
-          .where(
-            and(eq(auditRegulations.entityId, entityId), eq(auditRegulations.auditId, auditId)),
-          );
-        if (codes.length === 0) return;
-        await tx
-          .insert(auditRegulations)
-          .values(codes.map((code) => ({ entityId, auditId, code })));
+        if (!(await lockAudit(tx, entityId, auditId))) return err('not_found');
+        const decided = decide(await selectionOf(tx, entityId, auditId));
+        if (!decided.ok) return decided;
+        const { added, removed } = decided.value;
+        if (removed.length > 0) {
+          await tx
+            .delete(auditRegulations)
+            .where(and(choice(entityId, auditId), inArray(auditRegulations.code, [...removed])));
+        }
+        if (added.length > 0) {
+          await tx
+            .insert(auditRegulations)
+            .values(added.map(({ code, addedBy }) => ({ entityId, auditId, code, addedBy })));
+        }
+        return decided;
       }),
   };
 }

@@ -58,11 +58,11 @@ El orden importa: el 404 de `problem-details` usa el limitador que registra `sec
 | `GET /api/audits/:auditId` | `audits:audit:read` | 200 `AuditDto`; 404 `not_found` si no existe, es de otra entidad o el actor no la ve (sin distinguir) |
 | `GET /api/audits/:auditId/participants` | `audits:audit:read` | 200 `{ participants, canManage, candidates }` (candidatos solo para quien puede compartir); 404 como arriba |
 | `PUT` y `DELETE /api/audits/:auditId/participants/:userId` | `audits:audit:read` y ser el líder, o `audits:participant:assign_all` | 204 (repetirlo no falla); 403; 404 (auditoría o persona); 409 `lead_cannot_be_removed` |
-| `GET /api/audits/:auditId/regulations` | `audits:audit:read` | 200 `{ selected: string[], available: [{ code, title }] }`: las normas nacionales elegidas y las vigentes hoy; 404 como arriba |
-| `PUT /api/audits/:auditId/regulations` (`{ codes }`, ≤ 50, sin repetir) | `audits:audit:update` y participar como líder o acompañante, o `audits:audit:update_all` | 200 como el `GET`; 400 `unknown_regulation_codes` con la extensión `codes` (los rechazados: no existen o no están vigentes); 400 `validation_failed`; 403; 404 como arriba |
+| `GET /api/audits/:auditId/regulations` | `audits:audit:read` | 200 `{ selected: [{ code, title \| null, canRemove }], available: [{ code, title }], canEdit }`: las normas nacionales elegidas (`title` nulo = ya no vigente) y las vigentes hoy; 404 como arriba |
+| `PATCH /api/audits/:auditId/regulations` (`{ add, remove }`, ≤ 50 cada una, sin repetir ni cruzarse) | `audits:audit:update` y participar como líder o acompañante, o `audits:audit:update_all` | 200 como el `GET`; 403 `regulation_not_removable`; 409 `regulations_required`; 400 `unknown_regulation_codes` con la extensión `codes` (los rechazados: no existen o no están vigentes); 400 `validation_failed`; 403; 404 como arriba |
 
 La creación queda en la bitácora (`audits:audit:created`, con el líder en `details`) con el `correlationId` de la solicitud; el cambio de líder, como `audits:audit:lead_changed`; la
-elección de normas, como `audits:audit:regulations_updated`, solo si cambió (repetir el mismo `PUT` no
+elección de normas, como `audits:audit:regulations_updated`, solo si cambió (repetir el mismo `PATCH` no
 escribe). La búsqueda de una auditoría (`searchAuditSources`) usa solo las normas elegidas y los documentos
 de su entidad; aún no tiene ruta (la usa el redactor de hallazgos en la Fase 1).
 

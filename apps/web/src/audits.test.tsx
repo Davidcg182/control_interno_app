@@ -166,13 +166,14 @@ describe('new audit', () => {
 
     await user.click(screen.getByRole('link', { name: 'Nueva auditoría' }));
     await submitTitle(user, 'Tesorería');
+    await user.click(await screen.findByRole('link', { name: 'Volver a la auditoría' }));
     await user.click(await screen.findByRole('link', { name: '← Auditorías' }));
 
     expect(screen.queryByText('Aún no tienes auditorías.')).toBeNull();
     expect(await screen.findByRole('link', { name: /Tesorería/ })).toBeTruthy();
   });
 
-  it('sends title and lead as JSON with a UUID Idempotency-Key and opens the created audit', async () => {
+  it('sends title and lead as JSON with a UUID Idempotency-Key and opens the norms of the created audit (CA1)', async () => {
     signedInWith(head);
     candidatesRespond();
     const created = auditOf({ title: 'Tesorería', role: null, canAssignLead: false });
@@ -188,10 +189,12 @@ describe('new audit', () => {
 
     await submitTitle(user, 'Tesorería');
 
+    expect(await screen.findByRole('heading', { name: 'Normas de la auditoría' })).toBeTruthy();
+    expect(router.state.location.pathname).toBe(`/audits/${created.id}/regulations`);
+    await user.click(await screen.findByRole('link', { name: 'Volver a la auditoría' }));
     expect(await screen.findByRole('heading', { name: 'Tesorería' })).toBeTruthy();
     expect(screen.getByText('No participas')).toBeTruthy();
     expect(screen.getByText('Control Interno de Gestión')).toBeTruthy();
-    expect(router.state.location.pathname).toBe(`/audits/${created.id}`);
     expect(detailRequests).not.toHaveBeenCalled();
     expect(sent).toEqual([
       {

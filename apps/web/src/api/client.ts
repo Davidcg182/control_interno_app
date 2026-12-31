@@ -36,7 +36,7 @@ interface RequestOptions {
 }
 
 async function request<T>(
-  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   schema: z.ZodType<T>,
   options: RequestOptions = {},
@@ -72,5 +72,8 @@ export const postJson = <T>(path: string, schema: z.ZodType<T>, options?: Reques
 
 export const putJson = <T>(path: string, schema: z.ZodType<T>, options?: RequestOptions) =>
   request('PUT', path, schema, options);
+
+export const patchJson = <T>(path: string, schema: z.ZodType<T>, options?: RequestOptions) =>
+  request('PATCH', path, schema, options);
 
 export const deleteResource = (path: string) => request('DELETE', path, z.undefined());

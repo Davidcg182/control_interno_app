@@ -12,12 +12,15 @@ export async function signIn(page: Page, username: string, path: string, passwor
   await page.locator('#kc-login').click();
 }
 
-// Only the head creates audits: fills the form of an already signed in head and names the lead.
+// Only the head creates audits: fills the form of an already signed in head, names the lead and
+// leaves the norms for later.
 export async function createAudit(head: Page, title: string, lead: string) {
   await head.goto('/audits/new');
   await head.getByLabel('Título').fill(title);
   await head.getByLabel('Auditor líder').selectOption(lead);
   await head.getByRole('button', { name: 'Crear auditoría' }).click();
+  await expect(head.getByRole('heading', { name: 'Normas de la auditoría' })).toBeVisible();
+  await head.getByRole('link', { name: 'Elegir después' }).click();
   await expect(head.getByRole('heading', { name: title })).toBeVisible();
 }
 

@@ -41,33 +41,34 @@ async function setup() {
   };
   const ana = await plantActiveUser(platform, 'A', 'sub-ana');
   const cookie = await signIn('sub-ana');
-  await plantHeadUser(platform, ana.entityId, 'sub-jefe');
+  const head = await plantHeadUser(platform, ana.entityId, 'sub-jefe');
+  const headCookie = await signIn('sub-jefe');
   const created = await app.inject({
     method: 'POST',
     url: '/api/audits',
     headers: {
       origin: publicOrigin,
-      cookie: await signIn('sub-jefe'),
+      cookie: headCookie,
       'idempotency-key': newId(),
     },
     payload: { title: 'Auditoría al proceso de contratación', leadUserId: ana.userId },
   });
   const auditId = created.json<{ id: string }>().id;
-  return { app, platform, auditStore, signIn, ana, cookie, auditId };
+  return { app, platform, auditStore, signIn, ana, cookie, head, headCookie, auditId };
 }
 
 type Setup = Awaited<ReturnType<typeof setup>>;
 
-const put = (
+const patch = (
   s: Setup,
-  codes: unknown,
+  changes: { add?: unknown; remove?: unknown },
   options: { cookie?: string; origin?: string; auditId?: string } = {},
 ) =>
   s.app.inject({
-    method: 'PUT',
+    method: 'PATCH',
     url: `/api/audits/${options.auditId ?? s.auditId}/regulations`,
     headers: { origin: options.origin ?? publicOrigin, cookie: options.cookie ?? s.cookie },
-    payload: { codes },
+    payload: { add: [], remove: [], ...changes },
   });
 
 const get = (s: Setup, options: { cookie?: string; auditId?: string } = {}) =>
@@ -96,22 +97,28 @@ async function signInAs(
   return s.signIn(subject);
 }
 
-describe('PUT /api/audits/:auditId/regulations', () => {
-  it('saves the chosen norms, records the change once and answers the choice (CA7)', async () => {
+const changesLogged = (s: Setup) =>
+  s.platform.store.activityEntries.filter((e) => e.action === 'audits:audit:regulations_updated');
+
+const law87 = 'LEY-87-1993';
+const decree1083 = 'DEC-1083-2015';
+
+describe('PATCH /api/audits/:auditId/regulations', () => {
+  it('saves the change, records it once and answers the choice (CA10)', async () => {
     const s = await setup();
 
-    const response = await put(s, ['LEY-87-1993', 'DEC-1083-2015']);
-    await put(s, ['DEC-1083-2015', 'LEY-87-1993']);
+    const response = await patch(s, { add: [law87, decree1083] });
+    const repeated = await patch(s, { add: [decree1083, law87] });
 
-    expect(response.statusCode).toBe(200);
+    expect([response.statusCode, repeated.statusCode]).toEqual([200, 200]);
     expect(auditRegulationsSchema.parse(response.json())).toMatchObject({
-      selected: ['DEC-1083-2015', 'LEY-87-1993'],
+      selected: [
+        { code: decree1083, title: 'Decreto 1083 de 2015', canRemove: true },
+        { code: law87, title: 'Ley 87 de 1993', canRemove: true },
+      ],
+      canEdit: true,
     });
-    expect(
-      s.platform.store.activityEntries.filter(
-        (e) => e.action === 'audits:audit:regulations_updated',
-      ),
-    ).toEqual([
+    expect(changesLogged(s)).toEqual([
       expect.objectContaining({
         recordedBy: s.ana.userId,
         subject: { type: 'audit', id: s.auditId },
@@ -120,10 +127,51 @@ describe('PUT /api/audits/:auditId/regulations', () => {
     ]);
   });
 
-  it('answers 400 unknown_regulation_codes with the codes it rejects, and saves nothing', async () => {
+  it('lets the head remove what the auditor added, without taking part (CA3)', async () => {
+    const s = await setup();
+    await patch(s, { add: [law87] });
+
+    const response = await patch(
+      s,
+      { add: [decree1083], remove: [law87] },
+      { cookie: s.headCookie },
+    );
+
+    expect(response.statusCode).toBe(200);
+    expect(auditRegulationsSchema.parse(response.json()).selected.map((r) => r.code)).toEqual([
+      decree1083,
+    ]);
+  });
+
+  it('answers 403 regulation_not_removable to an auditor who removes a norm of the head (CA4)', async () => {
+    const s = await setup();
+    await patch(s, { add: [law87] }, { cookie: s.headCookie });
+
+    const response = await patch(s, { add: [decree1083], remove: [law87] });
+
+    expect(response.statusCode).toBe(403);
+    expect(response.json()).toMatchObject({ status: 403, code: 'regulation_not_removable' });
+    expect(s.auditStore.selections.map((selection) => selection.regulations)).toEqual([
+      [{ code: law87, addedBy: s.head.userId }],
+    ]);
+    expect(changesLogged(s)).toHaveLength(1);
+  });
+
+  it('answers 409 regulations_required to the removal of the last norm (CA5)', async () => {
+    const s = await setup();
+    await patch(s, { add: [law87] });
+
+    const response = await patch(s, { remove: [law87] });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({ status: 409, code: 'regulations_required' });
+    expect(s.auditStore.selections[0]?.regulations).toHaveLength(1);
+  });
+
+  it('answers 400 unknown_regulation_codes with the codes it rejects, and saves nothing (CA7)', async () => {
     const s = await setup();
 
-    const response = await put(s, ['LEY-87-1993', 'LEY-1-1900']);
+    const response = await patch(s, { add: [law87, 'LEY-1-1900'] });
 
     expect(response.statusCode).toBe(400);
     expect(response.json()).toMatchObject({
@@ -135,14 +183,32 @@ describe('PUT /api/audits/:auditId/regulations', () => {
   });
 
   it.each([
-    ['repeated codes', ['LEY-87-1993', 'LEY-87-1993']],
-    ['a malformed code', ['ley 87']],
-    ['more than 50 codes', Array.from({ length: 51 }, (_, i) => `LEY-${String(i + 1)}-2000`)],
-    ['no list', 'LEY-87-1993'],
-  ])('answers 400 validation_failed to %s', async (_case, codes) => {
+    ['repeated codes', { add: [law87, law87] }],
+    ['a code on both sides', { add: [law87], remove: [law87] }],
+    ['a malformed code', { add: ['ley 87'] }],
+    ['more than 50 codes', { add: Array.from({ length: 51 }, (_, i) => `LEY-${String(i + 1)}-1`) }],
+    ['no list', { add: law87 }],
+  ])('answers 400 validation_failed to %s', async (_case, changes) => {
     const s = await setup();
 
-    const response = await put(s, codes);
+    const response = await patch(s, changes);
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({ code: 'validation_failed' });
+  });
+
+  it('answers 400 validation_failed when the audit would pass 50 norms', async () => {
+    const s = await setup();
+    s.auditStore.selections.push({
+      entityId: s.ana.entityId,
+      auditId: s.auditId,
+      regulations: Array.from({ length: 50 }, (_, i) => ({
+        code: `LEY-${String(i + 1)}-2000`,
+        addedBy: null,
+      })),
+    });
+
+    const response = await patch(s, { add: [law87] });
 
     expect(response.statusCode).toBe(400);
     expect(response.json()).toMatchObject({ code: 'validation_failed' });
@@ -151,20 +217,21 @@ describe('PUT /api/audits/:auditId/regulations', () => {
   it('answers 401 without a session, 403 from another origin and 403 without audits:audit:update', async () => {
     const s = await setup();
     const reader = await signInAs(s, 'sub-lectura', ['audits:access', 'audits:audit:read']);
+    const add = [law87];
 
-    expect((await put(s, [], { cookie: '' })).statusCode).toBe(401);
-    expect((await put(s, [], { origin: 'https://evil.example' })).json()).toMatchObject({
+    expect((await patch(s, { add }, { cookie: '' })).statusCode).toBe(401);
+    expect((await patch(s, { add }, { origin: 'https://evil.example' })).json()).toMatchObject({
       status: 403,
       code: 'forbidden_origin',
     });
-    expect((await put(s, [], { cookie: reader })).json()).toMatchObject({
+    expect((await patch(s, { add }, { cookie: reader })).json()).toMatchObject({
       status: 403,
       code: 'forbidden',
     });
     expect(s.auditStore.selections).toEqual([]);
   });
 
-  it('answers 404 to a user who does not take part, to another entity and to an unknown audit', async () => {
+  it('answers 404 to a user who does not take part, to another entity and to an unknown audit (CA9)', async () => {
     const s = await setup();
     const capabilities = ['audits:access', 'audits:audit:read', 'audits:audit:update'];
     const colleague = await signInAs(s, 'sub-colega', capabilities);
@@ -175,33 +242,44 @@ describe('PUT /api/audits/:auditId/regulations', () => {
       (await plantActiveUser(s.platform, 'B', 'sub-b')).entityId,
     );
 
-    for (const response of [
-      await put(s, [], { cookie: colleague }),
-      await put(s, [], { cookie: outsider }),
-      await put(s, [], { auditId: newId() }),
-    ]) {
+    for (const options of [{ cookie: colleague }, { cookie: outsider }, { auditId: newId() }]) {
+      const response = await patch(s, { add: [law87] }, options);
       expect(response.statusCode).toBe(404);
       expect(response.json()).toMatchObject({ code: 'not_found' });
     }
     expect(s.auditStore.selections).toEqual([]);
   });
+
+  it('no longer replaces the whole choice with a PUT', async () => {
+    const s = await setup();
+
+    const response = await s.app.inject({
+      method: 'PUT',
+      url: `/api/audits/${s.auditId}/regulations`,
+      headers: { origin: publicOrigin, cookie: s.cookie },
+      payload: { codes: [law87] },
+    });
+
+    expect(response.statusCode).toBe(404);
+  });
 });
 
 describe('GET /api/audits/:auditId/regulations', () => {
-  it('answers the chosen norms and the available ones (CA7)', async () => {
+  it('answers the chosen norms and the available ones', async () => {
     const s = await setup();
-    await put(s, ['LEY-87-1993']);
+    await patch(s, { add: [law87] }, { cookie: s.headCookie });
 
     const response = await get(s);
 
     expect(response.statusCode).toBe(200);
     expect(auditRegulationsSchema.parse(response.json())).toEqual({
-      selected: ['LEY-87-1993'],
+      selected: [{ code: law87, title: 'Ley 87 de 1993', canRemove: false }],
       available: [
-        { code: 'DEC-1083-2015', title: 'Decreto 1083 de 2015' },
+        { code: decree1083, title: 'Decreto 1083 de 2015' },
         { code: 'LEY-1474-2011', title: 'Ley 1474 de 2011' },
-        { code: 'LEY-87-1993', title: 'Ley 87 de 1993' },
+        { code: law87, title: 'Ley 87 de 1993' },
       ],
+      canEdit: true,
     });
   });
 

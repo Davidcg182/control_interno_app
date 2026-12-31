@@ -2,7 +2,9 @@ export type { AuditType } from '../domain/audit.ts';
 export type { AuditParticipantRole } from '../domain/audit-participant.ts';
 export {
   type AuditRegulationSelection,
+  type ChosenRegulation,
   maxRegulationsPerAudit,
+  type SelectionChange,
 } from '../domain/audit-regulations.ts';
 export {
   type FindingProposal,
@@ -25,13 +27,13 @@ export { createAudit, type CreateAuditInput } from './create-audit.ts';
 export { assignAuditLead } from './assign-audit-lead.ts';
 export { type LeadCandidate, listLeadCandidates } from './list-lead-candidates.ts';
 export { getAudit } from './get-audit.ts';
-export { getAuditRegulations } from './get-audit-regulations.ts';
+export { type AuditRegulationsView, getAuditRegulations } from './get-audit-regulations.ts';
 export { searchAuditSources } from './search-audit-sources.ts';
 export {
-  setAuditRegulations,
-  type SetAuditRegulationsInput,
-  type SetAuditRegulationsResult,
-} from './set-audit-regulations.ts';
+  changeAuditRegulations,
+  type ChangeAuditRegulationsInput,
+  type ChangeAuditRegulationsResult,
+} from './change-audit-regulations.ts';
 export { auditListLimit, listAudits } from './list-audits.ts';
 export type {
   AuditAccessPolicy,

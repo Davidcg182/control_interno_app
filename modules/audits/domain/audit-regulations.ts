@@ -3,19 +3,49 @@ import { err, ok, type Result } from '@app/kernel/result';
 // The national norms an audit is checked against; the entity's own documents always take part.
 export const maxRegulationsPerAudit = 50;
 
+export interface ChosenRegulation {
+  readonly code: string;
+  // null: chosen before authors were kept, so nobody can claim it.
+  readonly addedBy: string | null;
+}
+
 export interface AuditRegulationSelection {
   readonly auditId: string;
-  readonly codes: readonly string[];
+  readonly regulations: readonly ChosenRegulation[];
 }
 
-export function selectRegulations(
-  auditId: string,
-  codes: readonly string[],
-): Result<AuditRegulationSelection, 'too_many_codes'> {
-  const unique = [...new Set(codes)].sort();
-  if (unique.length > maxRegulationsPerAudit) return err('too_many_codes');
-  return ok({ auditId, codes: unique });
+export interface RegulationEditor {
+  readonly userId: string;
+  readonly editAny: boolean;
 }
 
-export const sameSelection = (a: readonly string[], b: readonly string[]): boolean =>
-  a.length === b.length && a.every((code, i) => code === b[i]);
+export interface SelectionChange {
+  readonly added: readonly ChosenRegulation[];
+  readonly removed: readonly string[];
+}
+
+export type SelectionRefusal =
+  'regulation_not_removable' | 'regulations_required' | 'too_many_codes';
+
+export const canRemoveRegulation = (
+  { addedBy }: ChosenRegulation,
+  { userId, editAny }: RegulationEditor,
+): boolean => editAny || addedBy === userId;
+
+// What really changes: adding a norm already chosen or removing one that is not is no change.
+export function changeSelection(
+  current: readonly ChosenRegulation[],
+  { add, remove }: { add: readonly string[]; remove: readonly string[] },
+  editor: RegulationEditor,
+): Result<SelectionChange, SelectionRefusal> {
+  const chosen = new Set(current.map((r) => r.code));
+  const added = [...new Set(add)]
+    .filter((code) => !chosen.has(code))
+    .map((code) => ({ code, addedBy: editor.userId }));
+  const removed = current.filter((r) => remove.includes(r.code));
+  if (!removed.every((r) => canRemoveRegulation(r, editor))) return err('regulation_not_removable');
+  const left = current.length - removed.length + added.length;
+  if (left > maxRegulationsPerAudit) return err('too_many_codes');
+  if (current.length > 0 && left === 0) return err('regulations_required');
+  return ok({ added, removed: removed.map((r) => r.code) });
+}

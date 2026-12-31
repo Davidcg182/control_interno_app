@@ -1,7 +1,7 @@
 import type { Result } from '@app/kernel/result';
 import type { Audit, AuditType } from '../domain/audit.ts';
 import type { AuditParticipant, AuditParticipantRole } from '../domain/audit-participant.ts';
-import type { AuditRegulationSelection } from '../domain/audit-regulations.ts';
+import type { ChosenRegulation, SelectionChange } from '../domain/audit-regulations.ts';
 import type { FindingProposal } from '../domain/finding-proposal.ts';
 import type { AuditActor } from './actor.ts';
 
@@ -46,10 +46,15 @@ export interface AuditRepository {
   removeParticipant(entityId: string, auditId: string, userId: string): Promise<boolean>;
   // In one transaction the current lead stays as auditor and this one leads; null when they did.
   assignLead(lead: AuditParticipant): Promise<{ previousLeadUserId: string } | null>;
-  // The chosen national norms of an audit; none chosen yet is an empty list.
-  findSelection(entityId: string, auditId: string): Promise<string[]>;
-  // Replaces the whole choice in one transaction.
-  saveSelection(entityId: string, selection: AuditRegulationSelection): Promise<void>;
+  // The chosen national norms of an audit, by code; none chosen yet is an empty list.
+  findSelection(entityId: string, auditId: string): Promise<ChosenRegulation[]>;
+  // Simultaneous changes to an audit wait for each other: decide sees the choice the last one
+  // left, and only what it answers is written. A refusal writes nothing.
+  updateSelection<E extends string>(
+    entityId: string,
+    auditId: string,
+    decide: (current: readonly ChosenRegulation[]) => Result<SelectionChange, E>,
+  ): Promise<Result<SelectionChange, E | 'not_found'>>;
 }
 
 export interface AuditActivity {

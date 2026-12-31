@@ -62,6 +62,8 @@ export const auditRegulations = entityScopedTable(
   {
     auditId: uuid('audit_id').notNull(),
     code: text('code').notNull(),
+    // Null in the rows from before authors were kept.
+    addedBy: uuid('added_by'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

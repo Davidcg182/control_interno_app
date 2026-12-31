@@ -67,19 +67,31 @@ export const auditListSchema = z.object({ audits: z.array(auditSchema) });
 // A national source code as the regulations module writes it (LEY-87-1993, GUIA-AUD-DAFP).
 const regulationCode = z.string().regex(/^[A-Z]{2,5}(-[A-Z0-9]{1,6}){1,3}$/);
 
-export const setAuditRegulationsRequestSchema = z.object({
-  codes: z
-    .array(regulationCode)
-    .max(50)
-    .refine((codes) => new Set(codes).size === codes.length, { error: 'codes repeat' }),
-});
+const distinctCodes = z
+  .array(regulationCode)
+  .max(50)
+  .refine((codes) => new Set(codes).size === codes.length, { error: 'codes repeat' });
+
+export const changeAuditRegulationsRequestSchema = z
+  .object({ add: distinctCodes, remove: distinctCodes })
+  .refine(({ add, remove }) => !add.some((code) => remove.includes(code)), {
+    error: 'a code is added and removed at once',
+  });
 
 export const auditRegulationsSchema = z.object({
-  selected: z.array(regulationCode),
+  selected: z.array(
+    z.object({
+      code: regulationCode,
+      // null: chosen, but no longer in force.
+      title: z.string().nullable(),
+      canRemove: z.boolean(),
+    }),
+  ),
   available: z.array(z.object({ code: regulationCode, title: z.string() })),
+  canEdit: z.boolean(),
 });
 
-export type SetAuditRegulationsRequestDto = z.infer<typeof setAuditRegulationsRequestSchema>;
+export type ChangeAuditRegulationsRequestDto = z.infer<typeof changeAuditRegulationsRequestSchema>;
 export type AuditRegulationsDto = z.infer<typeof auditRegulationsSchema>;
 export type LeadCandidatesDto = z.infer<typeof leadCandidatesSchema>;
 export type CreateAuditRequestDto = z.infer<typeof createAuditRequestSchema>;

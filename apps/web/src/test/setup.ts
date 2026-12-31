@@ -6,12 +6,15 @@ import { afterAll, afterEach, beforeAll } from 'vitest';
 // The first page of a file also loads its modules: over a second when every suite runs at once.
 configure({ asyncUtilTimeout: 5_000 });
 
-// The shell asks for reminder notices on every page and the audit detail for its participants;
-// a test that cares overrides these.
+// The shell asks for reminder notices on every page, and the audit detail for its participants and
+// norms; a test that cares overrides these.
 export const server = setupServer(
   http.get('/api/reminders', () => HttpResponse.json({ notices: [] })),
   http.get('/api/audits/:auditId/participants', () =>
     HttpResponse.json({ participants: [], canManage: false, candidates: [] }),
+  ),
+  http.get('/api/audits/:auditId/regulations', () =>
+    HttpResponse.json({ selected: [], available: [], canEdit: false }),
   ),
 );
 

@@ -27,6 +27,6 @@ export async function searchAuditSources(
     entityId: actor.entityId,
     query,
     asOf: deps.today(),
-    codes: await deps.audits.findSelection(actor.entityId, auditId),
+    codes: (await deps.audits.findSelection(actor.entityId, auditId)).map((r) => r.code),
   });
 }

@@ -4,6 +4,7 @@ import { auditQueryOptions, auditRoleLabel, auditTypeLabels, formatAuditDate } f
 import { ApiProblem } from '@/api/client';
 import { useActor } from '@/api/session';
 import { AuditParticipants } from '@/components/audit-participants';
+import { AuditRegulationsSummary } from '@/components/audit-regulations-summary';
 import { NoAccess } from '@/components/no-access';
 import { ReminderDialog } from '@/components/reminder-dialog';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -57,6 +58,7 @@ function AuditDetail({ auditId }: { auditId: string }) {
         <dd>{formatAuditDate(createdAt)}</dd>
       </dl>
       <ReminderDialog subject={{ subjectType: 'audit', subjectId: auditId }} />
+      <AuditRegulationsSummary auditId={auditId} />
       <AuditParticipants auditId={auditId} canAssignLead={canAssignLead} />
     </article>
   );

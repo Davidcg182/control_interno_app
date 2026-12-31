@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { searchAuditSources } from './search-audit-sources.ts';
-import { setAuditRegulations } from './set-audit-regulations.ts';
+import { changeAuditRegulations } from './change-audit-regulations.ts';
 import {
   createInMemoryAudits,
   plantAudit,
@@ -19,7 +19,7 @@ describe('searchAuditSources', () => {
 
   it('searches the chosen norms and the documents of the entity, as of today (CA8)', async () => {
     const { audits, ana, auditId } = await setup();
-    await setAuditRegulations(audits, { actor: ana, auditId, codes: ['LEY-87-1993'] });
+    await changeAuditRegulations(audits, { actor: ana, auditId, add: ['LEY-87-1993'], remove: [] });
 
     const result = await searchAuditSources(audits, {
       actor: ana,

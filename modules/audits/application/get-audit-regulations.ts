@@ -1,4 +1,6 @@
 import { err, ok, type Result } from '@app/kernel/result';
+import { canEditContent } from '../domain/audit-participant.ts';
+import { canRemoveRegulation } from '../domain/audit-regulations.ts';
 import type { AuditActor } from './actor.ts';
 import { findVisibleAudit } from './audit-access.ts';
 import type {
@@ -8,6 +10,13 @@ import type {
   AvailableRegulation,
 } from './ports.ts';
 
+export interface AuditRegulationsView {
+  // A null title is a norm no longer in force: it stays chosen, but cannot be added again.
+  selected: { code: string; title: string | null; canRemove: boolean }[];
+  available: AvailableRegulation[];
+  canEdit: boolean;
+}
+
 export async function getAuditRegulations(
   deps: {
     audits: AuditRepository;
@@ -16,16 +25,24 @@ export async function getAuditRegulations(
     today: () => string;
   },
   input: { actor: AuditActor; auditId: string },
-): Promise<
-  Result<{ selected: string[]; available: AvailableRegulation[] }, 'forbidden' | 'not_found'>
-> {
+): Promise<Result<AuditRegulationsView, 'forbidden' | 'not_found'>> {
   const { actor, auditId } = input;
   if (!deps.policy.can(actor, 'audits:audit:read')) return err('forbidden');
-  if (!(await findVisibleAudit(deps, actor, auditId))) {
-    return err('not_found');
-  }
+  const audit = await findVisibleAudit(deps, actor, auditId);
+  if (!audit) return err('not_found');
+  const editAny = deps.policy.can(actor, 'audits:audit:update_all');
+  const canEdit =
+    deps.policy.can(actor, 'audits:audit:update') && canEditContent(audit.role, { editAny });
+  const chosen = await deps.audits.findSelection(actor.entityId, auditId);
+  const available = await deps.regulations.listAvailable({ asOf: deps.today() });
+  const titles = new Map(available.map((r) => [r.code, r.title]));
   return ok({
-    selected: await deps.audits.findSelection(actor.entityId, auditId),
-    available: await deps.regulations.listAvailable({ asOf: deps.today() }),
+    selected: chosen.map((regulation) => ({
+      code: regulation.code,
+      title: titles.get(regulation.code) ?? null,
+      canRemove: canEdit && canRemoveRegulation(regulation, { userId: actor.userId, editAny }),
+    })),
+    available,
+    canEdit,
   });
 }

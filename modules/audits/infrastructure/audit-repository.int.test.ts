@@ -1,9 +1,11 @@
 import { withEntityContext } from '@app/database/client';
 import { newEntityId, ownerPool, runtimeDatabase } from '@app/database/testing';
 import { newId } from '@app/kernel/id';
-import { afterAll, describe, expect, it } from 'vitest';
+import { err, ok } from '@app/kernel/result';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { Audit } from '../domain/audit.ts';
 import { leadOf } from '../domain/audit-participant.ts';
+import { changeSelection } from '../domain/audit-regulations.ts';
 import { auditParticipants, auditRegulations, audits } from './audits.schema.ts';
 import { createDrizzleAuditRepository } from './drizzle-audit-repository.ts';
 
@@ -35,6 +37,28 @@ const countRows = async (table: string, auditId: string) => {
   );
   return rows[0]?.n;
 };
+
+const addNorms = ({ entityId, id }: Audit, codes: string[], addedBy = newId()) =>
+  repository.updateSelection(entityId, id, () =>
+    ok({ added: codes.map((code) => ({ code, addedBy })), removed: [] }),
+  );
+
+const changeNorms = ({ entityId, id }: Audit, changes: { add?: string[]; remove?: string[] }) =>
+  repository.updateSelection(entityId, id, (current) =>
+    changeSelection(
+      current,
+      { add: [], remove: [], ...changes },
+      { userId: newId(), editAny: true },
+    ),
+  );
+
+const rowsOf = async (auditId: string) =>
+  (
+    await owner.query<{ code: string; added_by: string | null; created_at: Date }>(
+      'select code, added_by, created_at from audit_regulations where audit_id = $1 order by code',
+      [auditId],
+    )
+  ).rows;
 
 describe('DrizzleAuditRepository', () => {
   it('keeps one audit and one lead when created twice', async () => {
@@ -242,7 +266,7 @@ describe('DrizzleAuditRepository', () => {
 
   it('shows no row of entity A from entity B even without a filter', async () => {
     const { audit } = await plantAudit();
-    await repository.saveSelection(audit.entityId, { auditId: audit.id, codes: ['LEY-87-1993'] });
+    await addNorms(audit, ['LEY-87-1993']);
     const entityB = newEntityId();
 
     const seen = await withEntityContext(db, entityB, async (tx) => [
@@ -254,45 +278,98 @@ describe('DrizzleAuditRepository', () => {
     expect(seen).toEqual([]);
   });
 
-  it('replaces the chosen norms of an audit as a whole, and reads them sorted', async () => {
-    const { audit } = await plantAudit();
-    const { entityId } = audit;
+  it('writes only the difference, and reads the chosen norms by code with their author', async () => {
+    const { audit, userId } = await plantAudit();
+    const { entityId, id } = audit;
+    const other = newId();
+    expect(await repository.findSelection(entityId, id)).toEqual([]);
+    await addNorms(audit, ['LEY-87-1993', 'DEC-1083-2015'], userId);
+    const kept = (await rowsOf(id)).find((r) => r.code === 'LEY-87-1993');
 
-    expect(await repository.findSelection(entityId, audit.id)).toEqual([]);
-    await repository.saveSelection(entityId, {
-      auditId: audit.id,
-      codes: ['DEC-1083-2015', 'LEY-87-1993'],
-    });
-    await repository.saveSelection(entityId, {
-      auditId: audit.id,
-      codes: ['LEY-1474-2011', 'LEY-87-1993'],
-    });
+    const updated = await repository.updateSelection(entityId, id, () =>
+      ok({ added: [{ code: 'LEY-1474-2011', addedBy: other }], removed: ['DEC-1083-2015'] }),
+    );
 
-    expect(await repository.findSelection(entityId, audit.id)).toEqual([
-      'LEY-1474-2011',
-      'LEY-87-1993',
+    expect(updated).toEqual({
+      ok: true,
+      value: { added: [{ code: 'LEY-1474-2011', addedBy: other }], removed: ['DEC-1083-2015'] },
+    });
+    expect(await repository.findSelection(entityId, id)).toEqual([
+      { code: 'LEY-1474-2011', addedBy: other },
+      { code: 'LEY-87-1993', addedBy: userId },
     ]);
-    await repository.saveSelection(entityId, { auditId: audit.id, codes: [] });
-    expect(await countRows('audit_regulations', audit.id)).toBe(0);
+    expect((await rowsOf(id)).find((r) => r.code === 'LEY-87-1993')).toEqual(kept);
+  });
+
+  it('writes nothing when the change is refused or empty', async () => {
+    const { audit, userId } = await plantAudit();
+    await addNorms(audit, ['LEY-87-1993'], userId);
+    const before = await rowsOf(audit.id);
+
+    const refused = await repository.updateSelection(audit.entityId, audit.id, () =>
+      err('refused'),
+    );
+    await repository.updateSelection(audit.entityId, audit.id, () =>
+      ok({ added: [], removed: [] }),
+    );
+
+    expect(refused).toEqual({ ok: false, error: 'refused' });
+    expect(await rowsOf(audit.id)).toEqual(before);
+  });
+
+  it('keeps the norms two people add at the same time (CA6)', async () => {
+    const { audit } = await plantAudit();
+    const codes = Array.from({ length: 5 }, (_, i) => `LEY-${String(i + 1)}-2000`);
+
+    await Promise.all(codes.map((code) => changeNorms(audit, { add: [code] })));
+
+    expect((await rowsOf(audit.id)).map((r) => r.code)).toEqual(codes);
+  });
+
+  it('leaves one norm when the last two are removed at the same time (CA5)', async () => {
+    const { audit } = await plantAudit();
+    await addNorms(audit, ['DEC-1083-2015', 'LEY-87-1993']);
+
+    const results = await Promise.all(
+      ['DEC-1083-2015', 'LEY-87-1993'].map((code) => changeNorms(audit, { remove: [code] })),
+    );
+
+    expect(results.filter((r) => !r.ok)).toEqual([{ ok: false, error: 'regulations_required' }]);
+    expect(await rowsOf(audit.id)).toHaveLength(1);
+  });
+
+  it('reads the norms chosen before authors were kept as nobody’s (CA11)', async () => {
+    const { audit } = await plantAudit();
+    await owner.query(
+      'insert into audit_regulations (entity_id, audit_id, code) values ($1, $2, $3)',
+      [audit.entityId, audit.id, 'LEY-87-1993'],
+    );
+
+    expect(await repository.findSelection(audit.entityId, audit.id)).toEqual([
+      { code: 'LEY-87-1993', addedBy: null },
+    ]);
   });
 
   it('keeps the choice of each audit and entity apart', async () => {
     const first = await plantAudit();
     const second = await plantAudit(first.audit.entityId);
-    await repository.saveSelection(first.audit.entityId, {
-      auditId: first.audit.id,
-      codes: ['LEY-87-1993'],
-    });
+    await addNorms(first.audit, ['LEY-87-1993']);
 
     expect(await repository.findSelection(first.audit.entityId, second.audit.id)).toEqual([]);
     expect(await repository.findSelection(newEntityId(), first.audit.id)).toEqual([]);
   });
 
-  it('refuses a choice for an audit of another entity (composite foreign key)', async () => {
+  it('changes nothing in an audit of another entity, without even asking what to change', async () => {
     const { audit } = await plantAudit();
+    await addNorms(audit, ['LEY-87-1993']);
+    const before = await rowsOf(audit.id);
+    const decide = vi.fn(() => ok({ added: [], removed: ['LEY-87-1993'] }));
 
-    await expect(
-      repository.saveSelection(newEntityId(), { auditId: audit.id, codes: ['LEY-87-1993'] }),
-    ).rejects.toMatchObject({ cause: { constraint: 'audit_regulations_audit_fk' } });
+    expect(await repository.updateSelection(newEntityId(), audit.id, decide)).toEqual({
+      ok: false,
+      error: 'not_found',
+    });
+    expect(decide).not.toHaveBeenCalled();
+    expect(await rowsOf(audit.id)).toEqual(before);
   });
 });

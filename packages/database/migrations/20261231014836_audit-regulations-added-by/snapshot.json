@@ -1,0 +1,37 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "14651cfc-9062-4791-b746-4bd218dc1eaa",
+  "prevIds": ["5e3db9ce-3780-4d46-8285-5c1eb52bc384"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "audit_regulations", "added_by"],
+      "writes": [
+        "s|col|public.audit_regulations.added_by",
+        "n|col|public.audit_regulations.added_by",
+        "e|col|public.audit_regulations.added_by"
+      ],
+      "reads": ["n|tbl|public.audit_regulations", "n|sch|public"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audit_regulations",
+        "name": "added_by",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

@@ -39,7 +39,7 @@ async function setup() {
 
   const send = (
     who: { cookie: string },
-    method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+    method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
     url: string,
     payload?: object,
   ) =>
@@ -62,7 +62,10 @@ async function setup() {
   const detail = async (who: { cookie: string }) =>
     auditSchema.parse((await send(who, 'GET', `/api/audits/${auditId}`)).json());
   const edit = (who: { cookie: string }) =>
-    send(who, 'PUT', `/api/audits/${auditId}/regulations`, { codes: ['LEY-87-1993'] });
+    send(who, 'PATCH', `/api/audits/${auditId}/regulations`, {
+      add: ['LEY-87-1993'],
+      remove: [],
+    });
 
   return {
     app,

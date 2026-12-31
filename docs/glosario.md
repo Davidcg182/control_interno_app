@@ -166,9 +166,12 @@ Identificadores técnicos de `packages/database`. Por qué y cómo se usan: `pac
 | Auditoría creada (bitácora) | `audits:audit:created` | Acción de la bitácora; el sujeto es `audit` + id |
 | Editar una auditoría | `audits:audit:update` | Capacidad CRUD; los verbos propios quedan para transiciones o riesgos distintos (`approve`) |
 | Editar cualquier auditoría | `audits:audit:update_all` | Sin ser participante; hoy solo el Jefe |
-| Normas elegidas de una auditoría | `AuditRegulationSelection` (tabla `audit_regulations`) | Códigos de normas nacionales, sin repetidos, ≤ 50; sin FK hacia `regulations` |
+| Normas elegidas de una auditoría | `AuditRegulationSelection` (tabla `audit_regulations`) | Normas nacionales, sin repetidos, ≤ 50; una vez elegidas, siempre queda al menos una. Sin FK hacia `regulations` |
+| Norma elegida | `ChosenRegulation` | `code` y `addedBy` (columna `added_by`): quién la sumó; nulo en las anteriores a F1-02 |
+| Quién puede quitar una norma | `canRemoveRegulation`, `canRemove` | Quien la sumó, o quien tiene `audits:audit:update_all`; error `regulation_not_removable` |
+| Cambiar la elección guardada | `AuditRepository.updateSelection` | Bloquea la auditoría, aplica la decisión del dominio (`changeSelection`) y guarda solo la diferencia |
 | Normas elegidas cambiadas (bitácora) | `audits:audit:regulations_updated` | Solo si el conjunto cambió; sujeto `audit` + id |
-| Ver / elegir las normas de una auditoría | `getAuditRegulations`, `setAuditRegulations` | Casos de uso; participante + `audits:audit:read` / `audits:audit:update` |
+| Ver / cambiar las normas de una auditoría | `getAuditRegulations`, `changeAuditRegulations` | Casos de uso; participante + `audits:audit:read` / `audits:audit:update`. El cambio lleva lo que se agrega y lo que se quita (`add`, `remove`) |
 | Buscar fuentes de una auditoría | `searchAuditSources` | Normas elegidas + documentos de la entidad; lo usa la Fase 1 |
 | Normas vistas por Auditorías | `AuditRegulations` | Puerto del módulo (`listAvailable`, `search`); la raíz lo conecta a la fachada de `regulations` |
 | Repositorio de auditorías | `AuditRepository` | Puerto; adaptador Drizzle |
@@ -337,6 +340,7 @@ Identificadores técnicos de `apps/web`. Cómo se usan: `apps/web/README.md`.
 | Página del módulo Auditorías | ruta `/audits` | La ruta de cada módulo es su clave; lista las auditorías del actor |
 | Nueva auditoría | ruta `/audits/new` | Formulario con el título y el auditor líder |
 | Detalle de una auditoría | ruta `/audits/$auditId` | Título, tipo y papel del actor |
+| Normas de una auditoría | ruta `/audits/$auditId/regulations` | Elegir, sumar y quitar normas completas entre las vigentes |
 | Normas | ruta `/regulations` | Operador: fuentes del corpus, cargas, versiones por revisar y solicitudes. Jefe: normas vigentes, sus solicitudes y los documentos de su entidad |
 | Formatos | ruta `/form-templates` | Del Jefe: formatos vigentes, programados e historial; subir y anular versiones |
 | Revisión de una versión | ruta `/regulations/versions/$versionId` | Comparación con la última aprobada; aprobar o descartar |

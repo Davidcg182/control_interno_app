@@ -45,7 +45,7 @@ function NewAuditForm() {
       queryClient.setQueryData(auditQueryOptions(audit.id).queryKey, audit);
       // Dropped, not just invalidated: a stale list without the new audit would read as a failure.
       queryClient.removeQueries({ queryKey: auditsQueryOptions.queryKey, exact: true });
-      await navigate({ to: '/audits/$auditId', params: { auditId: audit.id } });
+      await navigate({ to: '/audits/$auditId/regulations', params: { auditId: audit.id } });
     },
   });
 

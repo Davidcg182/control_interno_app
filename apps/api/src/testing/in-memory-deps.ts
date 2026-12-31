@@ -8,7 +8,7 @@ import {
   listAudits,
   listLeadCandidates,
   removeAuditParticipant,
-  setAuditRegulations,
+  changeAuditRegulations,
 } from '@app/audits/application';
 import { createInMemoryAudits } from '@app/audits/application/testing';
 import {
@@ -109,7 +109,8 @@ export function inMemoryDeps(
         listActiveMembers({ ...platform, catalogs: testCatalogs }, input),
     }),
     today: fakeAudits.today,
-  } satisfies Parameters<typeof setAuditRegulations>[0] & Parameters<typeof addAuditParticipant>[0];
+  } satisfies Parameters<typeof changeAuditRegulations>[0] &
+    Parameters<typeof addAuditParticipant>[0];
   const auditUseCases = {
     claimIdempotencyKey: (input) => claimIdempotencyKey({ keys: platform.idempotencyKeys }, input),
     createAudit: (input) => createAudit(auditDeps, input),
@@ -121,7 +122,7 @@ export function inMemoryDeps(
     addAuditParticipant: (input) => addAuditParticipant(auditDeps, input),
     removeAuditParticipant: (input) => removeAuditParticipant(auditDeps, input),
     getAuditRegulations: (input) => getAuditRegulations(auditDeps, input),
-    setAuditRegulations: (input) => setAuditRegulations(auditDeps, input),
+    changeAuditRegulations: (input) => changeAuditRegulations(auditDeps, input),
   } satisfies AppDeps['audits'];
   const regulations = createInMemoryRegulations();
   const regulationDeps = {

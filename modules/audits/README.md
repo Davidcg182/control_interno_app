@@ -3,16 +3,16 @@
 Auditorías de Control Interno: hoy, la auditoría vacía (título y tipo), la participación en ella, las
 normas elegidas para ella con su búsqueda de fuentes, y el contrato del redactor de hallazgos
 (`FindingDrafter`). El porqué: `docs/diseno/007-F0-07-auditoria-vacia.md`,
-`docs/diseno/015-F0-11-ejecutor-evaluacion.md` y `docs/diseno/016-F0-13-documentos-entidad-normas.md`.
+`docs/diseno/015-F0-11-ejecutor-evaluacion.md`, `docs/diseno/016-F0-13-documentos-entidad-normas.md` y `docs/diseno/028-F1-02-normas-auditoria.md`.
 
 ## Capas
 
 | Carpeta | Qué hay |
 |---|---|
-| `domain/` | `Audit` (`Audit.create`: título recortado de 3 a 200 caracteres, tipo `internal_control` fijo en el MVP; `auditTypes`), `AuditParticipant` (`lead_auditor`, `auditor` o `assistant`; `leadOf`, `canEditContent`, `canManageParticipants`), `AuditRegulationSelection` (`selectRegulations`: sin repetidos, ordenada, ≤ 50; `sameSelection`) y los tipos de la propuesta de hallazgo (`finding-proposal.ts`: `FindingProposal`, `findingTypes`, `ProposalCitation`) |
-| `application/` | Puertos (`ports.ts`), `AuditActor` y un caso de uso por archivo: `createAudit`, `assignAuditLead`, `listLeadCandidates`, `getAudit`, `listAudits`, `getAuditRegulations`, `setAuditRegulations`, `searchAuditSources`, `listAuditParticipants`, `addAuditParticipant`, `removeAuditParticipant`. `testing/` (publicado como `@app/audits/application/testing`) tiene el falso en memoria (`createInMemoryAudits`, `plantAuditor`, `plantAssistant`, `plantHead`, `plantAudit`) y los contratos de `AuditActivityLog`, `AuditRegulations` y `AuditTeamDirectory` |
+| `domain/` | `Audit` (`Audit.create`: título recortado de 3 a 200 caracteres, tipo `internal_control` fijo en el MVP; `auditTypes`), `AuditParticipant` (`lead_auditor`, `auditor` o `assistant`; `leadOf`, `canEditContent`, `canManageParticipants`), `AuditRegulationSelection` y `ChosenRegulation` (`changeSelection`: qué se agrega y qué se quita, ≤ 50, nunca vacía una vez elegida; `canRemoveRegulation`) y los tipos de la propuesta de hallazgo (`finding-proposal.ts`: `FindingProposal`, `findingTypes`, `ProposalCitation`) |
+| `application/` | Puertos (`ports.ts`), `AuditActor` y un caso de uso por archivo: `createAudit`, `assignAuditLead`, `listLeadCandidates`, `getAudit`, `listAudits`, `getAuditRegulations`, `changeAuditRegulations`, `searchAuditSources`, `listAuditParticipants`, `addAuditParticipant`, `removeAuditParticipant`. `testing/` (publicado como `@app/audits/application/testing`) tiene el falso en memoria (`createInMemoryAudits`, `plantAuditor`, `plantAssistant`, `plantHead`, `plantAudit`) y los contratos de `AuditActivityLog`, `AuditRegulations` y `AuditTeamDirectory` |
 | `infrastructure/` | `audits.schema.ts` (tablas `audits`, `audit_participants` y `audit_regulations`) y `drizzle-audit-repository.ts` |
-| `contracts/` | `auditsCatalog`, `createAuditRequestSchema`, `assignAuditLeadRequestSchema`, `leadCandidatesSchema`, `setAuditRegulationsRequestSchema`, `auditRegulationsSchema`, `auditParticipantsSchema`, `auditSchema`, `auditListSchema` y sus tipos |
+| `contracts/` | `auditsCatalog`, `createAuditRequestSchema`, `assignAuditLeadRequestSchema`, `leadCandidatesSchema`, `changeAuditRegulationsRequestSchema`, `auditRegulationsSchema`, `auditParticipantsSchema`, `auditSchema`, `auditListSchema` y sus tipos |
 
 ## Reglas
 
@@ -41,7 +41,7 @@ normas elegidas para ella con su búsqueda de fuentes, y el contrato del redacto
   bitácora falla, se restaura el líder anterior (si no, el reintento vería "sin cambios").
 - **Un solo líder** por auditoría: índice único parcial `audit_participants_one_lead_idx`. `assignLead`
   bloquea la fila de la auditoría para serializar cambios simultáneos, y `removeParticipant` nunca borra al líder.
-- **Capacidades**: `audits:audit:create`, `audits:audit:read`, `audits:audit:update` (elegir normas) y `audits:audit:update_all`,
+- **Capacidades**: `audits:audit:create`, `audits:audit:read`, `audits:audit:update` (cambiar las normas) y `audits:audit:update_all`,
   además de `audits:audit:read_all`, `audits:participant:assign` y `audits:participant:assign_all`, comprobadas en el caso de uso con `AuditAccessPolicy` (y en la ruta con `requireCapability`).
 - **Idempotente por id**: `createAudit` recibe el id (la API lo toma de la `Idempotency-Key`); crear
   y registrar dos veces con el mismo id deja una auditoría, un participante y una entrada de
@@ -49,9 +49,12 @@ normas elegidas para ella con su búsqueda de fuentes, y el contrato del redacto
   `details.leadUserId`; la de cambio (`audits:audit:lead_changed`), además `previousLeadUserId`.
 - **Bitácora**: `audits:audit:created`, `origin = user`, sujeto `audit` + id; el `id` de la entrada
   es el de la auditoría (un solo evento de creación por auditoría). El título nunca va a la bitácora.
-- **Normas de la auditoría**: solo códigos nacionales vigentes hoy (los demás vuelven en
-  `unknown_codes`); guardar reemplaza la elección completa y escribe en la bitácora
-  (`audits:audit:regulations_updated`) solo si cambió. La búsqueda de fuentes de una auditoría pasa la
+- **Normas de la auditoría**: el cambio lleva solo lo que se agrega y lo que se quita. Se agregan
+  códigos nacionales vigentes hoy (los demás vuelven en `unknown_codes`); una elegida que se retira
+  se conserva. Quita quien la agregó (`addedBy`) o quien tiene `audits:audit:update_all`; sin autor
+  (anteriores a F1-02), solo este último. Una vez elegidas, siempre queda al menos una. La regla vive
+  en el dominio y `updateSelection` la aplica con la auditoría bloqueada. La bitácora
+  (`audits:audit:regulations_updated`) solo si cambió, sin decir qué normas. La búsqueda de fuentes de una auditoría pasa la
   elección y la entidad a `regulations`: sin normas elegidas responde "sin fuente" `none_selected`, y los
   documentos de la entidad entran siempre. Si `regulations` no responde, `unavailable`.
 - **Redactor de hallazgos**: `FindingDrafter` (puerto en `ports.ts`) recibe una `FindingDraftRequest`

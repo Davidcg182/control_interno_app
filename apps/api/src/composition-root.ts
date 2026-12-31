@@ -12,7 +12,7 @@ import {
   listLeadCandidates,
   removeAuditParticipant,
   searchAuditSources,
-  setAuditRegulations,
+  changeAuditRegulations,
 } from '@app/audits/application';
 import { createDrizzleAuditRepository } from '@app/audits/infrastructure';
 import { auditsCatalog } from '@app/audits/contracts';
@@ -385,8 +385,8 @@ export function composeAudits(db: Database, platform: Platform, regulations: Aud
       removeAuditParticipant(deps, input),
     getAuditRegulations: (input: InputOf<typeof getAuditRegulations>) =>
       getAuditRegulations(deps, input),
-    setAuditRegulations: (input: InputOf<typeof setAuditRegulations>) =>
-      setAuditRegulations(deps, input),
+    changeAuditRegulations: (input: InputOf<typeof changeAuditRegulations>) =>
+      changeAuditRegulations(deps, input),
     searchAuditSources: (input: InputOf<typeof searchAuditSources>) =>
       searchAuditSources(deps, input),
   };
