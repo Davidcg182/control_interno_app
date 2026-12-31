@@ -1,5 +1,6 @@
 import { newId } from '@app/kernel/id';
 import { describe, expect, it, vi } from 'vitest';
+import { stepsOf } from '../domain/audit-steps.ts';
 import { createAudit } from './create-audit.ts';
 import { getAudit } from './get-audit.ts';
 import {
@@ -49,6 +50,7 @@ describe('createAudit', () => {
         createdAt: expect.any(Date) as Date,
         canManageParticipants: true,
         canAssignLead: true,
+        steps: stepsOf(0),
       },
     });
     expect(audits.store.participants).toEqual([

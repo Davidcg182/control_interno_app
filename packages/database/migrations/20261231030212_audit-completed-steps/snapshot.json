@@ -1,0 +1,58 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "260d4a03-3c8f-468a-8544-8504c48cbdc2",
+  "prevIds": ["14651cfc-9062-4791-b746-4bd218dc1eaa"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "audits", "completed_steps"],
+      "writes": [
+        "s|col|public.audits.completed_steps",
+        "n|col|public.audits.completed_steps",
+        "e|col|public.audits.completed_steps"
+      ],
+      "reads": ["n|tbl|public.audits", "n|sch|public"]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "public", "audits"],
+      "writes": [
+        "s|ck|public.audits.audits_completed_steps_range",
+        "n|ck|public.audits.audits_completed_steps_range",
+        "e|ck|public.audits.audits_completed_steps_range",
+        "n|con|public.audits.audits_completed_steps_range"
+      ],
+      "reads": ["n|tbl|public.audits", "n|sch|public", "n|col|public.audits.completed_steps"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audits",
+        "name": "completed_steps",
+        "type": "smallint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audits",
+        "name": "audits_completed_steps_range",
+        "value": "\"completed_steps\" between 0 and 6",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

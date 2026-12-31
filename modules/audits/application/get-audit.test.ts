@@ -1,8 +1,10 @@
 import { newId } from '@app/kernel/id';
 import { describe, expect, it } from 'vitest';
+import { completeStep } from '../domain/audit-steps.ts';
 import { getAudit } from './get-audit.ts';
 import {
   createInMemoryAudits,
+  plantAssistant,
   plantAudit,
   plantAuditor,
   plantHead,
@@ -14,7 +16,7 @@ describe('getAudit', () => {
     const ana = plantAuditor(audits);
     const head = plantHead(audits, { entityId: ana.entityId });
     const auditId = await plantAudit(audits, { head, lead: ana });
-    return { audits, ana, auditId };
+    return { audits, ana, head, auditId };
   };
 
   it('shows the audit to a participant with their role', async () => {
@@ -30,8 +32,43 @@ describe('getAudit', () => {
         createdAt: expect.any(Date) as Date,
         canManageParticipants: true,
         canAssignLead: false,
+        steps: [
+          { step: 'plan', status: 'available' },
+          { step: 'checklist', status: 'locked' },
+          { step: 'preliminary_report', status: 'locked' },
+          { step: 'auditor_evaluation', status: 'locked' },
+          { step: 'final_report', status: 'locked' },
+          { step: 'improvement_plan', status: 'locked' },
+        ],
       },
     });
+  });
+
+  it('shows the head, the lead and an assistant the same progress', async () => {
+    const { audits, ana, head, auditId } = await setup();
+    const { entityId } = ana;
+    const assistant = plantAssistant(audits, { entityId });
+    await audits.audits.addParticipant({
+      entityId,
+      auditId,
+      userId: assistant.userId,
+      role: 'assistant',
+    });
+    await audits.audits.updateProgress(entityId, auditId, (completed) =>
+      completeStep(completed, 'plan'),
+    );
+
+    for (const actor of [head, ana, assistant]) {
+      const seen = await getAudit(audits, { actor, auditId });
+      expect(seen.ok && seen.value.steps.map((s) => s.status)).toEqual([
+        'completed',
+        'available',
+        'locked',
+        'locked',
+        'locked',
+        'locked',
+      ]);
+    }
   });
 
   it.each([

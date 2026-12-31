@@ -1,4 +1,5 @@
 import { canManageParticipants } from '../domain/audit-participant.ts';
+import { stepsOf } from '../domain/audit-steps.ts';
 import type { AuditActor } from './actor.ts';
 import type {
   AuditAccessPolicy,
@@ -15,9 +16,10 @@ const readsEveryAudit = (policy: AuditAccessPolicy, actor: AuditActor) =>
 export const viewFor = (
   policy: AuditAccessPolicy,
   actor: AuditActor,
-  record: AuditRecord,
+  { completedSteps, ...record }: AuditRecord,
 ): AuditView => ({
   ...record,
+  steps: stepsOf(completedSteps),
   canManageParticipants: canManageParticipants(record.role, {
     assignOwn: policy.can(actor, 'audits:participant:assign'),
     assignAny: policy.can(actor, 'audits:participant:assign_all'),

@@ -23,6 +23,16 @@ export const auditTypeSchema = z.enum([
 ]);
 export const auditParticipantRoleSchema = z.enum(['lead_auditor', 'auditor', 'assistant']);
 
+export const auditStepSchema = z.enum([
+  'plan',
+  'checklist',
+  'preliminary_report',
+  'auditor_evaluation',
+  'final_report',
+  'improvement_plan',
+]);
+export const auditStepStatusSchema = z.enum(['completed', 'available', 'locked']);
+
 export const createAuditRequestSchema = z.object({
   title: z.string().trim().min(3).max(200),
   leadUserId: z.uuid(),
@@ -43,6 +53,8 @@ export const auditSchema = z.object({
   createdAt: z.iso.datetime({ offset: true }),
   canManageParticipants: z.boolean(),
   canAssignLead: z.boolean(),
+  // Every step of the audit, in order.
+  steps: z.array(z.object({ step: auditStepSchema, status: auditStepStatusSchema })).length(6),
 });
 
 export const auditParticipantsSchema = z.object({

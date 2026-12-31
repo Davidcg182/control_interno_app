@@ -5,6 +5,7 @@ import { ApiProblem } from '@/api/client';
 import { useActor } from '@/api/session';
 import { AuditParticipants } from '@/components/audit-participants';
 import { AuditRegulationsSummary } from '@/components/audit-regulations-summary';
+import { AuditTimeline } from '@/components/audit-timeline';
 import { NoAccess } from '@/components/no-access';
 import { ReminderDialog } from '@/components/reminder-dialog';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -45,7 +46,7 @@ function AuditDetail({ auditId }: { auditId: string }) {
       </Alert>
     );
   }
-  const { title, type, role, createdAt, canAssignLead } = audit.data;
+  const { title, type, role, createdAt, canAssignLead, steps } = audit.data;
   return (
     <article className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">{title}</h1>
@@ -58,6 +59,7 @@ function AuditDetail({ auditId }: { auditId: string }) {
         <dd>{formatAuditDate(createdAt)}</dd>
       </dl>
       <ReminderDialog subject={{ subjectType: 'audit', subjectId: auditId }} />
+      <AuditTimeline steps={steps} />
       <AuditRegulationsSummary auditId={auditId} />
       <AuditParticipants auditId={auditId} canAssignLead={canAssignLead} />
     </article>

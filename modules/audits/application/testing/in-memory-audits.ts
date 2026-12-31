@@ -92,7 +92,7 @@ export function createInMemoryAuditRegulations(): InMemoryAuditRegulations {
 
 export interface InMemoryAudits {
   store: {
-    audits: (AuditProps & { createdAt: Date })[];
+    audits: (AuditProps & { createdAt: Date; completedSteps: number })[];
     participants: AuditParticipant[];
     activityEntries: AuditActivity[];
     users: { entityId: string; userId: string }[];
@@ -137,9 +137,11 @@ export function createInMemoryAudits(
   const visibleTo = (entityId: string, userId: string, includeAll: boolean): AuditRecord[] =>
     store.audits
       .filter((a) => a.entityId === entityId)
-      .flatMap(({ id, title, type, createdAt }) => {
+      .flatMap(({ id, title, type, createdAt, completedSteps }) => {
         const role = partOf(entityId, id, userId)?.role ?? null;
-        return role === null && !includeAll ? [] : [{ id, title, type, role, createdAt }];
+        return role === null && !includeAll
+          ? []
+          : [{ id, title, type, role, createdAt, completedSteps }];
       });
 
   const selectionOf = (entityId: string, auditId: string) =>
@@ -150,7 +152,14 @@ export function createInMemoryAudits(
     create: (audit, lead) => {
       if (!store.audits.some((a) => a.entityId === audit.entityId && a.id === audit.id)) {
         const { id, entityId, title, type } = audit;
-        store.audits.push({ id, entityId, title, type, createdAt: options.now() });
+        store.audits.push({
+          id,
+          entityId,
+          title,
+          type,
+          createdAt: options.now(),
+          completedSteps: 0,
+        });
         store.participants.push(lead);
       }
       return Promise.resolve();
@@ -212,6 +221,13 @@ export function createInMemoryAudits(
         (s) => !(s.entityId === entityId && s.auditId === auditId),
       );
       store.selections.push({ entityId, auditId, regulations });
+      return Promise.resolve(decided);
+    },
+    updateProgress: (entityId, auditId, decide) => {
+      const audit = store.audits.find((a) => a.entityId === entityId && a.id === auditId);
+      if (!audit) return Promise.resolve(err('not_found'));
+      const decided = decide(audit.completedSteps);
+      if (decided.ok) audit.completedSteps = decided.value;
       return Promise.resolve(decided);
     },
   };

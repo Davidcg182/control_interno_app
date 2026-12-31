@@ -6,7 +6,7 @@ import { userEvent } from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import { App, createApp } from '@/app';
-import { server } from '@/test/setup';
+import { newAuditSteps, server } from '@/test/setup';
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const auditor = ['audits:access', 'audits:audit:read'];
@@ -33,6 +33,7 @@ const auditOf = (overrides: Partial<AuditDto> = {}): AuditDto => ({
   createdAt: '2026-12-02T15:00:00.000Z',
   canManageParticipants: false,
   canAssignLead: false,
+  steps: newAuditSteps,
   ...overrides,
 });
 
@@ -310,6 +311,93 @@ describe('audit detail', () => {
     renderApp(`/audits/${auditOf().id}`);
 
     expect(await screen.findByText('No encontramos esta auditoría.')).toBeTruthy();
+  });
+});
+
+describe('audit steps', () => {
+  const notice = 'Disponible próximamente';
+  const showing = async (steps = newAuditSteps) => {
+    signedInWith(auditor);
+    server.use(http.get('/api/audits/:auditId', () => HttpResponse.json(auditOf({ steps }))));
+    const app = renderApp(`/audits/${auditOf().id}`);
+    const list = await screen.findByRole('list', { name: 'Pasos de la auditoría' });
+    const step = (name: RegExp) => within(list).getByRole('button', { name });
+    return { ...app, list, step };
+  };
+
+  it('shows the six steps in order with their number, name, form and status (CA1)', async () => {
+    const { list } = await showing([
+      { step: 'plan', status: 'completed' },
+      { step: 'checklist', status: 'available' },
+      ...newAuditSteps.slice(2),
+    ]);
+
+    const items = within(list).getAllByRole('listitem');
+    const expected = [
+      ['1', 'Plan de auditoría', 'FO-EM-03', 'Completado'],
+      ['2', 'Lista de verificación', 'FO-EM-04', 'Habilitado'],
+      ['3', 'Informe preliminar', 'FO-EM-05', 'Bloqueado'],
+      ['4', 'Evaluación del auditor', 'FO-EM-06', 'Bloqueado'],
+      ['5', 'Informe definitivo', 'FO-EM-05', 'Bloqueado'],
+      ['6', 'Plan de mejoramiento', 'FO-EM-15', 'Bloqueado'],
+    ];
+    expect(items).toHaveLength(expected.length);
+    expected.forEach((texts, index) => {
+      for (const text of texts) {
+        expect(within(items[index] as HTMLElement).getByText(text)).toBeTruthy();
+      }
+    });
+    expect(items.map((item) => item.getAttribute('aria-current'))).toEqual([
+      null,
+      'step',
+      null,
+      null,
+      null,
+      null,
+    ]);
+  });
+
+  it('marks no current step once every one is completed (CA5)', async () => {
+    const { list } = await showing(
+      newAuditSteps.map(({ step }) => ({ step, status: 'completed' as const })),
+    );
+
+    expect(within(list).getAllByText('Completado')).toHaveLength(6);
+    expect(list.querySelector('[aria-current]')).toBeNull();
+  });
+
+  it('says on hover that a step is not available yet (CA7)', async () => {
+    const { user, step } = await showing();
+    expect(screen.queryByRole('tooltip')).toBeNull();
+
+    await user.hover(step(/Plan de auditoría/));
+
+    expect((await screen.findByRole('tooltip')).textContent).toBe(notice);
+  });
+
+  it('says so on keyboard focus, and Escape closes it (CA7)', async () => {
+    const { user, step } = await showing();
+
+    while (document.activeElement !== step(/Plan de auditoría/)) await user.tab();
+    expect((await screen.findByRole('tooltip')).textContent).toBe(notice);
+    await user.keyboard('{Escape}');
+
+    await vi.waitFor(() => {
+      expect(screen.queryByRole('tooltip')).toBeNull();
+    });
+  });
+
+  it('keeps saying so after a click, without leaving the audit (CA7)', async () => {
+    const { user, step, router } = await showing();
+    const { pathname } = router.state.location;
+
+    for (const name of [/Plan de auditoría/, /Informe definitivo/]) {
+      await user.click(step(name));
+
+      expect(step(name).getAttribute('aria-disabled')).toBe('true');
+      expect((await screen.findByRole('tooltip')).textContent).toBe(notice);
+    }
+    expect(router.state.location.pathname).toBe(pathname);
   });
 });
 

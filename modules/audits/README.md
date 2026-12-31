@@ -1,15 +1,16 @@
 # Módulo `audits`
 
-Auditorías de Control Interno: hoy, la auditoría vacía (título y tipo), la participación en ella, las
-normas elegidas para ella con su búsqueda de fuentes, y el contrato del redactor de hallazgos
+Auditorías de Control Interno: hoy, la auditoría vacía (título y tipo), la participación en ella, sus
+pasos, las normas elegidas para ella con su búsqueda de fuentes, y el contrato del redactor de hallazgos
 (`FindingDrafter`). El porqué: `docs/diseno/007-F0-07-auditoria-vacia.md`,
-`docs/diseno/015-F0-11-ejecutor-evaluacion.md`, `docs/diseno/016-F0-13-documentos-entidad-normas.md` y `docs/diseno/028-F1-02-normas-auditoria.md`.
+`docs/diseno/015-F0-11-ejecutor-evaluacion.md`, `docs/diseno/016-F0-13-documentos-entidad-normas.md`, `docs/diseno/028-F1-02-normas-auditoria.md` y
+`docs/diseno/029-F1-03-pasos-linea-tiempo.md`.
 
 ## Capas
 
 | Carpeta | Qué hay |
 |---|---|
-| `domain/` | `Audit` (`Audit.create`: título recortado de 3 a 200 caracteres, tipo `internal_control` fijo en el MVP; `auditTypes`), `AuditParticipant` (`lead_auditor`, `auditor` o `assistant`; `leadOf`, `canEditContent`, `canManageParticipants`), `AuditRegulationSelection` y `ChosenRegulation` (`changeSelection`: qué se agrega y qué se quita, ≤ 50, nunca vacía una vez elegida; `canRemoveRegulation`) y los tipos de la propuesta de hallazgo (`finding-proposal.ts`: `FindingProposal`, `findingTypes`, `ProposalCitation`) |
+| `domain/` | `Audit` (`Audit.create`: título recortado de 3 a 200 caracteres, tipo `internal_control` fijo en el MVP; `auditTypes`), `AuditParticipant` (`lead_auditor`, `auditor` o `assistant`; `leadOf`, `canEditContent`, `canManageParticipants`), `AuditRegulationSelection` y `ChosenRegulation` (`changeSelection`: qué se agrega y qué se quita, ≤ 50, nunca vacía una vez elegida; `canRemoveRegulation`), los pasos (`audit-steps.ts`: `auditSteps`, `stepsOf`, `completeStep`, `reopenStep`) y los tipos de la propuesta de hallazgo (`finding-proposal.ts`: `FindingProposal`, `findingTypes`, `ProposalCitation`) |
 | `application/` | Puertos (`ports.ts`), `AuditActor` y un caso de uso por archivo: `createAudit`, `assignAuditLead`, `listLeadCandidates`, `getAudit`, `listAudits`, `getAuditRegulations`, `changeAuditRegulations`, `searchAuditSources`, `listAuditParticipants`, `addAuditParticipant`, `removeAuditParticipant`. `testing/` (publicado como `@app/audits/application/testing`) tiene el falso en memoria (`createInMemoryAudits`, `plantAuditor`, `plantAssistant`, `plantHead`, `plantAudit`) y los contratos de `AuditActivityLog`, `AuditRegulations` y `AuditTeamDirectory` |
 | `infrastructure/` | `audits.schema.ts` (tablas `audits`, `audit_participants` y `audit_regulations`) y `drizzle-audit-repository.ts` |
 | `contracts/` | `auditsCatalog`, `createAuditRequestSchema`, `assignAuditLeadRequestSchema`, `leadCandidatesSchema`, `changeAuditRegulationsRequestSchema`, `auditRegulationsSchema`, `auditParticipantsSchema`, `auditSchema`, `auditListSchema` y sus tipos |
@@ -57,6 +58,11 @@ normas elegidas para ella con su búsqueda de fuentes, y el contrato del redacto
   (`audits:audit:regulations_updated`) solo si cambió, sin decir qué normas. La búsqueda de fuentes de una auditoría pasa la
   elección y la entidad a `regulations`: sin normas elegidas responde "sin fuente" `none_selected`, y los
   documentos de la entidad entran siempre. Si `regulations` no responde, `unavailable`.
+- **Pasos**: seis y secuenciales, también para el Jefe. Se guarda solo cuántos van completados
+  (`completed_steps`, de 0 a 6); el estado de cada uno se calcula al leer y sale en `steps`. Completar
+  habilita el siguiente y reabrir bloquea los posteriores. La regla vive en el dominio y
+  `updateProgress` la aplica con la auditoría bloqueada. Nadie la llama todavía: lo hará la aprobación
+  del plan (F1-08).
 - **Redactor de hallazgos**: `FindingDrafter` (puerto en `ports.ts`) recibe una `FindingDraftRequest`
   (auditoría con criterios, fecha, notas opcionales y fragmentos con id opaco) y devuelve una
   `FindingProposal` o `unavailable` / `invalid_output`. Hoy solo lo implementa el `ReplayFindingDrafter`

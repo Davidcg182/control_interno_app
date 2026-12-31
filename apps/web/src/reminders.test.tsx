@@ -6,7 +6,7 @@ import { userEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import { App, createApp } from '@/app';
-import { server } from '@/test/setup';
+import { newAuditSteps, server } from '@/test/setup';
 
 const auditId = '0193a5d0-0000-7000-8000-000000000010';
 const reminderUrl = `/api/reminders/audit/${auditId}`;
@@ -30,6 +30,7 @@ const audit: AuditDto = {
   createdAt: '2026-12-02T15:00:00.000Z',
   canManageParticipants: false,
   canAssignLead: false,
+  steps: newAuditSteps,
 };
 
 const reminderOf = (overrides: Partial<ReminderDto> = {}): ReminderDto => ({

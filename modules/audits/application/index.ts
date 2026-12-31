@@ -7,6 +7,14 @@ export {
   type SelectionChange,
 } from '../domain/audit-regulations.ts';
 export {
+  type AuditStep,
+  auditSteps,
+  type AuditStepState,
+  type AuditStepStatus,
+  completeStep,
+  reopenStep,
+} from '../domain/audit-steps.ts';
+export {
   type FindingProposal,
   type FindingProposalOutcome,
   findingProposalOutcomes,

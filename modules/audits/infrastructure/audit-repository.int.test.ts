@@ -5,6 +5,7 @@ import { err, ok } from '@app/kernel/result';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { Audit } from '../domain/audit.ts';
 import { leadOf } from '../domain/audit-participant.ts';
+import { completeStep, reopenStep } from '../domain/audit-steps.ts';
 import { changeSelection } from '../domain/audit-regulations.ts';
 import { auditParticipants, auditRegulations, audits } from './audits.schema.ts';
 import { createDrizzleAuditRepository } from './drizzle-audit-repository.ts';
@@ -81,6 +82,7 @@ describe('DrizzleAuditRepository', () => {
       type: 'internal_control',
       role: 'lead_auditor',
       createdAt: expect.any(Date) as Date,
+      completedSteps: 0,
     });
   });
 
@@ -371,5 +373,71 @@ describe('DrizzleAuditRepository', () => {
     });
     expect(decide).not.toHaveBeenCalled();
     expect(await rowsOf(audit.id)).toEqual(before);
+  });
+
+  const progressOf = async (auditId: string) =>
+    (
+      await owner.query<{ completed_steps: number }>(
+        'select completed_steps from audits where id = $1',
+        [auditId],
+      )
+    ).rows[0]?.completed_steps;
+
+  it('completes and reopens a step, and reads the progress back', async () => {
+    const { audit, userId } = await plantAudit();
+    const { entityId, id } = audit;
+    const read = async () =>
+      (await repository.findVisible(entityId, id, userId, false))?.completedSteps;
+
+    const completed = await repository.updateProgress(entityId, id, (n) => completeStep(n, 'plan'));
+    const afterCompleting = await read();
+    const reopened = await repository.updateProgress(entityId, id, (n) => reopenStep(n, 'plan'));
+
+    expect([completed, afterCompleting]).toEqual([{ ok: true, value: 1 }, 1]);
+    expect([reopened, await read()]).toEqual([{ ok: true, value: 0 }, 0]);
+  });
+
+  it('leaves the progress as it was when the change is refused (CA3)', async () => {
+    const { audit } = await plantAudit();
+    const { entityId, id } = audit;
+    await repository.updateProgress(entityId, id, (n) => completeStep(n, 'plan'));
+
+    const refused = await repository.updateProgress(entityId, id, (n) =>
+      completeStep(n, 'final_report'),
+    );
+
+    expect(refused).toEqual({ ok: false, error: 'step_locked' });
+    expect(await progressOf(id)).toBe(1);
+  });
+
+  it('moves one step when two people complete it at the same time (CA6)', async () => {
+    const { audit } = await plantAudit();
+    const complete = () =>
+      repository.updateProgress(audit.entityId, audit.id, (n) => completeStep(n, 'plan'));
+
+    const results = await Promise.all([complete(), complete()]);
+
+    expect(results.filter((r) => !r.ok)).toEqual([{ ok: false, error: 'step_already_completed' }]);
+    expect(await progressOf(audit.id)).toBe(1);
+  });
+
+  it('changes no progress from another entity', async () => {
+    const { audit } = await plantAudit();
+    const decide = vi.fn(() => ok(6));
+
+    expect(await repository.updateProgress(newEntityId(), audit.id, decide)).toEqual({
+      ok: false,
+      error: 'not_found',
+    });
+    expect(decide).not.toHaveBeenCalled();
+    expect(await progressOf(audit.id)).toBe(0);
+  });
+
+  it.each([-1, 7])('rejects %i completed steps in the database', async (completed) => {
+    const { audit } = await plantAudit();
+
+    await expect(
+      repository.updateProgress(audit.entityId, audit.id, () => ok(completed)),
+    ).rejects.toMatchObject({ cause: { constraint: 'audits_completed_steps_range' } });
   });
 });

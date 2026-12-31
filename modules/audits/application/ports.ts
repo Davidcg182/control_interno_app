@@ -2,6 +2,7 @@ import type { Result } from '@app/kernel/result';
 import type { Audit, AuditType } from '../domain/audit.ts';
 import type { AuditParticipant, AuditParticipantRole } from '../domain/audit-participant.ts';
 import type { ChosenRegulation, SelectionChange } from '../domain/audit-regulations.ts';
+import type { AuditStepState } from '../domain/audit-steps.ts';
 import type { FindingProposal } from '../domain/finding-proposal.ts';
 import type { AuditActor } from './actor.ts';
 
@@ -12,9 +13,11 @@ export interface AuditRecord {
   // The part of the user asked for; null when they read it without taking part.
   role: AuditParticipantRole | null;
   createdAt: Date;
+  completedSteps: number;
 }
 
-export interface AuditView extends AuditRecord {
+export interface AuditView extends Omit<AuditRecord, 'completedSteps'> {
+  steps: AuditStepState[];
   canManageParticipants: boolean;
   canAssignLead: boolean;
 }
@@ -55,6 +58,12 @@ export interface AuditRepository {
     auditId: string,
     decide: (current: readonly ChosenRegulation[]) => Result<SelectionChange, E>,
   ): Promise<Result<SelectionChange, E | 'not_found'>>;
+  // Like updateSelection, for how many steps are completed: decide answers the new number.
+  updateProgress<E extends string>(
+    entityId: string,
+    auditId: string,
+    decide: (completedSteps: number) => Result<number, E>,
+  ): Promise<Result<number, E | 'not_found'>>;
 }
 
 export interface AuditActivity {

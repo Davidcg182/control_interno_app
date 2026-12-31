@@ -1,0 +1,2 @@
+ALTER TABLE "audits" ADD COLUMN "completed_steps" smallint DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "audits" ADD CONSTRAINT "audits_completed_steps_range" CHECK ("completed_steps" between 0 and 6);

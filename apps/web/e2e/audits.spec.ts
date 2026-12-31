@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { devices, expect, type Page, test } from '@playwright/test';
 import { createAudit, moduleNav, signIn } from './support';
 
 // National norms the development corpus has in force.
@@ -6,6 +6,8 @@ const law87 = 'Ley 87 de 1993';
 const decree1083 = 'Decreto 1083 de 2015';
 const chosenNorms = (page: Page) =>
   page.getByRole('list', { name: 'Normas de la auditoría' }).getByRole('listitem');
+const auditSteps = (page: Page) =>
+  page.getByRole('list', { name: 'Pasos de la auditoría' }).getByRole('listitem');
 
 test('the head creates an audit for an auditor, who finds it as its lead and adds norms', async ({
   browser,
@@ -23,6 +25,71 @@ test('the head creates an audit for an auditor, who finds it as its lead and add
     await expect(head.getByRole('list', { name: 'Participantes' })).toContainText(
       'Auditor de desarrollo',
     );
+  });
+
+  await test.step('the head sees the first step available and the rest locked', async () => {
+    await expect(auditSteps(head)).toHaveText([
+      /Plan de auditoría.*Habilitado/,
+      /Lista de verificación.*Bloqueado/,
+      /Informe preliminar.*Bloqueado/,
+      /Evaluación del auditor.*Bloqueado/,
+      /Informe definitivo.*Bloqueado/,
+      /Plan de mejoramiento.*Bloqueado/,
+    ]);
+  });
+
+  await test.step('touching a step says it is not available yet, and touching outside closes it', async () => {
+    const touch = await browser.newContext({
+      ...devices['Pixel 7'],
+      storageState: await head.context().storageState(),
+    });
+    const phone = await touch.newPage();
+    await phone.goto(new URL(head.url()).pathname);
+    const notice = phone.getByRole('tooltip');
+
+    // Forced: Playwright waits for an aria-disabled button to be enabled. The touch is still real.
+    await auditSteps(phone).first().getByRole('button').tap({ force: true });
+    await expect(notice).toHaveText('Disponible próximamente');
+    // Long enough for a late close: the notice must not vanish on its own.
+    await phone.waitForTimeout(1_000);
+    await expect(notice).toBeVisible();
+    await expect(phone).toHaveURL(head.url());
+
+    await phone.getByRole('heading', { name: title }).tap();
+    await expect(notice).toHaveCount(0);
+    await touch.close();
+  });
+
+  await test.step('reaching a step with the keyboard says so too, even if the page has to scroll', async () => {
+    const short = await browser.newContext({
+      viewport: { width: 1366, height: 650 },
+      storageState: await head.context().storageState(),
+    });
+    const laptop = await short.newPage();
+    await laptop.goto(new URL(head.url()).pathname);
+    const buttons = auditSteps(laptop).getByRole('button');
+    await expect(buttons).toHaveCount(6);
+    const scrollTop = () => laptop.evaluate(() => window.scrollY);
+    expect(await scrollTop()).toBe(0);
+
+    await buttons.first().focus();
+    for (let index = 0; index < 6; index += 1) {
+      if (index > 0) await laptop.keyboard.press('Tab');
+      await expect(buttons.nth(index)).toBeFocused();
+      // The scroll closes the notice a moment after it opens: look once that is over.
+      await laptop.waitForTimeout(300);
+      await expect(buttons.nth(index)).toHaveAccessibleDescription('Disponible próximamente');
+      await expect(laptop.getByRole('tooltip')).toHaveCount(1);
+    }
+    expect(await scrollTop()).toBeGreaterThan(0);
+
+    await laptop.keyboard.press('Escape');
+    await expect(laptop.getByRole('tooltip')).toHaveCount(0);
+    await laptop.keyboard.press('Shift+Tab');
+    await expect(laptop.getByRole('tooltip')).toHaveCount(1);
+    await buttons.nth(4).blur();
+    await expect(laptop.getByRole('tooltip')).toHaveCount(0);
+    await short.close();
   });
 
   await test.step('the head chooses a norm', async () => {

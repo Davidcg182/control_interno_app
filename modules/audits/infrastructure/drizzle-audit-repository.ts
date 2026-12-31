@@ -22,6 +22,7 @@ const viewsOf = (
       type: audits.type,
       role: auditParticipants.role,
       createdAt: audits.createdAt,
+      completedSteps: audits.completedSteps,
     })
     .from(audits)
     .leftJoin(
@@ -53,15 +54,15 @@ const selectionOf = (tx: Transaction, entityId: string, auditId: string) =>
     .where(choice(entityId, auditId))
     .orderBy(auditRegulations.code);
 
-// Simultaneous changes queue on the audit row, so each one sees what the last left. False when
-// the entity has no such audit.
+// Simultaneous changes queue on the audit row, so each one sees what the last left. Undefined
+// when the entity has no such audit.
 const lockAudit = async (tx: Transaction, entityId: string, auditId: string) => {
-  const locked = await tx
-    .select({ id: audits.id })
+  const [locked] = await tx
+    .select({ completedSteps: audits.completedSteps })
     .from(audits)
     .where(and(eq(audits.entityId, entityId), eq(audits.id, auditId)))
     .for('update');
-  return locked.length > 0;
+  return locked;
 };
 
 export function createDrizzleAuditRepository(db: Database): AuditRepository {
@@ -173,6 +174,18 @@ export function createDrizzleAuditRepository(db: Database): AuditRepository {
             .insert(auditRegulations)
             .values(added.map(({ code, addedBy }) => ({ entityId, auditId, code, addedBy })));
         }
+        return decided;
+      }),
+    updateProgress: (entityId, auditId, decide) =>
+      withEntityContext(db, entityId, async (tx) => {
+        const locked = await lockAudit(tx, entityId, auditId);
+        if (!locked) return err('not_found');
+        const decided = decide(locked.completedSteps);
+        if (!decided.ok) return decided;
+        await tx
+          .update(audits)
+          .set({ completedSteps: decided.value })
+          .where(and(eq(audits.entityId, entityId), eq(audits.id, auditId)));
         return decided;
       }),
   };

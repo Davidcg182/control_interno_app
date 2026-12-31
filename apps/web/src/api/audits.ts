@@ -96,6 +96,23 @@ export const auditRoleLabels: Record<NonNullable<AuditDto['role']>, string> = {
 export const auditRoleLabel = (role: AuditDto['role']) =>
   role === null ? 'No participas' : auditRoleLabels[role];
 
+type AuditStepDto = AuditDto['steps'][number];
+
+export const auditStepLabels: Record<AuditStepDto['step'], { name: string; form: string }> = {
+  plan: { name: 'Plan de auditoría', form: 'FO-EM-03' },
+  checklist: { name: 'Lista de verificación', form: 'FO-EM-04' },
+  preliminary_report: { name: 'Informe preliminar', form: 'FO-EM-05' },
+  auditor_evaluation: { name: 'Evaluación del auditor', form: 'FO-EM-06' },
+  final_report: { name: 'Informe definitivo', form: 'FO-EM-05' },
+  improvement_plan: { name: 'Plan de mejoramiento', form: 'FO-EM-15' },
+};
+
+export const auditStepStatusLabels: Record<AuditStepDto['status'], string> = {
+  completed: 'Completado',
+  available: 'Habilitado',
+  locked: 'Bloqueado',
+};
+
 const dateFormat = new Intl.DateTimeFormat('es-CO', { dateStyle: 'long' });
 
 export const formatAuditDate = (iso: string) => dateFormat.format(new Date(iso));

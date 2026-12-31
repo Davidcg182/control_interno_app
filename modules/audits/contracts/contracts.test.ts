@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { auditParticipantRoles } from '../domain/audit-participant.ts';
 import { auditTypes } from '../domain/audit.ts';
+import { auditSteps, stepsOf } from '../domain/audit-steps.ts';
 import { maxRegulationsPerAudit } from '../domain/audit-regulations.ts';
 import {
   assignAuditLeadRequestSchema,
@@ -8,6 +9,8 @@ import {
   auditRegulationsSchema,
   auditSchema,
   auditsCatalog,
+  auditStepSchema,
+  auditStepStatusSchema,
   changeAuditRegulationsRequestSchema,
   createAuditRequestSchema,
   leadCandidatesSchema,
@@ -17,6 +20,23 @@ describe('audits contracts', () => {
   it('lists the same audit types and participant roles as the domain', () => {
     expect(auditSchema.shape.type.options).toEqual([...auditTypes]);
     expect(auditParticipantRoleSchema.options).toEqual([...auditParticipantRoles]);
+  });
+
+  it('accepts the six steps the domain answers, with any of its statuses', () => {
+    const { steps } = auditSchema.shape;
+
+    expect(auditStepSchema.options).toEqual([...auditSteps]);
+    expect(steps.parse(stepsOf(1))).toEqual(stepsOf(1));
+    expect(new Set(auditStepStatusSchema.options)).toEqual(
+      new Set(stepsOf(1).map((s) => s.status)),
+    );
+  });
+
+  it('rejects an audit without exactly six steps', () => {
+    const { steps } = auditSchema.shape;
+
+    expect(steps.safeParse(stepsOf(0).slice(1)).success).toBe(false);
+    expect(steps.safeParse([...stepsOf(0), ...stepsOf(0).slice(0, 1)]).success).toBe(false);
   });
 
   it('trims the title before checking its length', () => {

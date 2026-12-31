@@ -116,6 +116,14 @@ describe('POST /api/audits', () => {
       type: 'internal_control',
       role: null,
       canAssignLead: true,
+      steps: [
+        { step: 'plan', status: 'available' },
+        { step: 'checklist', status: 'locked' },
+        { step: 'preliminary_report', status: 'locked' },
+        { step: 'auditor_evaluation', status: 'locked' },
+        { step: 'final_report', status: 'locked' },
+        { step: 'improvement_plan', status: 'locked' },
+      ],
     });
     expect(s.platform.store.activityEntries.at(-1)).toMatchObject({
       id: audit.id,
@@ -282,6 +290,23 @@ describe('GET /api/audits/:auditId', () => {
       role: 'lead_auditor',
       canAssignLead: false,
     });
+  });
+
+  it('shows the progress of the audit in the detail and in the list', async () => {
+    const s = await setup();
+    const { id } = auditSchema.parse((await post(s)).json());
+    const stored = s.auditStore.audits.find((a) => a.id === id);
+    if (stored) stored.completedSteps = 1;
+
+    const detail = auditSchema.parse((await get(s, `/api/audits/${id}`)).json());
+    const listed = auditListSchema.parse((await get(s, '/api/audits')).json());
+
+    expect(detail.steps.slice(0, 3).map((step) => step.status)).toEqual([
+      'completed',
+      'available',
+      'locked',
+    ]);
+    expect(listed.audits[0]?.steps).toEqual(detail.steps);
   });
 
   it('answers 400 to an id that is not a UUID', async () => {

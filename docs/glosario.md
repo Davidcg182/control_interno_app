@@ -157,7 +157,7 @@ Identificadores técnicos de `packages/database`. Por qué y cómo se usan: `pac
 | Capacidades de participación | `audits:participant:assign`, `audits:participant:assign_all`, `audits:audit:read_all` | `manage` está prohibido como segmento (comodín de CASL) |
 | Equipo visto desde Auditorías | `AuditTeamDirectory` | Puerto consumidor: usuarios activos con nombre y si pueden editar |
 | Quién actúa, visto por Auditorías | `AuditActor` | Misma forma que el `Actor` de la plataforma, declarada en `audits` sin importarla |
-| Auditoría vista por un participante | `AuditView` | Id, título, tipo, papel del actor y fecha de creación |
+| Auditoría vista por un participante | `AuditView` | Id, título, tipo, papel del actor, pasos (`steps`) y fecha de creación |
 | Crear / ver / listar auditorías | `createAudit`, `getAudit`, `listAudits` | Casos de uso; ver y listar solo las auditorías en las que el actor participa |
 | Asignar o cambiar el auditor líder | `assignAuditLead`, `AuditRepository.assignLead` | Solo con `audits:participant:assign_all`; el líder anterior queda como acompañante |
 | Personas asignables como líder | `listLeadCandidates`, `GET /api/audit-lead-candidates` | Usuarios activos que pueden editar auditorías |
@@ -177,6 +177,11 @@ Identificadores técnicos de `packages/database`. Por qué y cómo se usan: `pac
 | Repositorio de auditorías | `AuditRepository` | Puerto; adaptador Drizzle |
 | Bitácora vista por Auditorías | `AuditActivityLog` | Puerto del módulo; la raíz de composición lo conecta a `recordActivity` |
 | Política vista por Auditorías | `AuditAccessPolicy` | Puerto del módulo; la raíz lo conecta a la `AccessPolicy` central |
+| Paso de la auditoría | `AuditStep`, `auditSteps`: `plan`, `checklist`, `preliminary_report`, `auditor_evaluation`, `final_report`, `improvement_plan` | Los pasos 1 a 6, en orden. El paso 0 (creación) no se cuenta |
+| Estado de un paso | `AuditStepStatus`: `completed`, `available`, `locked` | «Completado», «Habilitado», «Bloqueado». Se calcula (`stepsOf`), no se guarda |
+| Avance de la auditoría | `completedSteps` (columna `completed_steps`) | Cuántos pasos van completados, de 0 a 6; basta porque son secuenciales |
+| Completar / reabrir un paso | `completeStep`, `reopenStep` | Errores `step_locked`, `step_already_completed` y `step_not_completed`. Reabrir bloquea los posteriores |
+| Cambiar el avance guardado | `AuditRepository.updateProgress` | Bloquea la auditoría, aplica la decisión del dominio y guarda solo si resultó bien |
 | Auditado / líder del proceso | `Auditee`, `ProcessOwner` |  |
 | Secretario de Evaluación y Control | `HeadOfInternalControl` |  |
 | Proceso auditado / dependencia | `AuditedProcess`, `OrganizationalUnit` |  |
@@ -340,6 +345,7 @@ Identificadores técnicos de `apps/web`. Cómo se usan: `apps/web/README.md`.
 | Página del módulo Auditorías | ruta `/audits` | La ruta de cada módulo es su clave; lista las auditorías del actor |
 | Nueva auditoría | ruta `/audits/new` | Formulario con el título y el auditor líder |
 | Detalle de una auditoría | ruta `/audits/$auditId` | Título, tipo y papel del actor |
+| Línea de tiempo de una auditoría | `AuditTimeline` | Los seis pasos con su estado, en el detalle |
 | Normas de una auditoría | ruta `/audits/$auditId/regulations` | Elegir, sumar y quitar normas completas entre las vigentes |
 | Normas | ruta `/regulations` | Operador: fuentes del corpus, cargas, versiones por revisar y solicitudes. Jefe: normas vigentes, sus solicitudes y los documentos de su entidad |
 | Formatos | ruta `/form-templates` | Del Jefe: formatos vigentes, programados e historial; subir y anular versiones |

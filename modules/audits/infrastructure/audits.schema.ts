@@ -6,6 +6,7 @@ import {
   index,
   pgEnum,
   primaryKey,
+  smallint,
   text,
   timestamp,
   unique,
@@ -28,10 +29,12 @@ export const audits = entityScopedTable(
     title: text('title').notNull(),
     type: auditType('type').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    completedSteps: smallint('completed_steps').notNull().default(0),
   },
   (t) => [
     unique('audits_id_entity_unique').on(t.id, t.entityId),
     check('audits_title_length', sql`char_length(${t.title}) between 3 and 200`),
+    check('audits_completed_steps_range', sql`${t.completedSteps} between 0 and 6`),
   ],
 );
 
