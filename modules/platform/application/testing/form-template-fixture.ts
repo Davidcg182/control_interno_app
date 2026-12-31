@@ -2,6 +2,7 @@ import { newId } from '@app/kernel/id';
 import type { DesignTag } from '../../domain/form-design.ts';
 import type { Actor } from '../actor.ts';
 import type { FormTemplateDeps } from '../form-template-support.ts';
+import type { RenderFormDeps } from '../render-form.ts';
 import {
   registerFormTemplateVersion,
   type RegisterFormTemplateVersionInput,
@@ -28,14 +29,17 @@ export async function createFormTemplateFixture() {
   );
   const templates = createInMemoryFormTemplates();
   templates.designHasTags(designTags);
-  const deps: FormTemplateDeps = {
+  const deps = {
     templates: templates.repository,
     designs: templates.designs,
     inspector: templates.inspector,
+    definitions: templates.definitions,
+    renderer: templates.renderer,
+    pdf: templates.pdf,
     activityLog: team.platform.activityLog,
     policy: team.deps.policy,
     today: () => '2026-06-15',
-  };
+  } satisfies FormTemplateDeps & RenderFormDeps;
   const register = (overrides: Partial<RegisterFormTemplateVersionInput> = {}) =>
     registerFormTemplateVersion(deps, {
       actor: head,

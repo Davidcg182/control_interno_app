@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { inspectFormDesign, type InspectFormDesignInput } from './inspect-form-design.ts';
 import { createFormTemplateFixture, design, designTags } from './testing/form-template-fixture.ts';
+import { testFormTags } from './testing/in-memory-form-templates.ts';
 
 async function setup() {
   const fixture = await createFormTemplateFixture();
@@ -35,6 +36,7 @@ describe('inspectFormDesign', () => {
           },
         ],
         comparison: null,
+        knownFields: null,
       },
     });
     expect(templates.store.objects.size).toBe(0);
@@ -97,6 +99,47 @@ describe('inspectFormDesign', () => {
       ok: false,
       error: 'invalid_template',
       issues: [{ type: 'no_tags' }],
+    });
+  });
+
+  it('finds nothing to say of a design with exactly the fields the app fills (CA6)', async () => {
+    const { inspect, templates } = await setup();
+    templates.designHasTags(testFormTags);
+
+    expect(await inspect({ code: 'FO-EM-03' })).toMatchObject({
+      ok: true,
+      value: { knownFields: { unknown: [], mismatched: [], missing: [] } },
+    });
+  });
+
+  it('says which tags the app does not know, which are of another kind and which are missing (CA6)', async () => {
+    const { inspect, templates } = await setup();
+    templates.designHasTags([
+      { name: 'objetivo', kind: 'value', children: [] },
+      { name: 'urgent', kind: 'value', children: [] },
+      { name: 'signature', kind: 'raw_xml', children: [] },
+      {
+        name: 'agenda',
+        kind: 'section',
+        children: [
+          { name: 'activity', kind: 'raw_xml', children: [] },
+          { name: 'hour', kind: 'value', children: [] },
+        ],
+      },
+    ]);
+
+    expect(await inspect({ code: 'FO-EM-03' })).toMatchObject({
+      ok: true,
+      value: {
+        knownFields: {
+          unknown: ['agenda.hour', 'objetivo'],
+          mismatched: [
+            { path: 'urgent', expected: 'condition', found: 'text' },
+            { path: 'agenda.activity', expected: 'text', found: 'photos' },
+          ],
+          missing: ['agenda.place', 'objective', 'place'],
+        },
+      },
     });
   });
 });

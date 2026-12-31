@@ -1,7 +1,7 @@
 import { newId } from '@app/kernel/id';
 import { describe, expect, it } from 'vitest';
 import { createFormTemplateFixture, design, designTags } from './testing/form-template-fixture.ts';
-import { sha256Of } from './testing/in-memory-form-templates.ts';
+import { sha256Of, testFormTags } from './testing/in-memory-form-templates.ts';
 
 type Fixture = Awaited<ReturnType<typeof createFormTemplateFixture>>;
 
@@ -103,9 +103,41 @@ describe('registerFormTemplateVersion', () => {
     expectNothingStored(fixture);
   });
 
+  it('refuses a form of the app with tags it does not know or of another kind (CA6)', async () => {
+    const fixture = await createFormTemplateFixture();
+    fixture.templates.designHasTags([
+      { name: 'objetivo', kind: 'value', children: [] },
+      { name: 'urgent', kind: 'value', children: [] },
+      {
+        name: 'agenda',
+        kind: 'section',
+        children: [{ name: 'hour', kind: 'value', children: [] }],
+      },
+    ]);
+
+    expect(await fixture.register({ code: 'FO-EM-03' })).toEqual({
+      ok: false,
+      error: 'invalid_template',
+      issues: [
+        { type: 'unknown_field', path: 'agenda.hour' },
+        { type: 'unknown_field', path: 'objetivo' },
+        { type: 'wrong_kind', path: 'urgent' },
+      ],
+    });
+    expectNothingStored(fixture);
+  });
+
+  it('accepts a form of the app that lacks some of its fields (CA6)', async () => {
+    const { templates, register } = await createFormTemplateFixture();
+    templates.designHasTags(testFormTags.slice(0, 1));
+
+    expect((await register({ code: 'FO-EM-03' })).ok).toBe(true);
+  });
+
   it.each([
     { ok: false, error: 'not_a_docx' },
     { ok: false, error: 'macro_enabled' },
+    { ok: false, error: 'external_content' },
     { ok: false, error: 'too_large' },
     { ok: false, error: 'busy' },
     {

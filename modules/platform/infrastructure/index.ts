@@ -9,6 +9,8 @@ export { createPostgresEntityDirectory } from './postgres-entity-directory.ts';
 export { createPostgresIdentityDirectory } from './postgres-identity-directory.ts';
 export { createPostgresInvitationDirectory } from './postgres-invitation-directory.ts';
 export { createDrizzleTeamRepository } from './drizzle-team-repository.ts';
+export { createDocxDocumentRenderer } from './docx-document-renderer.ts';
+export { createPdfConverter, type GotenbergOptions } from './gotenberg-pdf-converter.ts';
 export { createDocxFormDesignInspector } from './docx-form-design-inspector.ts';
 export { createDrizzleFormTemplateRepository } from './drizzle-form-template-repository.ts';
 export { createObjectStorageFormDesignStore } from './object-storage-form-design-store.ts';

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { inflateRawSync } from 'node:zlib';
+import { DOMParser, onErrorStopParsing } from '@xmldom/xmldom';
 import Docxtemplater from 'docxtemplater';
 import inspectModule from 'docxtemplater/js/inspect-module.js';
 import PizZip from 'pizzip';
@@ -22,12 +23,14 @@ export interface TemplateSyntaxIssue {
   readonly tag?: string;
 }
 
+export type DocxRefusal = 'not_a_docx' | 'macro_enabled' | 'external_content' | 'too_large';
+
 export type DocxInspection =
   | {
       ok: true;
       value: { tags: readonly InspectedTag[]; sha256: string; sizeBytes: number };
     }
-  | { ok: false; error: 'not_a_docx' | 'macro_enabled' | 'too_large' }
+  | { ok: false; error: DocxRefusal }
   | { ok: false; error: 'invalid_template_syntax'; issues: readonly TemplateSyntaxIssue[] };
 
 export const inspectionLimits = {
@@ -160,7 +163,7 @@ interface TemplateErrorLike {
   properties: { id: string; xtag?: string; errors?: TemplateErrorLike[] };
 }
 
-const isTemplateError = (error: unknown): error is TemplateErrorLike =>
+export const isTemplateError = (error: unknown): error is TemplateErrorLike =>
   error instanceof Error && error.name === 'TemplateError' && 'properties' in error;
 
 // Only the id and the tag leave: docxtemplater's explanation and context carry document XML.
@@ -181,7 +184,27 @@ function isWithinTagLimits(tags: readonly InspectedTag[]): boolean {
   return true;
 }
 
-export function inspectDocxTemplate(bytes: Uint8Array): DocxInspection {
+const isInternal = (mode: string | null) => mode === null || mode === 'Internal';
+
+// Converting the document would fetch it from our server (SSRF); a hyperlink waits for a click.
+function linksOutside(rels: string): boolean {
+  try {
+    const xml = new DOMParser({ onError: onErrorStopParsing }).parseFromString(rels, 'text/xml');
+    return [...xml.getElementsByTagNameNS('*', 'Relationship')].some(
+      (relationship) =>
+        !isInternal(relationship.getAttribute('TargetMode')) &&
+        !(relationship.getAttribute('Type') ?? '').endsWith('/hyperlink'),
+    );
+  } catch {
+    // What cannot be read cannot be trusted.
+    return true;
+  }
+}
+
+// Every check on a file that may be hostile, before docxtemplater sees it.
+export function openDocx(
+  bytes: Uint8Array,
+): { ok: true; value: PizZip } | { ok: false; error: DocxRefusal } {
   let names: string[];
   try {
     names = guardZip(bytes);
@@ -199,15 +222,27 @@ export function inspectDocxTemplate(bytes: Uint8Array): DocxInspection {
   if (/macroEnabled/i.test(zip.file('[Content_Types].xml')?.asText() ?? '')) {
     return { ok: false, error: 'macro_enabled' };
   }
+  const rels = names.filter((name) => name.toLowerCase().endsWith('.rels'));
+  if (rels.some((name) => linksOutside(zip.file(name)?.asText() ?? ''))) {
+    return { ok: false, error: 'external_content' };
+  }
+  return { ok: true, value: zip };
+}
+
+// The same for inspecting and filling: what is accepted at upload is what will be filled.
+export const templateOptions = {
+  paragraphLoop: true,
+  linebreaks: true,
+  errorLogging: false,
+} as const;
+
+export function inspectDocxTemplate(bytes: Uint8Array): DocxInspection {
+  const opened = openDocx(bytes);
+  if (!opened.ok) return opened;
 
   const inspect = newInspectModule();
   try {
-    new Docxtemplater(zip, {
-      modules: [inspect],
-      paragraphLoop: true,
-      linebreaks: true,
-      errorLogging: false,
-    });
+    new Docxtemplater(opened.value, { modules: [inspect], ...templateOptions });
   } catch (error) {
     if (isTemplateError(error)) {
       return { ok: false, error: 'invalid_template_syntax', issues: issuesOf(error) };

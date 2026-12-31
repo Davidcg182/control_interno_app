@@ -14,6 +14,7 @@ import type { Entity } from '../domain/entity.ts';
 import type { EntityStatus, EntityStatusChange } from '../domain/entity-status.ts';
 import type { ExternalIdentity } from '../domain/external-identity.ts';
 import type { DesignTag } from '../domain/form-design.ts';
+import type { FormDefinition } from '../domain/form-definition.ts';
 import type { FormField } from '../domain/form-schema.ts';
 import type {
   FormTemplateAnnulment,
@@ -226,9 +227,32 @@ export interface FormTemplateRepository {
 }
 
 // Conditional write: the same bytes under the same key are a no-op, other bytes throw. Throws on
-// timeout, so the registration fails closed before any row exists.
+// timeout, so the registration fails closed before any row exists. get throws also when the object
+// is missing or its hash is not the registered one: a document never comes out of another design.
 export interface FormDesignStore {
   put(objectKey: string, bytes: Uint8Array): Promise<void>;
+  get(design: StoredDesign): Promise<Uint8Array>;
+}
+
+// The forms the app fills, as the modules that own them declare them; the composition root joins
+// them. baseDesign gives the generic .docx used while the entity has no version of its own.
+export interface FormDefinitions {
+  list(): readonly FormDefinition[];
+  baseDesign(code: string): Promise<Uint8Array>;
+}
+
+// Never markup: whatever a person wrote ends up as text in the document.
+export interface FormValues {
+  readonly [field: string]: string | boolean | readonly FormValues[];
+}
+
+export interface DocumentRenderer {
+  // busy: another file is being read or filled and its turn did not come in time.
+  fill(design: Uint8Array, values: FormValues): Promise<Result<Uint8Array, 'busy' | 'failed'>>;
+}
+
+export interface PdfConverter {
+  convert(docx: Uint8Array): Promise<Result<Uint8Array, 'unavailable'>>;
 }
 
 export interface TemplateSyntaxIssue {
@@ -239,7 +263,10 @@ export interface TemplateSyntaxIssue {
 export type DesignInspection =
   | { ok: true; value: { tags: readonly DesignTag[]; sha256: string; sizeBytes: number } }
   // busy: another file is being read and its turn did not come in time.
-  | { ok: false; error: 'not_a_docx' | 'macro_enabled' | 'too_large' | 'busy' }
+  | {
+      ok: false;
+      error: 'not_a_docx' | 'macro_enabled' | 'external_content' | 'too_large' | 'busy';
+    }
   | { ok: false; error: 'invalid_template_syntax'; issues: readonly TemplateSyntaxIssue[] };
 
 // Guards a hostile file before unzipping it, then lists its tags. Hashing lives here too, next to

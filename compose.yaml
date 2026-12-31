@@ -80,6 +80,35 @@ services:
       timeout: 5s
       retries: 30
 
+  # Turns a filled .docx into a PDF. The API is its only client: it converts and nothing else, and
+  # LibreOffice may not reach any address (a document is written by people).
+  gotenberg:
+    image: gotenberg/gotenberg:9.12.0
+    environment:
+      API_TIMEOUT: 60s
+      API_DISABLE_DOWNLOAD_FROM: 'true'
+      CHROMIUM_DISABLE_ROUTES: 'true'
+      PDF_DISABLE_ROUTES: 'true'
+      WEBHOOK_DISABLE: 'true'
+      LIBREOFFICE_DENY_PRIVATE_IPS: 'true'
+      LIBREOFFICE_DENY_PUBLIC_IPS: 'true'
+    ports:
+      - '127.0.0.1:3001:3000'
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'curl',
+          '--fail',
+          '--silent',
+          '--output',
+          '/dev/null',
+          'http://localhost:3000/health',
+        ]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
 volumes:
   pgdata:
   garagedata:

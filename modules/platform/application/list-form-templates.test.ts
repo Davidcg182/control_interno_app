@@ -17,7 +17,7 @@ describe('listFormTemplates', () => {
 
     if (!listed.ok) throw new Error(listed.error);
     expect(
-      listed.value.map((form) => ({
+      listed.value.formTemplates.map((form) => ({
         code: form.code,
         title: form.title,
         versions: form.versions.map((v) => [v.formVersion, v.status, v.annullable]),
@@ -35,7 +35,7 @@ describe('listFormTemplates', () => {
         ],
       },
     ]);
-    expect(listed.value[1]?.versions[2]).toEqual({
+    expect(listed.value.formTemplates[1]?.versions[2]).toEqual({
       versionId: current,
       formVersion: '02',
       title: 'Informe de auditoría',
@@ -46,7 +46,7 @@ describe('listFormTemplates', () => {
       registeredBy: head.displayName,
       annulment: null,
     });
-    expect(listed.value[1]?.versions[0]?.annulment).toEqual({
+    expect(listed.value.formTemplates[1]?.versions[0]?.annulment).toEqual({
       annulledBy: head.displayName,
       note: 'Error',
     });
@@ -56,9 +56,21 @@ describe('listFormTemplates', () => {
     const { deps, planted, otherHead, withoutForms } = await createFormTemplateFixture();
     await planted();
 
-    expect(await listFormTemplates(deps, { actor: otherHead })).toEqual({ ok: true, value: [] });
+    expect(await listFormTemplates(deps, { actor: otherHead })).toMatchObject({
+      ok: true,
+      value: { formTemplates: [] },
+    });
     for (const actor of withoutForms) {
       expect(await listFormTemplates(deps, { actor })).toEqual({ ok: false, error: 'forbidden' });
     }
+  });
+
+  it('offers the base form of each document the app fills (CA5)', async () => {
+    const { deps, head } = await createFormTemplateFixture();
+
+    expect(await listFormTemplates(deps, { actor: head })).toMatchObject({
+      ok: true,
+      value: { baseForms: [{ code: 'FO-EM-03', title: 'Plan de auditoría' }] },
+    });
   });
 });

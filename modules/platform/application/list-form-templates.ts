@@ -26,6 +26,12 @@ export interface FormTemplateSummary {
   versions: FormVersionSummary[];
 }
 
+export interface FormTemplateList {
+  formTemplates: FormTemplateSummary[];
+  // The forms the app fills, each with a base design to download.
+  baseForms: { code: string; title: string }[];
+}
+
 function summaryOf(
   code: string,
   history: readonly FormTemplateVersionView[],
@@ -59,11 +65,14 @@ function summaryOf(
 }
 
 export async function listFormTemplates(
-  deps: Pick<FormTemplateDeps, 'templates' | 'policy' | 'today'>,
+  deps: Pick<FormTemplateDeps, 'templates' | 'definitions' | 'policy' | 'today'>,
   input: { actor: Actor },
-): Promise<Result<FormTemplateSummary[], 'forbidden'>> {
+): Promise<Result<FormTemplateList, 'forbidden'>> {
   const { actor } = input;
   if (!deps.policy.can(actor, 'platform:form_template:read')) return err('forbidden');
   const byCode = Map.groupBy(await deps.templates.list(actor.entityId), (v) => v.code);
-  return ok([...byCode].map(([code, history]) => summaryOf(code, history, deps.today())));
+  return ok({
+    formTemplates: [...byCode].map(([code, history]) => summaryOf(code, history, deps.today())),
+    baseForms: deps.definitions.list().map(({ code, title }) => ({ code, title })),
+  });
 }

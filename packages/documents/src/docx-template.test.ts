@@ -1,7 +1,13 @@
 import { createHash } from 'node:crypto';
 import PizZip from 'pizzip';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { docmMainType, makeDocx, makeZip } from '../test/make-docx.ts';
+import {
+  docmMainType,
+  externalRels,
+  makeDocx,
+  makeZip,
+  relationshipType,
+} from '../test/make-docx.ts';
 import { inspectDocxTemplate, inspectionLimits } from './docx-template.ts';
 
 const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
@@ -98,6 +104,57 @@ describe('inspectDocxTemplate', () => {
       ok: false,
       error: 'invalid_template_syntax',
       issues: [{ id: 'raw_xml_tag_should_be_only_text_in_paragraph', tag: 'photos' }],
+    });
+  });
+
+  describe('content outside the file (CA9)', () => {
+    const relsPath = 'word/_rels/document.xml.rels';
+    const withRels = (rels: string, path = relsPath) =>
+      inspectDocxTemplate(makeDocx(['{x}'], { extraFiles: { [path]: rels } }));
+    const url = 'http://169.254.169.254/latest';
+
+    it.each(['image', 'attachedTemplate', 'oleObject', 'subDocument', 'frame'])(
+      'rejects an external %s',
+      (type) => {
+        expect(withRels(externalRels(type, url))).toEqual({ ok: false, error: 'external_content' });
+      },
+    );
+
+    it.each(['word/_rels/header1.xml.rels', '_rels/.rels', 'word/_rels/HEADER2.XML.RELS'])(
+      'looks at every relationships part: %s',
+      (path) => {
+        expect(withRels(externalRels('image', url), path)).toEqual({
+          ok: false,
+          error: 'external_content',
+        });
+      },
+    );
+
+    it.each([
+      ['single quotes', externalRels('image', url).replaceAll('"', "'")],
+      ['an encoded mode', externalRels('image', url).replace('"External"', '"&#69;xternal"')],
+      ['another case', externalRels('image', url).replace('"External"', '"external"')],
+      [
+        'a namespace prefix',
+        externalRels('image', url)
+          .replace('xmlns=', 'xmlns:p=')
+          .replaceAll('<Relationship', '<p:Relationship')
+          .replaceAll('</Relationship', '</p:Relationship'),
+      ],
+      ['XML that cannot be read', '<Relationships><Relationship'],
+    ])('is not fooled by %s', (_case, rels) => {
+      expect(withRels(rels)).toEqual({ ok: false, error: 'external_content' });
+    });
+
+    it('accepts an ordinary hyperlink and an internal image', () => {
+      expect(withRels(externalRels('hyperlink', 'https://www.funcionpublica.gov.co')).ok).toBe(
+        true,
+      );
+      expect(
+        withRels(
+          `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${relationshipType('image')}" Target="media/a.png"/></Relationships>`,
+        ).ok,
+      ).toBe(true);
     });
   });
 

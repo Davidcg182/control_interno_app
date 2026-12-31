@@ -238,6 +238,10 @@ importers:
       zod:
         specifier: 4.6.7
         version: 4.6.7
+    devDependencies:
+      '@app/documents':
+        specifier: workspace:*
+        version: link:../../packages/documents
 
   modules/platform:
     dependencies:
@@ -324,6 +328,9 @@ importers:
 
   packages/documents:
     dependencies:
+      '@xmldom/xmldom':
+        specifier: 0.9.12
+        version: 0.9.12
       docxtemplater:
         specifier: 3.71.1
         version: 3.71.1
@@ -340,6 +347,9 @@ importers:
       pdf-lib:
         specifier: 1.17.1
         version: 1.17.1
+      testcontainers:
+        specifier: 12.2.2
+        version: 12.2.2(bare-buffer@3.7.4)
 
   packages/kernel: {}
 

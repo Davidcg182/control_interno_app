@@ -55,6 +55,7 @@ export { type ActiveMember, listActiveMembers } from './list-active-members.ts';
 export { type EntityView, listEntities } from './list-entities.ts';
 export { listEntityNames } from './list-entity-names.ts';
 export {
+  type FormTemplateList,
   type FormTemplateSummary,
   type FormVersionStatus,
   formVersionStatuses,
@@ -75,6 +76,15 @@ export { disableUser } from './disable-user.ts';
 export { disableOperator } from './disable-operator.ts';
 export { endSession } from './end-session.ts';
 export { ensureOperatorEntity } from './ensure-operator-entity.ts';
+export type { FormDefinition, KnownFieldsCheck } from '../domain/form-definition.ts';
+export { type DescribedForm, describeForm, type DescribeFormInput } from './describe-form.ts';
+export { getBaseForm } from './get-base-form.ts';
+export {
+  type RenderedForm,
+  renderForm,
+  type RenderFormDeps,
+  type RenderFormInput,
+} from './render-form.ts';
 export { getEffectiveFormTemplateVersion } from './get-effective-form-template-version.ts';
 export { getReminder } from './get-reminder.ts';
 export { linkExternalIdentity } from './link-external-identity.ts';
@@ -89,10 +99,14 @@ export type {
   EntityHead,
   EntityOverview,
   EntityRepository,
+  DocumentRenderer,
+  FormDefinitions,
   FormDesignInspector,
   FormDesignStore,
   FormTemplateRepository,
   FormTemplateVersionView,
+  FormValues,
+  PdfConverter,
   IdempotencyKeyStore,
   IdentityAccount,
   IdentityAccounts,

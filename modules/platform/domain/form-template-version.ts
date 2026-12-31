@@ -135,6 +135,29 @@ export const latestLiveVersion = <T extends FormHistoryEntry>(
       undefined,
     );
 
+// A document keeps its design while that version lives; then the one in force when its work began,
+// then today's. Undefined: the entity has none, and the base design applies.
+export function chooseFormVersion<T extends FormHistoryEntry>(
+  history: readonly T[],
+  {
+    pinnedVersionId,
+    createdOn,
+    today,
+  }: {
+    readonly pinnedVersionId: string | null;
+    readonly createdOn: string;
+    readonly today: string;
+  },
+): T | undefined {
+  const inForceOn = (day: string) =>
+    latestLiveVersion(history.filter((v) => v.effectiveFrom <= day));
+  return (
+    history.find((v) => v.id === pinnedVersionId && !v.annulment) ??
+    inForceOn(createdOn) ??
+    inForceOn(today)
+  );
+}
+
 // Only among the live ones: what was annulled may be uploaded again with its number and date.
 export function checkFormRegistration(
   history: readonly FormHistoryEntry[],

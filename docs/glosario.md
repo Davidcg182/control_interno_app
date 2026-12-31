@@ -62,7 +62,7 @@ Los valores de enumeraciones van en `snake_case`; los tipos y clases en `PascalC
 | Fecha de vigencia | `effectiveFrom` (`effective_from`) | Fecha `YYYY-MM-DD`. **Vigente** en una fecha = la de mayor vigencia ≤ esa fecha |
 | Esquema de campos del formato | `FormSchema` | JSONB; árbol de `FormField` |
 | Campo del esquema | `FormField` | Nombre (`^[a-z][a-zA-Z0-9]*$`), `kind`, `label` opcional y `fields` solo en `list` |
-| Tipo de campo | `FormFieldKind`: `text`, `condition`, `list`, `photos` | `text` ↔ `{x}`; `condition` ↔ `{#x}`/`{^x}`; `list` ↔ ciclo `{#x}…{/x}`; `photos` ↔ `{@x}` (XML crudo) |
+| Tipo de campo | `FormFieldKind`: `text`, `condition`, `list`, `photos` | `text` ↔ `{x}`; `condition` ↔ `{#x}`/`{^x}`; `list` ↔ ciclo `{#x}…{/x}`; `photos` ↔ `{@x}` (XML crudo). `{x}{^x}____{/x}` es un solo campo: el renglón sale mientras no haya valor |
 | Diseño del formato | `design` (`design_object_key`, `design_sha256`, `design_size_bytes`) | El `.docx` con marcadores, en el almacenamiento de objetos; la fila guarda su clave, SHA-256 y tamaño |
 | Marcador del diseño | `DesignTag` | Árbol neutro (`value`, `section`, `inverted_section`, `raw_xml`), sin tipos de docxtemplater |
 | Derivar el esquema del diseño | `deriveFormSchema` | Los campos salen de los marcadores del `.docx`; o todas las fallas (`DesignIssue`) con su ruta: `no_tags`, `invalid_field_name`, `kind_conflict`, `too_deep`, `too_many_fields` |
@@ -78,6 +78,14 @@ Los valores de enumeraciones van en `snake_case`; los tipos y clases en `PascalC
 | Listar los formatos | `listFormTemplates` | Por código: vigente, programada e historial |
 | Anulación de una versión de formato | `annulFormTemplateVersion`, `FormTemplateAnnulment` (tabla `form_template_annulments`) | Con motivo y solo de la última versión viva (`not_latest`): deja de regir y queda en el historial. No es un retiro: el retiro tiene fecha |
 | Eventos de los formatos | `platform:form_template:registered`, `platform:form_template:annulled` | Sujeto `form_template_version` |
+| Definición de un formato | `FormDefinition` (`code`, `title`, `fields`) | Catálogo de los campos que la app sabe llenar; lo declara el módulo dueño del documento y llega a `platform` por el puerto `FormDefinitions` |
+| Campos conocidos de un diseño | `checkKnownFields`, `knownFields`: `unknown`, `mismatched`, `missing` | Marcador que la app no conoce, de otro tipo o que falta. Los dos primeros se rechazan al subir (`unknown_field`, `wrong_kind`); el tercero solo se avisa |
+| Formato base / provisional | `baseDesign`, `baseForms`, `getBaseForm`; `source`: `official`, `provisional` | El `.docx` genérico de la app, sin logo ni datos de una entidad, para cuando no hay versión oficial. Nunca se fija a una auditoría |
+| Elegir la versión de un formato | `chooseFormVersion` | La fijada si sigue viva → la vigente en la fecha de creación → la vigente hoy → la base |
+| Describir / llenar un formato | `describeForm`, `renderForm` | Casos de uso: qué versión se usaría; y el documento lleno en `docx` o `pdf` (`FormOutput`) |
+| Llenar un diseño | `DocumentRenderer.fill`, `fillDocxTemplate`, `FillData` | Puerto de `platform` y motor de `packages/documents`; texto, booleano o lista, nunca XML |
+| Convertir a PDF | `PdfConverter.convert` | Puerto de `platform`; adaptador de Gotenberg. Si no responde: `pdf_unavailable` |
+| Contenido externo de un diseño | `external_content` | Relación del `.docx` hacia fuera del archivo que no es un hipervínculo; se rechaza al subir |
 | Calendario de días hábiles | `BusinessCalendar`, `Holiday` | Reservados: recordatorios por defecto del jefe. Los recordatorios de F0-09 no calculan festivos ni días hábiles |
 | Recordatorio | `Reminder` (tabla `reminders`) | Nota personal de un usuario sobre un objeto de un módulo: uno por usuario y objeto; marcarlo como hecho lo borra |
 | Objeto del recordatorio | `ReminderSubject` (`subject_type`, `subject_id`; enum `reminder_subject_type`) | Tipo (`audit`) + UUID del objeto en su módulo; sin llave foránea hacia ese módulo |
@@ -186,6 +194,16 @@ Identificadores técnicos de `packages/database`. Por qué y cómo se usan: `pac
 | Secretario de Evaluación y Control | `HeadOfInternalControl` |  |
 | Proceso auditado / dependencia | `AuditedProcess`, `OrganizationalUnit` |  |
 | Plan de auditoría (FO-EM-03) | `AuditPlan` |  |
+| Formatos vistos por Auditorías | `AuditForms` (`describe`, `render`) | Puerto consumidor; la raíz lo conecta a `describeForm` y `renderForm` de `platform` |
+| Versión del formato que usa una auditoría | `audit_form_versions` (`form_code`, `version_id`, `pinned_at`), `findFormVersion`, `pinFormVersion` | Fijada en la primera descarga con una versión oficial; una fila por auditoría y formato |
+| Descargar el plan | `downloadAuditPlan`, `getAuditPlanForm` | Casos de uso; participante + `audits:audit:read` |
+| Plan descargado (bitácora) | `audits:audit:plan_downloaded` | Sujeto `audit` + id; `details.formVersionId` solo si es oficial |
+| Campos del FO-EM-03: encabezado | `startDate`, `endDate`, `auditNumber`, `objective`, `auditedArea`, `auditedProcess` | Fechas de inicio y finalización, número, objetivo, área y proceso a auditar |
+| Campos del FO-EM-03: personas | `processOwner`, `leadAuditor`, `companionAuditors`, `otherNotified` | Líder del proceso, auditor líder, acompañantes y otros notificados |
+| Campos del FO-EM-03: contenido | `scope`, `resources`, `risksAndOpportunities`, `criteria`, `referenceDocuments`, `methodology`, `observations` | Las normas elegidas van en `referenceDocuments` |
+| Campos del FO-EM-03: reuniones | `openingDate`, `openingTime`, `openingPlace`, `closingDate`, `closingTime`, `closingPlace` | Apertura y cierre |
+| Campos del FO-EM-03: agenda | `agenda` (lista): `activity`, `auditee`, `auditor`, `date`, `startTime`, `endTime`, `place` | Una fila por actividad |
+| Campos del FO-EM-03: aprobación | `approvedMark`, `rejectedMark`, `deliveryDay`, `deliveryMonth`, `deliveryYear`, `leadAuditorSignature`, `processOwnerSignature` | Casillas, fecha de entrega y firmas (`photos`) |
 | Objetivo / alcance / criterio | `objective`, `scope`, `AuditCriterion` |  |
 | Lista de verificación (FO-EM-04) | `Checklist`, `ChecklistItem` |  |
 | Ciclo PHVA | `PdcaPhase`: `plan`, `do`, `check`, `act` |  |
@@ -346,6 +364,7 @@ Identificadores técnicos de `apps/web`. Cómo se usan: `apps/web/README.md`.
 | Nueva auditoría | ruta `/audits/new` | Formulario con el título y el auditor líder |
 | Detalle de una auditoría | ruta `/audits/$auditId` | Título, tipo y papel del actor |
 | Línea de tiempo de una auditoría | `AuditTimeline` | Los seis pasos con su estado, en el detalle |
+| Descarga del plan | `AuditPlanDownload` | En el detalle: Word o PDF, con aviso si el formato es provisional |
 | Normas de una auditoría | ruta `/audits/$auditId/regulations` | Elegir, sumar y quitar normas completas entre las vigentes |
 | Normas | ruta `/regulations` | Operador: fuentes del corpus, cargas, versiones por revisar y solicitudes. Jefe: normas vigentes, sus solicitudes y los documentos de su entidad |
 | Formatos | ruta `/form-templates` | Del Jefe: formatos vigentes, programados e historial; subir y anular versiones |

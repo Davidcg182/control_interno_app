@@ -112,6 +112,18 @@ export const inspectedFormDesignSchema = z.object({
         .readonly(),
     })
     .nullable(),
+  // Against the fields the app fills; null when it does not fill this form.
+  knownFields: z
+    .object({
+      unknown: fieldPaths,
+      mismatched: z
+        .array(
+          z.object({ path: z.string(), expected: formFieldKindSchema, found: formFieldKindSchema }),
+        )
+        .readonly(),
+      missing: fieldPaths,
+    })
+    .nullable(),
 });
 
 export type InspectedFormDesignDto = z.infer<typeof inspectedFormDesignSchema>;
@@ -125,6 +137,8 @@ export const formDesignIssueSchema = z.object({
     'kind_conflict',
     'too_deep',
     'too_many_fields',
+    'unknown_field',
+    'wrong_kind',
   ]),
   id: z.string().optional(),
   path: z.string().optional(),
@@ -181,6 +195,8 @@ export const formTemplateListSchema = z.object({
       versions: z.array(formVersionSchema),
     }),
   ),
+  // The forms the app fills, each with a base design to download.
+  baseForms: z.array(z.object({ code: z.string(), title: z.string() })),
 });
 
 export type FormTemplateListDto = z.infer<typeof formTemplateListSchema>;

@@ -21,7 +21,13 @@ export interface DesignTag {
 export type DesignIssue =
   | { readonly type: 'no_tags' | 'too_many_fields' }
   | {
-      readonly type: 'invalid_field_name' | 'kind_conflict' | 'too_deep';
+      readonly type:
+        | 'invalid_field_name'
+        | 'kind_conflict'
+        | 'too_deep'
+        // Only in a form the app fills: a tag it has no value for, or of another kind.
+        | 'unknown_field'
+        | 'wrong_kind';
       readonly path: string;
     };
 
@@ -54,6 +60,12 @@ const isDecidedByDesign = (uses: readonly PlacedTag[]) =>
   uses.some(({ tag }) => tag.kind === 'inverted_section') ||
   uses.every(({ tag }) => tag.children.length === 0);
 
+// {x}{^x}____{/x} is one field: the line to write on, shown while it has no value.
+const withoutBlanks = (uses: readonly PlacedTag[]) =>
+  uses.every(isSection)
+    ? uses
+    : uses.filter(({ tag }) => tag.kind !== 'inverted_section' || tag.children.length > 0);
+
 // An optional section does not open a level (docxtemplater keeps the scope with a boolean): its tags
 // join the level that contains it, where they may reveal that another section is optional too.
 function levelOf(tags: readonly PlacedTag[], scope: readonly string[], isOptional: IsOptional) {
@@ -83,8 +95,9 @@ function derive(tags: readonly DesignTag[], isOptional: IsOptional) {
 
   const fieldsOf = (level: readonly PlacedTag[], scope: readonly string[]): DerivedField[] => {
     const { uses, optional } = levelOf(level, scope, isOptional);
-    return [...uses].map(([name, named]) => {
+    return [...uses].map(([name, all]) => {
       count += 1;
+      const named = withoutBlanks(all);
       const path = named[0]?.path ?? name;
       if (!isFieldName(name)) issues.push({ type: 'invalid_field_name', path });
       const section = named.every(isSection);

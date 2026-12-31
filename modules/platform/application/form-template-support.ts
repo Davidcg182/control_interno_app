@@ -1,10 +1,13 @@
 import { deriveFormSchema, type DerivedSchema, optionalSectionsOf } from '../domain/form-design.ts';
+import { checkKnownFields, type KnownFieldsCheck } from '../domain/form-definition.ts';
+import type { FormField } from '../domain/form-schema.ts';
 import { latestLiveVersion } from '../domain/form-template-version.ts';
 import type { AccessPolicy } from './access-policy.ts';
 import type { Actor } from './actor.ts';
 import type {
   ActivityLog,
   DesignInspection,
+  FormDefinitions,
   FormDesignInspector,
   FormDesignStore,
   FormTemplateRepository,
@@ -16,6 +19,7 @@ export interface FormTemplateDeps {
   templates: FormTemplateRepository;
   designs: FormDesignStore;
   inspector: FormDesignInspector;
+  definitions: FormDefinitions;
   activityLog: ActivityLog;
   policy: AccessPolicy;
   today: () => string;
@@ -23,6 +27,16 @@ export interface FormTemplateDeps {
 
 export type DesignRejection =
   Exclude<DesignInspection, { ok: true }> | Exclude<DerivedSchema, { ok: true }>;
+
+// Null for a form the app does not fill: its tags are free.
+export function checkAgainstCatalogue(
+  deps: Pick<FormTemplateDeps, 'definitions'>,
+  code: string,
+  fields: readonly FormField[],
+): KnownFieldsCheck | null {
+  const definition = deps.definitions.list().find((d) => d.code === code);
+  return definition ? checkKnownFields(definition, fields) : null;
+}
 
 type ReadDesign =
   | {

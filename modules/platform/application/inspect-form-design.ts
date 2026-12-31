@@ -1,4 +1,5 @@
 import { err, ok, type Result } from '@app/kernel/result';
+import type { KnownFieldsCheck } from '../domain/form-definition.ts';
 import type { DerivedField } from '../domain/form-design.ts';
 import { compareFormSchemas, type FormSchemaChanges } from '../domain/form-schema.ts';
 import {
@@ -8,6 +9,7 @@ import {
 } from '../domain/form-template-version.ts';
 import type { Actor } from './actor.ts';
 import {
+  checkAgainstCatalogue,
   type DesignRejection,
   type FormTemplateDeps,
   readDesign,
@@ -25,11 +27,13 @@ export interface InspectedFormDesign {
   fields: readonly DerivedField[];
   // Against the last live version, or null when the form is new.
   comparison: (FormSchemaChanges & { formVersion: string }) | null;
+  // Against the fields the app fills, or null when it does not fill this form.
+  knownFields: KnownFieldsCheck | null;
 }
 
 // What the head of control reviews before registering. It stores nothing.
 export async function inspectFormDesign(
-  deps: Pick<FormTemplateDeps, 'templates' | 'inspector' | 'policy'>,
+  deps: Pick<FormTemplateDeps, 'templates' | 'inspector' | 'definitions' | 'policy'>,
   input: InspectFormDesignInput,
 ): Promise<
   | Result<
@@ -56,5 +60,6 @@ export async function inspectFormDesign(
           ...compareFormSchemas(previous.schema.fields, schema.fields),
         }
       : null,
+    knownFields: checkAgainstCatalogue(deps, code, schema.fields),
   });
 }

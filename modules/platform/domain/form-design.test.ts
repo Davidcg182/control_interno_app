@@ -141,7 +141,17 @@ describe('deriveFormSchema', () => {
     expect(issuesOf(tags)).toEqual([]);
   });
 
+  it('takes what is shown while a field is empty as part of that field, not as another use', () => {
+    expect(derive([value('date'), inverted('date')]).schema.fields).toEqual([
+      { name: 'date', kind: 'text' },
+    ]);
+    expect(derive([inverted('signature'), rawXml('signature')]).schema.fields).toEqual([
+      { name: 'signature', kind: 'photos' },
+    ]);
+  });
+
   it.each([
+    ['a text and an inverted section with tags', [value('x'), inverted('x', [value('y')])], 'x'],
     ['a text and a photo field', [value('x'), rawXml('x')], 'x'],
     ['a text and a section', [value('x'), section('x', [value('y')])], 'x'],
     [

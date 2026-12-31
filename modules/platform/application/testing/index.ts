@@ -9,8 +9,11 @@ export {
 export { createFormTemplateFixture, designTags } from './form-template-fixture.ts';
 export { fakeClock, hashOf, plantActiveUser, plantHeadUser, testIssuer } from './sessions.ts';
 export {
+  baseDesignOf,
   createInMemoryFormTemplates,
   type InMemoryFormTemplates,
+  testFormDefinition,
+  testFormTags,
   sha256Of,
 } from './in-memory-form-templates.ts';
 export { auditorActor, createFakeReminderSubjects } from './fake-reminder-subjects.ts';

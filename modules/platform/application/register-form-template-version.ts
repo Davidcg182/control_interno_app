@@ -7,8 +7,10 @@ import {
   type FormTemplateVersionError,
   type FormVersionDetails,
 } from '../domain/form-template-version.ts';
+import { knownFieldIssues } from '../domain/form-definition.ts';
 import type { Actor } from './actor.ts';
 import {
+  checkAgainstCatalogue,
   type DesignRejection,
   type FormTemplateDeps,
   readDesign,
@@ -63,6 +65,9 @@ export async function registerFormTemplateVersion(
       history,
     });
     if (!read.ok) return read;
+    const known = checkAgainstCatalogue(deps, details.value.code, read.value.schema.fields);
+    const issues = known ? knownFieldIssues(known) : [];
+    if (issues.length > 0) return { ok: false, error: 'invalid_template', issues };
     const allowed = checkFormRegistration(history, details.value);
     if (!allowed.ok) return allowed;
     const { schema, sha256, sizeBytes } = read.value;
