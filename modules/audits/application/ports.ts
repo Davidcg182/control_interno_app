@@ -64,6 +64,15 @@ export interface AuditRepository {
     auditId: string,
     decide: (completedSteps: number) => Result<number, E>,
   ): Promise<Result<number, E | 'not_found'>>;
+  // The version of a form the documents of this audit use; null until one is pinned.
+  findFormVersion(entityId: string, auditId: string, formCode: string): Promise<string | null>;
+  // One by audit and form: pinning another replaces it.
+  pinFormVersion(
+    entityId: string,
+    auditId: string,
+    formCode: string,
+    versionId: string,
+  ): Promise<void>;
 }
 
 export interface AuditActivity {
@@ -75,6 +84,7 @@ export interface AuditActivity {
     | 'audits:audit:created'
     | 'audits:audit:lead_changed'
     | 'audits:audit:regulations_updated'
+    | 'audits:audit:plan_downloaded'
     | 'audits:participant:added'
     | 'audits:participant:removed';
   subject: { type: 'audit'; id: string };
@@ -157,4 +167,33 @@ export interface RegulationSearchRequest {
 export interface AuditRegulations {
   listAvailable(filters: { asOf: string }): Promise<AvailableRegulation[]>;
   search(request: RegulationSearchRequest): Promise<Result<RegulationSearchAnswer, 'unavailable'>>;
+}
+
+export type AuditFormOutput = 'docx' | 'pdf';
+
+export interface AuditFormRequest {
+  entityId: string;
+  code: string;
+  pinnedVersionId: string | null;
+  // The day the audit was created, as YYYY-MM-DD.
+  createdOn: string;
+}
+
+export type AuditFormInUse =
+  { source: 'official'; versionId: string; formVersion: string } | { source: 'provisional' };
+
+export interface AuditFormValues {
+  readonly [field: string]: string | boolean | readonly AuditFormValues[];
+}
+
+// busy: too many documents at once, trying again may work.
+export type AuditFormFailure = 'busy' | 'failed' | 'pdf_unavailable';
+
+// Consumer port of the platform forms, as if it crossed the network: plain DTO, one call by
+// document. Which version applies is decided there, from what the audit has pinned.
+export interface AuditForms {
+  describe(request: AuditFormRequest): Promise<AuditFormInUse>;
+  render(
+    request: AuditFormRequest & { values: AuditFormValues; output: AuditFormOutput },
+  ): Promise<Result<{ bytes: Uint8Array; form: AuditFormInUse }, AuditFormFailure>>;
 }

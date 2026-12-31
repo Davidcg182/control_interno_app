@@ -2,10 +2,13 @@ import {
   addAuditParticipant,
   assignAuditLead,
   type AuditActivityLog,
+  type AuditForms,
   type AuditRegulations,
   type AuditTeamDirectory,
   createAudit,
+  downloadAuditPlan,
   getAudit,
+  getAuditPlanForm,
   getAuditRegulations,
   listAuditParticipants,
   listAudits,
@@ -14,7 +17,7 @@ import {
   searchAuditSources,
   changeAuditRegulations,
 } from '@app/audits/application';
-import { createDrizzleAuditRepository } from '@app/audits/infrastructure';
+import { auditForms, createDrizzleAuditRepository } from '@app/audits/infrastructure';
 import { auditsCatalog } from '@app/audits/contracts';
 import { operatorCatalog, platformCatalog, productName } from '@app/platform/contracts';
 import type { Database } from '@app/database/client';
@@ -30,6 +33,11 @@ import {
   endSession,
   ensureOperatorEntity,
   annulFormTemplateVersion,
+  describeForm,
+  type FormDefinitions,
+  getBaseForm,
+  type PdfConverter,
+  renderForm,
   getEffectiveFormTemplateVersion,
   inspectFormDesign,
   listFormTemplates,
@@ -71,6 +79,7 @@ import {
 import {
   createCaslAccessPolicy,
   createDrizzleActivityLog,
+  createDocxDocumentRenderer,
   createDocxFormDesignInspector,
   createDrizzleEmailDeliveryRepository,
   createDrizzleEntityRepository,
@@ -82,6 +91,7 @@ import {
   createDrizzleTeamRepository,
   createDrizzleUserRepository,
   createObjectStorageFormDesignStore,
+  createPdfConverter,
   createPostgresEntityDirectory,
   createPostgresIdentityDirectory,
   createPostgresInvitationDirectory,
@@ -89,6 +99,7 @@ import {
   createKeycloakIdentityAccounts,
   createSmtpMailer,
   createZitadelIdentityAccounts,
+  type GotenbergOptions,
   type SmtpMailerOptions,
 } from '@app/platform/infrastructure';
 import {
@@ -315,16 +326,33 @@ export function composePlatform(
 
 type Platform = ReturnType<typeof composePlatform>;
 
+// Every form the app fills, by the module that owns its data: today, the audit plan of audits.
+const formDefinitions: FormDefinitions = {
+  list: () => auditForms,
+  baseDesign: async (code) => {
+    const form = auditForms.find((f) => f.code === code);
+    if (!form) throw new Error(`No base design for ${code}`);
+    return form.readBaseDesign();
+  },
+};
+
+export const pdfConverterOf = (config: GotenbergOptions): PdfConverter =>
+  createPdfConverter(config);
+
 // Apart from composePlatform so the seeds and the jobs need no object storage configuration.
 export function composeFormTemplates(
   db: Database,
   platform: Platform,
   objectStorage: ObjectStorage,
+  pdf: PdfConverter,
 ) {
   const deps = {
     templates: createDrizzleFormTemplateRepository(db),
     designs: createObjectStorageFormDesignStore(objectStorage),
     inspector: createDocxFormDesignInspector(),
+    definitions: formDefinitions,
+    renderer: createDocxDocumentRenderer(),
+    pdf,
     activityLog: createDrizzleActivityLog(db),
     policy: platform.accessPolicy,
     today: todayIn(entityTimeZone),
@@ -339,8 +367,13 @@ export function composeFormTemplates(
       annulFormTemplateVersion(deps, input),
     getEffectiveFormTemplateVersion: (input: InputOf<typeof getEffectiveFormTemplateVersion>) =>
       getEffectiveFormTemplateVersion(deps, input),
+    getBaseForm: (input: InputOf<typeof getBaseForm>) => getBaseForm(deps, input),
+    describeForm: (input: InputOf<typeof describeForm>) => describeForm(deps, input),
+    renderForm: (input: InputOf<typeof renderForm>) => renderForm(deps, input),
   };
 }
+
+type FormTemplates = ReturnType<typeof composeFormTemplates>;
 
 // audits never imports platform: its consumer ports are wired here to the platform facade.
 export const auditActivityLogOf = (
@@ -359,6 +392,54 @@ export const auditTeamDirectoryOf = (
       canEdit: member.capabilities.includes('audits:audit:update'),
     })),
 });
+
+const auditFormFailures = {
+  renderer_busy: 'busy',
+  render_failed: 'failed',
+  pdf_unavailable: 'pdf_unavailable',
+} as const;
+
+// audits only asks for the forms it declared above, so an unknown one is a wiring mistake.
+export const auditFormsOf = (
+  forms: Pick<FormTemplates, 'describeForm' | 'renderForm'>,
+): AuditForms => ({
+  describe: async (request) => {
+    const described = await forms.describeForm(request);
+    if (!described.ok) throw new Error(`No definition of the form ${request.code}`);
+    return described.value;
+  },
+  render: async (request) => {
+    const rendered = await forms.renderForm(request);
+    if (rendered.ok) return rendered;
+    if (rendered.error === 'unknown_form') {
+      throw new Error(`No definition of the form ${request.code}`);
+    }
+    return err(auditFormFailures[rendered.error]);
+  },
+});
+
+// Apart from composeAudits so the reminders job needs neither object storage nor Gotenberg.
+export function composeAuditPlan(
+  db: Database,
+  platform: Platform,
+  regulations: AuditRegulations,
+  forms: AuditForms,
+) {
+  const deps = {
+    audits: createDrizzleAuditRepository(db),
+    activityLog: auditActivityLogOf(platform),
+    policy: platform.accessPolicy,
+    regulations,
+    team: auditTeamDirectoryOf(platform),
+    forms,
+    today: todayIn(entityTimeZone),
+    dayOf: (instant: Date) => todayIn(entityTimeZone, () => instant)(),
+  };
+  return {
+    getAuditPlanForm: (input: InputOf<typeof getAuditPlanForm>) => getAuditPlanForm(deps, input),
+    downloadAuditPlan: (input: InputOf<typeof downloadAuditPlan>) => downloadAuditPlan(deps, input),
+  };
+}
 
 export function composeAudits(db: Database, platform: Platform, regulations: AuditRegulations) {
   const deps = {

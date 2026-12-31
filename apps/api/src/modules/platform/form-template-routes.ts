@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type {
   annulFormTemplateVersion,
   DesignRejection,
+  getBaseForm,
   inspectFormDesign,
   listFormTemplates,
   registerFormTemplateVersion,
@@ -29,9 +30,11 @@ import {
 } from '../../idempotent-requests.ts';
 import { ProblemError } from '../../plugins/problem-details.ts';
 import { actorOf } from '../../plugins/session.ts';
+import { sendAttachment } from '../../send-attachment.ts';
 
 export interface FormTemplateRouteUseCases {
   claimIdempotencyKey: ClaimIdempotencyKey;
+  getBaseForm: UseCase<typeof getBaseForm>;
   listFormTemplates: UseCase<typeof listFormTemplates>;
   inspectFormDesign: UseCase<typeof inspectFormDesign>;
   registerFormTemplateVersion: UseCase<typeof registerFormTemplateVersion>;
@@ -42,6 +45,7 @@ const invalid = (detail: string) => [400, 'validation_failed', detail] as const;
 
 const problems = {
   forbidden: [403, 'forbidden', 'You are not allowed to do this'],
+  unknown_form: [404, 'not_found', 'No such form'],
   version_not_found: [404, 'not_found', 'No such version'],
   invalid_code: invalid('The code is not valid'),
   invalid_form_version: invalid('The version is not valid'),
@@ -52,6 +56,7 @@ const problems = {
   unsupported_file_extension: [400, 'unsupported_file_extension', 'Only .docx files are allowed'],
   not_a_docx: [400, 'not_a_docx', 'The file is not a readable .docx'],
   macro_enabled: [400, 'macro_enabled', 'The file has macros'],
+  external_content: [400, 'external_content', 'The file takes content from outside'],
   too_large: [413, 'payload_too_large', 'The file is too large'],
   busy: [503, 'reader_busy', 'Another file is being read'],
   duplicate_version: [409, 'duplicate_version', 'The version is already registered'],
@@ -102,7 +107,21 @@ export const formTemplateRoutes: FastifyPluginAsyncZod<Options> = async (
     async (request) => {
       const listed = await formTemplates.listFormTemplates({ actor: actorOf(request) });
       if (!listed.ok) throw problemOf(listed);
-      return { formTemplates: listed.value };
+      return listed.value;
+    },
+  );
+
+  app.get(
+    `${root}/base/:code`,
+    {
+      preValidation: app.requireCapability('platform:form_template:read'),
+      schema: { params: z.object({ code: z.string().regex(/^[A-Z0-9-]{1,20}$/) }) },
+    },
+    async (request, reply) => {
+      const { code } = request.params;
+      const base = await formTemplates.getBaseForm({ actor: actorOf(request), code });
+      if (!base.ok) throw problemOf(base);
+      return sendAttachment(reply, { name: code, format: 'docx', bytes: base.value });
     },
   );
 

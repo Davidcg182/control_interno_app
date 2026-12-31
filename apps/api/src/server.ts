@@ -2,7 +2,9 @@ import { createDatabase } from '@app/database/client';
 import { createS3ObjectStorage } from '@app/storage/s3';
 import { buildApp } from './app.ts';
 import {
+  auditFormsOf,
   auditRegulationsOf,
+  composeAuditPlan,
   composeAudits,
   composeCorpusAdministration,
   composeCorpusOutbound,
@@ -15,6 +17,7 @@ import {
   composeReminders,
   identityAccountsOf,
   noEmbeddingModel,
+  pdfConverterOf,
   pendingEntityRequestsOf,
   smtpMail,
 } from './composition-root.ts';
@@ -22,6 +25,7 @@ import {
   loadConfig,
   loadIdentityAdminConfig,
   loadMailConfig,
+  loadPdfConfig,
   loadRegulationsConfig,
 } from './config.ts';
 import { createOpenIdIdentityProvider } from './identity/openid-identity-provider.ts';
@@ -33,12 +37,11 @@ const { db, close } = createDatabase(config.databaseUrl);
 const accounts = identityAccountsOf(loadIdentityAdminConfig(process.env));
 const platform = composePlatform(db, mail, accounts);
 const regulationRequests = composeRegulationRequests(db, platform);
-const audits = composeAudits(
-  db,
-  platform,
-  auditRegulationsOf(composeRegulationSearch(db, noEmbeddingModel)),
-);
+const auditRegulations = auditRegulationsOf(composeRegulationSearch(db, noEmbeddingModel));
+const audits = composeAudits(db, platform, auditRegulations);
 const objectStorage = createS3ObjectStorage(regulationsConfig.objectStorage);
+const pdf = pdfConverterOf(loadPdfConfig(process.env));
+const formTemplates = composeFormTemplates(db, platform, objectStorage, pdf);
 const outbound = { objectStorage, ...composeCorpusOutbound(regulationsConfig) };
 const corpus = composeCorpusAdministration(db, platform, outbound, (error, { ingestionId }) => {
   app.log.error({ err: error, ingestionId }, 'Ingestion failed');
@@ -61,10 +64,11 @@ const app = buildApp({
       accounts,
     ),
   },
-  formTemplates: composeFormTemplates(db, platform, objectStorage),
+  formTemplates,
   documents: composeEntityDocuments(db, platform, outbound),
   regulations: { ...corpus, ...regulationRequests },
   audits,
+  auditPlan: composeAuditPlan(db, platform, auditRegulations, auditFormsOf(formTemplates)),
   reminders: composeReminders(db, audits, mail),
 });
 

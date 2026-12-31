@@ -1,4 +1,4 @@
-import type { AuditDto, AuditParticipantsDto } from '@app/audits/contracts';
+import type { AuditDto, AuditParticipantsDto, AuditPlanFormDto } from '@app/audits/contracts';
 import type { ActorDto } from '@app/platform/contracts';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { render, screen, within } from '@testing-library/react';
@@ -6,7 +6,7 @@ import { userEvent } from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import { App, createApp } from '@/app';
-import { newAuditSteps, server } from '@/test/setup';
+import { newAuditSteps, savedFiles, server } from '@/test/setup';
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const auditor = ['audits:access', 'audits:audit:read'];
@@ -580,5 +580,93 @@ describe('changing the lead', () => {
     expect(
       await screen.findByText('Esa persona ya no puede liderar auditorías. Elige otra.'),
     ).toBeTruthy();
+  });
+});
+
+describe('the document of the plan', () => {
+  const planPath = `/api/audits/${auditOf().id}/plan`;
+
+  function openPlan(form: AuditPlanFormDto, title = auditOf().title) {
+    signedInWith(auditor);
+    server.use(
+      http.get('/api/audits/:auditId', () => HttpResponse.json(auditOf({ title }))),
+      http.get(`${planPath}/form`, () => HttpResponse.json(form)),
+    );
+    const sent: unknown[] = [];
+    server.use(
+      http.post(`${planPath}/downloads`, async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.arrayBuffer(new TextEncoder().encode('document').buffer);
+      }),
+    );
+    return { sent, saved: savedFiles(), ...renderApp(`/audits/${auditOf().id}`) };
+  }
+
+  const official: AuditPlanFormDto = { source: 'official', formVersion: '02' };
+  const button = (name: string) => screen.findByRole<HTMLButtonElement>('button', { name });
+
+  it.each([
+    ['Descargar Word', 'docx'],
+    ['Descargar PDF', 'pdf'],
+  ])('%s saves the file with the title of the audit (CA1, CA2)', async (name, output) => {
+    const { user, sent, saved } = openPlan(official, 'Contratación 2026/2027: "obra"');
+
+    await user.click(await button(name));
+
+    await vi.waitFor(() => {
+      expect(saved.map((file) => file.name)).toEqual([
+        `FO-EM-03 - Contratación 2026-2027- -obra-.${output}`,
+      ]);
+    });
+    expect(await saved[0]?.blob.text()).toBe('document');
+    expect(sent).toEqual([{ output }]);
+  });
+
+  it('says which data it carries and the version it uses', async () => {
+    openPlan(official);
+
+    expect(await screen.findByText(/Formato oficial, versión 02/)).toBeTruthy();
+    expect(screen.getByText(/auditor líder, los acompañantes y las normas/)).toBeTruthy();
+    expect(screen.queryByText(/Formato provisional/)).toBeNull();
+  });
+
+  it('warns that the form is provisional (CA5)', async () => {
+    openPlan({ source: 'provisional', formVersion: null });
+
+    expect(
+      await screen.findByText('Formato provisional: tu entidad aún no ha cargado su FO-EM-03.'),
+    ).toBeTruthy();
+  });
+
+  it('waits for one document before asking for another', async () => {
+    const { user } = openPlan(official);
+    server.use(
+      http.post(`${planPath}/downloads`, async () => {
+        await delay('infinite');
+        return new HttpResponse();
+      }),
+    );
+
+    await user.click(await button('Descargar PDF'));
+
+    expect((await button('Preparando el PDF…')).disabled).toBe(true);
+    expect((await button('Descargar Word')).disabled).toBe(true);
+  });
+
+  it.each([
+    [503, 'pdf_unavailable', /El PDF no está disponible en este momento. Descarga el Word/],
+    [503, 'reader_busy', /preparando otro documento/],
+    [429, 'rate_limited', /Demasiadas descargas seguidas/],
+    [404, 'not_found', /Ya no tienes acceso a esta auditoría/],
+    [500, 'internal_error', /No se pudo preparar el documento.*corr-12345678/],
+  ])('explains %i %s and saves nothing', async (status, code, message) => {
+    const { user, saved } = openPlan(official);
+    server.use(http.post(`${planPath}/downloads`, () => problem(status, code)));
+
+    await user.click(await button('Descargar PDF'));
+
+    const section = within(screen.getByRole('region', { name: 'Documento del plan' }));
+    expect((await section.findByRole('alert')).textContent).toMatch(message);
+    expect(saved).toEqual([]);
   });
 });

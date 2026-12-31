@@ -7,7 +7,7 @@ import { Audit } from '../domain/audit.ts';
 import { leadOf } from '../domain/audit-participant.ts';
 import { completeStep, reopenStep } from '../domain/audit-steps.ts';
 import { changeSelection } from '../domain/audit-regulations.ts';
-import { auditParticipants, auditRegulations, audits } from './audits.schema.ts';
+import { auditFormVersions, auditParticipants, auditRegulations, audits } from './audits.schema.ts';
 import { createDrizzleAuditRepository } from './drizzle-audit-repository.ts';
 
 const { db, close } = runtimeDatabase();
@@ -439,5 +439,48 @@ describe('DrizzleAuditRepository', () => {
     await expect(
       repository.updateProgress(audit.entityId, audit.id, () => ok(completed)),
     ).rejects.toMatchObject({ cause: { constraint: 'audits_completed_steps_range' } });
+  });
+});
+
+describe('the form version of an audit', () => {
+  const code = 'FO-EM-03';
+
+  it('is none until pinned, and then the last one pinned (CA4)', async () => {
+    const { audit } = await plantAudit();
+    const { entityId, id } = audit;
+    const [first, second] = [newId(), newId()];
+
+    expect(await repository.findFormVersion(entityId, id, code)).toBeNull();
+    await repository.pinFormVersion(entityId, id, code, first);
+    await repository.pinFormVersion(entityId, id, code, second);
+    await repository.pinFormVersion(entityId, id, 'FO-EM-04', first);
+
+    expect(await repository.findFormVersion(entityId, id, code)).toBe(second);
+    expect(await countRows('audit_form_versions', id)).toBe(2);
+  });
+
+  it('leaves one row when two people download at the same time', async () => {
+    const { audit } = await plantAudit();
+    const { entityId, id } = audit;
+    const versionId = newId();
+    const pin = () => repository.pinFormVersion(entityId, id, code, versionId);
+
+    await Promise.all([pin(), pin(), pin()]);
+
+    expect(await countRows('audit_form_versions', id)).toBe(1);
+  });
+
+  it('is neither seen nor written from another entity (CA7)', async () => {
+    const { audit } = await plantAudit();
+    const other = newEntityId();
+    await repository.pinFormVersion(audit.entityId, audit.id, code, newId());
+
+    expect(await repository.findFormVersion(other, audit.id, code)).toBeNull();
+    await expect(repository.pinFormVersion(other, audit.id, code, newId())).rejects.toMatchObject({
+      cause: { constraint: 'audit_form_versions_audit_fk' },
+    });
+    const seen = await withEntityContext(db, other, (tx) => tx.select().from(auditFormVersions));
+    expect(seen).toEqual([]);
+    expect(await countRows('audit_form_versions', audit.id)).toBe(1);
   });
 });

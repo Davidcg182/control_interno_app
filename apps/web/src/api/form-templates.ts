@@ -7,7 +7,7 @@ import {
   registeredFormVersionSchema,
 } from '@app/platform/contracts';
 import { queryOptions, skipToken } from '@tanstack/react-query';
-import { getJson, postJson, putJson } from './client';
+import { getFile, getJson, postJson, putJson } from './client';
 import { withKey, withType } from './uploads';
 
 const root = '/api/form-templates';
@@ -88,3 +88,6 @@ export const annulFormVersion = (versionId: string, note: string) =>
     annulledFormVersionSchema,
     { body: { note } },
   );
+
+export const downloadBaseForm = (code: string) =>
+  getFile(`${root}/base/${encodeURIComponent(code)}`);

@@ -2,7 +2,7 @@ import type { AuditDto } from '@app/audits/contracts';
 import { cleanup, configure } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { afterAll, afterEach, beforeAll } from 'vitest';
+import { afterAll, afterEach, beforeAll, vi } from 'vitest';
 
 // The first page of a file also loads its modules: over a second when every suite runs at once.
 configure({ asyncUtilTimeout: 5_000 });
@@ -15,6 +15,23 @@ class NoResizeObserver implements ResizeObserver {
 }
 globalThis.ResizeObserver = NoResizeObserver;
 
+// jsdom has neither object URLs nor downloads: gives the name of each saved file and its content.
+export function savedFiles() {
+  const saved: { name: string; blob: Blob }[] = [];
+  let last = new Blob();
+  URL.createObjectURL = (blob: Blob) => {
+    last = blob;
+    return 'blob:test';
+  };
+  URL.revokeObjectURL = vi.fn();
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    saved.push({ name: this.download, blob: last });
+  });
+  return saved;
+}
+
 // The steps of an audit nobody has moved forward yet.
 export const newAuditSteps: AuditDto['steps'] = [
   { step: 'plan', status: 'available' },
@@ -25,8 +42,8 @@ export const newAuditSteps: AuditDto['steps'] = [
   { step: 'improvement_plan', status: 'locked' },
 ];
 
-// The shell asks for reminder notices on every page, and the audit detail for its participants and
-// norms; a test that cares overrides these.
+// The shell asks for reminder notices on every page, and the audit detail for its participants,
+// norms and plan form; a test that cares overrides these.
 export const server = setupServer(
   http.get('/api/reminders', () => HttpResponse.json({ notices: [] })),
   http.get('/api/audits/:auditId/participants', () =>
@@ -35,6 +52,9 @@ export const server = setupServer(
   http.get('/api/audits/:auditId/regulations', () =>
     HttpResponse.json({ selected: [], available: [], canEdit: false }),
   ),
+  http.get('/api/audits/:auditId/plan/form', () =>
+    HttpResponse.json({ source: 'official', formVersion: '02' }),
+  ),
 );
 
 beforeAll(() => {
@@ -42,6 +62,7 @@ beforeAll(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   server.resetHandlers();
 });
 afterAll(() => {

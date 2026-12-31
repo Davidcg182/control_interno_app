@@ -10,7 +10,7 @@ import { userEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import { App, createApp } from '@/app';
-import { server } from '@/test/setup';
+import { savedFiles, server } from '@/test/setup';
 
 const base = '/api/form-templates';
 const docxType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -54,6 +54,7 @@ const inspected: InspectedFormDesignDto = {
     { name: 'notes', kind: 'condition', path: 'notes', choosable: true },
   ],
   comparison: null,
+  knownFields: null,
 };
 
 const problem = (status: number, code: string, extensions: object = {}) =>
@@ -67,9 +68,11 @@ function setup(
     lists?: FormTemplateListDto['formTemplates'][];
     capabilities?: string[];
     inspection?: InspectedFormDesignDto;
+    baseForms?: FormTemplateListDto['baseForms'];
   } = {},
 ) {
   const { lists = [[]], capabilities = headCapabilities, inspection = inspected } = options;
+  const { baseForms = [] } = options;
   const actor: ActorDto = {
     userId: id(8),
     entityId: id(9),
@@ -86,7 +89,7 @@ function setup(
     http.get(base, () => {
       const formTemplates = lists[Math.min(listed.mock.calls.length, lists.length - 1)];
       listed();
-      return HttpResponse.json({ formTemplates });
+      return HttpResponse.json({ formTemplates, baseForms });
     }),
     http.post(`${base}/inspections`, ({ request }) => {
       inspections.push({
@@ -353,6 +356,7 @@ describe('forms page of the head of control', () => {
   it.each([
     [400, 'not_a_docx', /no se pudo leer como .docx/],
     [400, 'macro_enabled', /tiene macros/],
+    [400, 'external_content', /plantilla adjunta/],
     [400, 'unsupported_file_extension', /Elige un archivo .docx/],
     [413, 'payload_too_large', /demasiado grande/],
     [503, 'reader_busy', /leyendo otro archivo/],
@@ -429,5 +433,106 @@ describe('forms page of the head of control', () => {
     );
 
     expect(await screen.findByText(/req-123/)).toBeTruthy();
+  });
+});
+
+describe('a form the app fills', () => {
+  const baseForms = [{ code: 'FO-EM-03', title: 'Plan de auditoría' }];
+
+  it('downloads its base design to start from', async () => {
+    const saved = savedFiles();
+    const { user } = setup({ baseForms });
+    server.use(
+      http.get(`${base}/base/FO-EM-03`, () =>
+        HttpResponse.arrayBuffer(new TextEncoder().encode('base').buffer),
+      ),
+    );
+    const section = within(await screen.findByRole('region', { name: 'Formatos base' }));
+
+    await user.click(
+      section.getByRole('button', {
+        name: 'Descargar formato base de FO-EM-03 · Plan de auditoría',
+      }),
+    );
+
+    await vi.waitFor(() => {
+      expect(saved.map((file) => file.name)).toEqual(['FO-EM-03 - formato base.docx']);
+    });
+  });
+
+  it('says so when the base design does not download', async () => {
+    const { user } = setup({ baseForms });
+    server.use(http.get(`${base}/base/FO-EM-03`, () => problem(500, 'internal_error')));
+
+    await user.click(await screen.findByRole('button', { name: /^Descargar formato base/ }));
+
+    expect(await screen.findByText(/No se pudo completar la acción/)).toBeTruthy();
+  });
+
+  it('names what the file lacks and lets it be registered (CA6)', async () => {
+    const { user } = setup({
+      inspection: {
+        ...inspected,
+        knownFields: { unknown: [], mismatched: [], missing: ['scope', 'agenda.place', 'other'] },
+      },
+    });
+    const form = await fillNew(user);
+
+    expect(
+      await form.findByText('Este formato no incluye: Alcance, Agenda: lugar, other.'),
+    ).toBeTruthy();
+    expect(
+      form.getByRole<HTMLButtonElement>('button', { name: 'Registrar versión' }).disabled,
+    ).toBe(false);
+  });
+
+  it('refuses the tags it does not know or that are of another kind (CA6)', async () => {
+    const { user } = setup({
+      inspection: {
+        ...inspected,
+        knownFields: {
+          unknown: ['alcance'],
+          mismatched: [{ path: 'agenda', expected: 'list', found: 'text' }],
+          missing: [],
+        },
+      },
+    });
+    const form = await fillNew(user);
+
+    const alert = within(await form.findByRole('alert'));
+    expect(alert.getAllByRole('listitem').map((l) => l.textContent)).toEqual([
+      '«alcance» no es un campo de este formato. Mira los nombres en el formato base.',
+      '«agenda» debe ser lista que se repite y está como texto.',
+    ]);
+    expect(
+      form.getByRole<HTMLButtonElement>('button', { name: 'Registrar versión' }).disabled,
+    ).toBe(true);
+  });
+
+  it('explains the same refusals when they come from registering', async () => {
+    const { user } = setup();
+    server.use(
+      http.post(base, () =>
+        problem(400, 'invalid_template', {
+          issues: [
+            { type: 'unknown_field', path: 'alcance' },
+            { type: 'wrong_kind', path: 'agenda' },
+          ],
+        }),
+      ),
+    );
+    const form = await fillNew(user);
+    await form.findByRole('list', { name: 'Campos del formato' });
+
+    await user.click(form.getByRole('button', { name: 'Registrar versión' }));
+
+    expect(
+      within(await form.findByRole('alert'))
+        .getAllByRole('listitem')
+        .map((l) => l.textContent),
+    ).toEqual([
+      '«alcance» no es un campo de este formato. Mira los nombres en el formato base.',
+      '«agenda» no es del tipo que este formato espera. Mira cómo está en el formato base.',
+    ]);
   });
 });

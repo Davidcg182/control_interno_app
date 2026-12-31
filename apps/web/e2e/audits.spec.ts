@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { devices, expect, type Page, test } from '@playwright/test';
 import { createAudit, moduleNav, signIn } from './support';
 
@@ -126,6 +127,24 @@ test('the head creates an audit for an auditor, who finds it as its lead and add
     await auditor.getByRole('button', { name: 'Guardar normas' }).click();
     await expect(chosenNorms(auditor)).toHaveText([law87]);
   });
+
+  // Whether the form is the official one or the provisional one depends on the development data.
+  for (const [name, extension, signature] of [
+    ['Word', 'docx', 'PK'],
+    ['PDF', 'pdf', '%PDF-'],
+  ] as const) {
+    await test.step(`the auditor downloads the plan in ${name}`, async () => {
+      const [download] = await Promise.all([
+        auditor.waitForEvent('download'),
+        auditor.getByRole('button', { name: `Descargar ${name}` }).click(),
+      ]);
+
+      expect(download.suggestedFilename()).toBe(`FO-EM-03 - ${title}.${extension}`);
+      const start = (await readFile(await download.path())).subarray(0, signature.length);
+      expect(start.toString('latin1')).toBe(signature);
+      await expect(auditor.getByRole('button', { name: `Descargar ${name}` })).toBeEnabled();
+    });
+  }
 
   await test.step('the head takes the lead and the auditor stays in the audit', async () => {
     await head.getByLabel('Cambiar auditor líder').selectOption('Jefe de desarrollo');

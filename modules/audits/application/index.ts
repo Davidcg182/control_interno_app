@@ -35,6 +35,8 @@ export { createAudit, type CreateAuditInput } from './create-audit.ts';
 export { assignAuditLead } from './assign-audit-lead.ts';
 export { type LeadCandidate, listLeadCandidates } from './list-lead-candidates.ts';
 export { getAudit } from './get-audit.ts';
+export { downloadAuditPlan, type DownloadAuditPlanInput } from './download-audit-plan.ts';
+export { type AuditPlanFormView, getAuditPlanForm } from './get-audit-plan-form.ts';
 export { type AuditRegulationsView, getAuditRegulations } from './get-audit-regulations.ts';
 export { searchAuditSources } from './search-audit-sources.ts';
 export {
@@ -47,6 +49,12 @@ export type {
   AuditAccessPolicy,
   AuditActivity,
   AuditActivityLog,
+  AuditFormFailure,
+  AuditFormInUse,
+  AuditFormOutput,
+  AuditFormRequest,
+  AuditForms,
+  AuditFormValues,
   AuditRecord,
   AuditRegulations,
   AuditRepository,

@@ -5,7 +5,8 @@ Infraestructura como código y despliegues del beta (Cloud Run, Cloud Scheduler,
 Solo para desarrollo: `keycloak/dev/` (realm importado por Compose: registro cerrado, verificación de
 correo, SMTP hacia Mailpit y el cliente `control-interno-accounts`, que solo puede gestionar usuarios) y `garage/dev/garage.toml` (servidor S3 local de un nodo, sin secretos; las
 claves vienen de `.env`). Mailpit (`compose.yaml`) recibe todo el correo de desarrollo:
-<http://localhost:8025>.
+<http://localhost:8025>. Gotenberg (`compose.yaml`, `127.0.0.1:3001`) convierte a PDF, con Chromium, webhooks y
+descargas apagados; en la beta va la variante `gotenberg/gotenberg:9.12.0-cloudrun`, solo accesible para la API.
 
 ## Proveedores de la beta (sin dominio propio)
 

@@ -2,7 +2,9 @@ import {
   addAuditParticipant,
   assignAuditLead,
   createAudit,
+  downloadAuditPlan,
   getAudit,
+  getAuditPlanForm,
   getAuditRegulations,
   listAuditParticipants,
   listAudits,
@@ -19,6 +21,7 @@ import {
   claimIdempotencyKey,
   completeReminder,
   endSession,
+  getBaseForm,
   getReminder,
   inspectFormDesign,
   inviteHead,
@@ -111,6 +114,7 @@ export function inMemoryDeps(
     today: fakeAudits.today,
   } satisfies Parameters<typeof changeAuditRegulations>[0] &
     Parameters<typeof addAuditParticipant>[0];
+  const auditPlanDeps = { ...auditDeps, forms: fakeAudits.forms, dayOf: fakeAudits.dayOf };
   const auditUseCases = {
     claimIdempotencyKey: (input) => claimIdempotencyKey({ keys: platform.idempotencyKeys }, input),
     createAudit: (input) => createAudit(auditDeps, input),
@@ -156,6 +160,7 @@ export function inMemoryDeps(
     templates: formTemplates.repository,
     designs: formTemplates.designs,
     inspector: formTemplates.inspector,
+    definitions: formTemplates.definitions,
     activityLog: platform.activityLog,
     policy: accessPolicy,
     today: () => '2026-12-09',
@@ -181,6 +186,7 @@ export function inMemoryDeps(
     formTemplates: {
       claimIdempotencyKey: (input) =>
         claimIdempotencyKey({ keys: platform.idempotencyKeys }, input),
+      getBaseForm: (input) => getBaseForm(formDeps, input),
       listFormTemplates: (input) => listFormTemplates(formDeps, input),
       inspectFormDesign: (input) => inspectFormDesign(formDeps, input),
       registerFormTemplateVersion: (input) => registerFormTemplateVersion(formDeps, input),
@@ -231,6 +237,10 @@ export function inMemoryDeps(
     },
     accessPolicy,
     audits: auditUseCases,
+    auditPlan: {
+      getAuditPlanForm: (input) => getAuditPlanForm(auditPlanDeps, input),
+      downloadAuditPlan: (input) => downloadAuditPlan(auditPlanDeps, input),
+    },
     reminders: {
       scheduleReminder: (input) => scheduleReminder(reminderDeps, input),
       getReminder: (input) => getReminder(reminderDeps, input),
@@ -242,6 +252,7 @@ export function inMemoryDeps(
     | 'sessions'
     | 'accessPolicy'
     | 'audits'
+    | 'auditPlan'
     | 'reminders'
     | 'team'
     | 'operator'
@@ -249,5 +260,11 @@ export function inMemoryDeps(
     | 'regulations'
     | 'documents'
   >;
-  return { deps, auditStore: fakeAudits.store, regulations, formTemplates };
+  return {
+    deps,
+    auditStore: fakeAudits.store,
+    auditForms: fakeAudits.formsFake,
+    regulations,
+    formTemplates,
+  };
 }

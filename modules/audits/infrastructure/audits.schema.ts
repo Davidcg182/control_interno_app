@@ -78,3 +78,23 @@ export const auditRegulations = entityScopedTable(
     }),
   ],
 );
+
+// The version of each official form the documents of an audit use. Without a foreign key: the
+// versions belong to platform.
+export const auditFormVersions = entityScopedTable(
+  'audit_form_versions',
+  {
+    auditId: uuid('audit_id').notNull(),
+    formCode: text('form_code').notNull(),
+    versionId: uuid('version_id').notNull(),
+    pinnedAt: timestamp('pinned_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: 'audit_form_versions_pkey', columns: [t.entityId, t.auditId, t.formCode] }),
+    foreignKey({
+      name: 'audit_form_versions_audit_fk',
+      columns: [t.auditId, t.entityId],
+      foreignColumns: [audits.id, audits.entityId],
+    }),
+  ],
+);

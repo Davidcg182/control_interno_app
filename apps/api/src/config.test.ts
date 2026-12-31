@@ -3,6 +3,7 @@ import {
   loadConfig,
   loadIdentityAdminConfig,
   loadMailConfig,
+  loadPdfConfig,
   loadRegulationsConfig,
 } from './config.ts';
 
@@ -334,5 +335,24 @@ describe('loadIdentityAdminConfig', () => {
         message: expect.not.stringContaining('service-secret-value') as string,
       }),
     );
+  });
+});
+
+describe('loadPdfConfig', () => {
+  it('reads where Gotenberg answers, with 60 s by default', () => {
+    expect(loadPdfConfig({ GOTENBERG_URL: 'http://127.0.0.1:3001' })).toEqual({
+      url: 'http://127.0.0.1:3001/',
+      timeoutMs: 60_000,
+    });
+    expect(
+      loadPdfConfig({ GOTENBERG_URL: 'https://pdf.example.gov.co', GOTENBERG_TIMEOUT_MS: '5000' }),
+    ).toEqual({ url: 'https://pdf.example.gov.co/', timeoutMs: 5000 });
+  });
+
+  it.each([
+    [undefined, 'GOTENBERG_URL is required'],
+    ['http://pdf.example.gov.co', 'GOTENBERG_URL must use https outside localhost'],
+  ])('refuses %s: the documents of an audit travel there', (url, message) => {
+    expect(() => loadPdfConfig({ GOTENBERG_URL: url })).toThrow(message);
   });
 });

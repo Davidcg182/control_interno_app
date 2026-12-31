@@ -1,8 +1,4 @@
-import type {
-  FormFieldKindDto,
-  InspectedFieldDto,
-  InspectedFormDesignDto,
-} from '@app/platform/contracts';
+import type { InspectedFieldDto, InspectedFormDesignDto } from '@app/platform/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type SubmitEvent, useId, useState } from 'react';
 import {
@@ -16,7 +12,12 @@ import { fileIdentity } from '@/api/uploads';
 import { useAttemptKey } from '@/api/use-attempt-key';
 import { FileField } from '@/components/file-field';
 import { FormField } from '@/components/form-field';
-import { FormTemplateProblem } from '@/components/form-template-problem';
+import {
+  FormTemplateProblem,
+  hasUnusableTags,
+  kindNames,
+  KnownFieldsNotice,
+} from '@/components/form-template-problem';
 import { Button } from '@/components/ui/button';
 
 let choices = 0;
@@ -126,7 +127,12 @@ export function FormVersionForm({ template }: { template?: { code: string; title
       <Button
         type="submit"
         className="self-start"
-        disabled={!inspected || inspection.isFetching || register.isPending}
+        disabled={
+          !inspected ||
+          hasUnusableTags(inspected.knownFields) ||
+          inspection.isFetching ||
+          register.isPending
+        }
       >
         Registrar versión
       </Button>
@@ -134,15 +140,8 @@ export function FormVersionForm({ template }: { template?: { code: string; title
   );
 }
 
-const kindNames: Record<FormFieldKindDto, string> = {
-  text: 'Texto',
-  photos: 'Fotos',
-  list: 'Lista que se repite',
-  condition: 'Sección opcional',
-};
-
 function InspectedDesign({
-  inspected: { fields, comparison },
+  inspected: { fields, comparison, knownFields },
   optional,
   onOptionalChange,
 }: {
@@ -163,6 +162,7 @@ function InspectedDesign({
       </p>
       <FieldTree label="Campos del formato" fields={fields} optional={optional} onToggle={toggle} />
       {comparison && <Changes comparison={comparison} />}
+      {knownFields && <KnownFieldsNotice known={knownFields} />}
     </div>
   );
 }

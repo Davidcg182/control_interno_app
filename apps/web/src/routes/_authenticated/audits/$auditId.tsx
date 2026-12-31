@@ -4,6 +4,7 @@ import { auditQueryOptions, auditRoleLabel, auditTypeLabels, formatAuditDate } f
 import { ApiProblem } from '@/api/client';
 import { useActor } from '@/api/session';
 import { AuditParticipants } from '@/components/audit-participants';
+import { AuditPlanDownload } from '@/components/audit-plan-download';
 import { AuditRegulationsSummary } from '@/components/audit-regulations-summary';
 import { AuditTimeline } from '@/components/audit-timeline';
 import { NoAccess } from '@/components/no-access';
@@ -60,6 +61,7 @@ function AuditDetail({ auditId }: { auditId: string }) {
       </dl>
       <ReminderDialog subject={{ subjectType: 'audit', subjectId: auditId }} />
       <AuditTimeline steps={steps} />
+      <AuditPlanDownload auditId={auditId} title={title} />
       <AuditRegulationsSummary auditId={auditId} />
       <AuditParticipants auditId={auditId} canAssignLead={canAssignLead} />
     </article>

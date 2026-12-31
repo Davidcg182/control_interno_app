@@ -2,6 +2,8 @@ import {
   type AuditDto,
   auditListSchema,
   auditParticipantsSchema,
+  auditPlanFormSchema,
+  type AuditPlanOutputDto,
   auditRegulationsSchema,
   auditSchema,
   type ChangeAuditRegulationsRequestDto,
@@ -11,7 +13,7 @@ import {
 import { idempotencyKeyHeader } from '@app/platform/contracts';
 import { queryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
-import { deleteResource, getJson, patchJson, postJson, putJson } from './client';
+import { deleteResource, getJson, patchJson, postForFile, postJson, putJson } from './client';
 
 // No focus refetch: every call wakes the database, which scales to zero.
 export const auditsQueryOptions = queryOptions({
@@ -80,6 +82,18 @@ export const auditRegulationsQueryOptions = (auditId: string) =>
 
 export const changeAuditRegulations = (auditId: string, body: ChangeAuditRegulationsRequestDto) =>
   patchJson(regulationsPath(auditId), auditRegulationsSchema, { body });
+
+const planPath = (auditId: string) => `/api/audits/${encodeURIComponent(auditId)}/plan`;
+
+export const auditPlanFormQueryOptions = (auditId: string) =>
+  queryOptions({
+    queryKey: ['audits', auditId, 'plan-form'],
+    queryFn: () => getJson(`${planPath(auditId)}/form`, auditPlanFormSchema),
+    refetchOnWindowFocus: false,
+  });
+
+export const downloadAuditPlan = (auditId: string, output: AuditPlanOutputDto) =>
+  postForFile(`${planPath(auditId)}/downloads`, { body: { output } });
 
 export const auditTypeLabels: Record<AuditDto['type'], string> = {
   internal_control: 'Control Interno de Gestión',

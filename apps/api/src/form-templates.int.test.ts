@@ -11,7 +11,9 @@ afterAll(close);
 it('reads a real .docx, stores it and signs it in the activity log of the entity', async () => {
   const platform = composePlatform(db, noMail);
   const objectStorage = testObjectStorage();
-  const forms = composeFormTemplates(db, platform, objectStorage);
+  const forms = composeFormTemplates(db, platform, objectStorage, {
+    convert: () => Promise.reject(new Error('This test asks for no PDF')),
+  });
   const provisioned = await platform.provisionEntity({ name: `Entidad ${newId()}` });
   if (!provisioned.ok) throw new Error(provisioned.error);
   const { entityId } = provisioned.value;

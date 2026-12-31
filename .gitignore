@@ -31,6 +31,8 @@ apps/web/playwright-report/
 *.pptx
 *.pdf
 !**/templates/**/*.docx
+# Generic designs of the app: no logo, names or author (a test checks it).
+!modules/*/infrastructure/forms/*.base.docx
 !**/templates/**/*.xlsx
 
 .DS_Store

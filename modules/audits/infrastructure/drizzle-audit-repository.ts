@@ -1,8 +1,8 @@
 import { type Database, withEntityContext } from '@app/database/client';
 import { err } from '@app/kernel/result';
-import { and, desc, eq, inArray, isNotNull, ne, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, ne, sql, type SQL } from 'drizzle-orm';
 import type { AuditRepository } from '../application/index.ts';
-import { auditParticipants, auditRegulations, audits } from './audits.schema.ts';
+import { auditFormVersions, auditParticipants, auditRegulations, audits } from './audits.schema.ts';
 
 type Transaction = Parameters<Parameters<typeof withEntityContext>[2]>[0];
 
@@ -188,5 +188,35 @@ export function createDrizzleAuditRepository(db: Database): AuditRepository {
           .where(and(eq(audits.entityId, entityId), eq(audits.id, auditId)));
         return decided;
       }),
+    findFormVersion: async (entityId, auditId, formCode) => {
+      const [found] = await withEntityContext(db, entityId, (tx) =>
+        tx
+          .select({ versionId: auditFormVersions.versionId })
+          .from(auditFormVersions)
+          .where(
+            and(
+              eq(auditFormVersions.entityId, entityId),
+              eq(auditFormVersions.auditId, auditId),
+              eq(auditFormVersions.formCode, formCode),
+            ),
+          ),
+      );
+      return found?.versionId ?? null;
+    },
+    pinFormVersion: async (entityId, auditId, formCode, versionId) => {
+      await withEntityContext(db, entityId, (tx) =>
+        tx
+          .insert(auditFormVersions)
+          .values({ entityId, auditId, formCode, versionId })
+          .onConflictDoUpdate({
+            target: [
+              auditFormVersions.entityId,
+              auditFormVersions.auditId,
+              auditFormVersions.formCode,
+            ],
+            set: { versionId, pinnedAt: sql`now()` },
+          }),
+      );
+    },
   };
 }

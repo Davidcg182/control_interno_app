@@ -103,6 +103,17 @@ export const auditRegulationsSchema = z.object({
   canEdit: z.boolean(),
 });
 
+// Which design the plan comes out with; formVersion is null for the provisional one of the app.
+export const auditPlanFormSchema = z.object({
+  source: z.enum(['official', 'provisional']),
+  formVersion: z.string().nullable(),
+});
+
+export const auditPlanOutputSchema = z.enum(['docx', 'pdf']);
+export const downloadAuditPlanRequestSchema = z.object({ output: auditPlanOutputSchema });
+
+export type AuditPlanFormDto = z.infer<typeof auditPlanFormSchema>;
+export type AuditPlanOutputDto = z.infer<typeof auditPlanOutputSchema>;
 export type ChangeAuditRegulationsRequestDto = z.infer<typeof changeAuditRegulationsRequestSchema>;
 export type AuditRegulationsDto = z.infer<typeof auditRegulationsSchema>;
 export type LeadCandidatesDto = z.infer<typeof leadCandidatesSchema>;

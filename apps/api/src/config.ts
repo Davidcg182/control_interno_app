@@ -7,8 +7,8 @@ const requiredOr =
     issue.input === undefined ? 'is required' : message;
 const required = z.string({ error: 'is required' }).min(1, 'is required');
 
-// Plain http is only tolerated for a provider on this machine (the development Keycloak).
-const issuerUrl = z
+// Plain http is only tolerated for a service on this machine (Keycloak or Gotenberg in development).
+const secureUrl = z
   .url({ error: requiredOr('must be a URL') })
   .transform((value) => new URL(value))
   .refine((url) => url.protocol === 'https:' || loopbackHosts.has(url.hostname), {
@@ -23,7 +23,7 @@ const origin = z
 
 const environmentSchema = z.object({
   DATABASE_URL: required,
-  OIDC_ISSUER_URL: issuerUrl,
+  OIDC_ISSUER_URL: secureUrl,
   OIDC_CLIENT_ID: required,
   OIDC_CLIENT_SECRET: required,
   PUBLIC_ORIGIN: origin,
@@ -44,6 +44,15 @@ const environmentSchema = z.object({
     .enum(['true', 'false'], { error: "must be 'true' or 'false'" })
     .default('false')
     .transform((value) => value === 'true'),
+});
+
+const pdfEnvironmentSchema = z.object({
+  GOTENBERG_URL: secureUrl,
+  GOTENBERG_TIMEOUT_MS: z.coerce
+    .number({ error: 'must be a number of milliseconds' })
+    .int('must be a number of milliseconds')
+    .positive('must be a number of milliseconds')
+    .default(60_000),
 });
 
 export type Config = ReturnType<typeof loadConfig>;
@@ -74,6 +83,12 @@ export function loadConfig(env: Record<string, string | undefined>) {
     logLevel: e.LOG_LEVEL,
     trustProxy: e.TRUST_PROXY,
   };
+}
+
+// Read by the server only: the documents travel there to become a PDF.
+export function loadPdfConfig(env: Record<string, string | undefined>) {
+  const e = parseEnvironment(pdfEnvironmentSchema, env);
+  return { url: e.GOTENBERG_URL.href, timeoutMs: e.GOTENBERG_TIMEOUT_MS };
 }
 
 const objectStorageEnvironmentSchema = z.object({
@@ -198,7 +213,7 @@ export function loadMailConfig(env: Record<string, string | undefined>) {
 }
 
 const identityAdminBase = z.object({
-  OIDC_ISSUER_URL: issuerUrl,
+  OIDC_ISSUER_URL: secureUrl,
   IDENTITY_ADMIN_CLIENT_ID: required,
   IDENTITY_ADMIN_CLIENT_SECRET: required,
   IDENTITY_ADMIN_TIMEOUT_MS: z.coerce

@@ -35,12 +35,9 @@ interface RequestOptions {
   headers?: Record<string, string>;
 }
 
-async function request<T>(
-  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
-  path: string,
-  schema: z.ZodType<T>,
-  options: RequestOptions = {},
-) {
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
+async function send(method: Method, path: string, options: RequestOptions) {
   const { body: sent } = options;
   const content =
     sent instanceof File
@@ -53,12 +50,22 @@ async function request<T>(
     ...(content ? { body: content.body } : {}),
   });
   const correlationId = response.headers.get('x-correlation-id');
-  const body: unknown = response.status === 204 ? undefined : await response.json();
   if (!response.ok) {
-    const problem = problemSchema.safeParse(body);
+    const problem = problemSchema.safeParse(await response.json());
     const code = problem.data?.code ?? 'unknown';
     throw new ApiProblem(response.status, code, correlationId, problem.data);
   }
+  return { response, correlationId };
+}
+
+async function request<T>(
+  method: Method,
+  path: string,
+  schema: z.ZodType<T>,
+  options: RequestOptions = {},
+) {
+  const { response, correlationId } = await send(method, path, options);
+  const body: unknown = response.status === 204 ? undefined : await response.json();
   const parsed = schema.safeParse(body);
   if (!parsed.success) throw new ApiProblem(response.status, 'invalid_response', correlationId);
   return parsed.data;
@@ -75,5 +82,14 @@ export const putJson = <T>(path: string, schema: z.ZodType<T>, options?: Request
 
 export const patchJson = <T>(path: string, schema: z.ZodType<T>, options?: RequestOptions) =>
   request('PATCH', path, schema, options);
+
+// The answer is a file; a refusal is still an ApiProblem.
+const requestFile = async (method: 'GET' | 'POST', path: string, options: RequestOptions) =>
+  (await send(method, path, options)).response.blob();
+
+export const getFile = (path: string) => requestFile('GET', path, {});
+
+export const postForFile = (path: string, options: RequestOptions) =>
+  requestFile('POST', path, options);
 
 export const deleteResource = (path: string) => request('DELETE', path, z.undefined());

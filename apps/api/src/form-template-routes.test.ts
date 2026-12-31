@@ -1,7 +1,12 @@
 import { Writable } from 'node:stream';
 import { newId } from '@app/kernel/id';
 import { startSession } from '@app/platform/application';
-import { createTeamFixture, designTags, testIssuer } from '@app/platform/application/testing';
+import {
+  baseDesignOf,
+  createTeamFixture,
+  designTags,
+  testIssuer,
+} from '@app/platform/application/testing';
 import {
   formTemplateListSchema,
   inspectedFormDesignSchema,
@@ -135,6 +140,7 @@ const problem = (response: LightMyRequestResponse) => [
 const file = { payload: docx, contentType: docxType };
 const routes: [Method, string, SendOptions][] = [
   ['GET', '', {}],
+  ['GET', '/base/FO-EM-03', {}],
   ['POST', '/inspections?code=FO-EM-05&fileName=a.docx', file],
   ['POST', queryOf(version), { ...file, key: newId() }],
   ['PUT', `/versions/${newId()}/annulment`, { payload: { note: 'Error' } }],
@@ -204,6 +210,7 @@ describe('inspections', () => {
         removed: [],
         changed: [{ path: 'findings', from: 'list', to: 'condition' }],
       },
+      knownFields: null,
     });
     expect(s.formTemplates.store.versions).toHaveLength(1);
     expect(s.formTemplates.store.objects.size).toBe(1);
@@ -261,6 +268,7 @@ describe('files that are refused (CA5, CA13)', () => {
   it.each([
     ['not_a_docx', 400, 'not_a_docx'],
     ['macro_enabled', 400, 'macro_enabled'],
+    ['external_content', 400, 'external_content'],
     ['too_large', 413, 'payload_too_large'],
     ['busy', 503, 'reader_busy'],
   ] as const)('answers %s with %i %s', async (error, status, code) => {
@@ -387,5 +395,51 @@ describe('versions', () => {
       400,
       'validation_failed',
     ]);
+  });
+});
+
+describe('a form the app fills', () => {
+  const known = { code: 'FO-EM-03', title: 'Plan de auditoría' };
+
+  it('is listed with its base design, which downloads as an attachment', async () => {
+    const s = await setup();
+
+    const listed = formTemplateListSchema.parse((await s.send('GET', '')).json());
+    const base = await s.send('GET', '/base/FO-EM-03');
+
+    expect(listed.baseForms).toEqual([known]);
+    expect(base.statusCode).toBe(200);
+    expect(base.headers).toMatchObject({
+      'content-type': docxType,
+      'content-disposition': 'attachment; filename="FO-EM-03.docx"',
+      'cache-control': 'no-store',
+      'x-content-type-options': 'nosniff',
+    });
+    expect(base.rawPayload).toEqual(Buffer.from(baseDesignOf('FO-EM-03')));
+    expect(problem(await s.send('GET', '/base/FO-EM-99'))).toEqual([404, 'not_found']);
+  });
+
+  it('is refused with a tag the app does not know, and told what it lacks (CA6)', async () => {
+    const s = await setup();
+    s.formTemplates.designHasTags([
+      { name: 'objetivo', kind: 'value', children: [] },
+      { name: 'agenda', kind: 'value', children: [] },
+    ]);
+
+    const inspected = inspectedFormDesignSchema.parse((await s.inspect(known)).json());
+    const refused = await s.register(known);
+
+    expect(inspected.knownFields).toMatchObject({
+      unknown: ['objetivo'],
+      mismatched: [{ path: 'agenda', expected: 'list', found: 'text' }],
+      missing: expect.arrayContaining(['objective']) as string[],
+    });
+    expect(problem(refused)).toEqual([400, 'invalid_template']);
+    expect(refused.json()).toMatchObject({
+      issues: [
+        { type: 'unknown_field', path: 'objetivo' },
+        { type: 'wrong_kind', path: 'agenda' },
+      ],
+    });
   });
 });

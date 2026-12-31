@@ -9,6 +9,7 @@ import type {
   AuditAccessPolicy,
   AuditActivity,
   AuditActivityLog,
+  AuditForms,
   AuditRegulations,
   AuditRecord,
   AuditRepository,
@@ -16,6 +17,7 @@ import type {
   AvailableRegulation,
   RegulationSearchRequest,
 } from '../ports.ts';
+import { createInMemoryAuditForms, type InMemoryAuditForms } from './in-memory-audit-forms.ts';
 import type { AuditRegulationsFixture } from './audit-regulations-contract.ts';
 
 // The national norms in force and the entity documents the fake knows, as the contract expects.
@@ -105,7 +107,11 @@ export interface InMemoryAudits {
       active: boolean;
     }[];
     selections: (AuditRegulationSelection & { entityId: string })[];
+    formVersions: { entityId: string; auditId: string; formCode: string; versionId: string }[];
   };
+  forms: AuditForms;
+  formsFake: InMemoryAuditForms;
+  dayOf: (instant: Date) => string;
   regulationsStore: InMemoryAuditRegulations['store'];
   audits: AuditRepository;
   team: AuditTeamDirectory;
@@ -128,6 +134,7 @@ export function createInMemoryAudits(
     users: [],
     members: [],
     selections: [],
+    formVersions: [],
   };
 
   const partOf = (entityId: string, auditId: string, userId: string) =>
@@ -230,6 +237,19 @@ export function createInMemoryAudits(
       if (decided.ok) audit.completedSteps = decided.value;
       return Promise.resolve(decided);
     },
+    findFormVersion: (entityId, auditId, formCode) =>
+      Promise.resolve(
+        store.formVersions.find(
+          (v) => v.entityId === entityId && v.auditId === auditId && v.formCode === formCode,
+        )?.versionId ?? null,
+      ),
+    pinFormVersion: (entityId, auditId, formCode, versionId) => {
+      store.formVersions = store.formVersions.filter(
+        (v) => !(v.entityId === entityId && v.auditId === auditId && v.formCode === formCode),
+      );
+      store.formVersions.push({ entityId, auditId, formCode, versionId });
+      return Promise.resolve();
+    },
   };
 
   const activityLog: AuditActivityLog = {
@@ -258,6 +278,8 @@ export function createInMemoryAudits(
   };
 
   const regulations = createInMemoryAuditRegulations();
+  const today = () => inMemoryRegulationsFixture.asOf;
+  const formsFake = createInMemoryAuditForms(today);
   return {
     team,
     disableMember: (userId) => {
@@ -269,7 +291,10 @@ export function createInMemoryAudits(
     activityLog,
     policy,
     regulations: regulations.regulations,
-    today: () => inMemoryRegulationsFixture.asOf,
+    forms: formsFake.forms,
+    formsFake,
+    today,
+    dayOf: (instant) => instant.toISOString().slice(0, 10),
   };
 }
 

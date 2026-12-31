@@ -1,8 +1,12 @@
 import type { FormTemplateListDto, FormVersionDto } from '@app/platform/contracts';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useId, useState } from 'react';
-import { annulFormVersion, formTemplatesQueryOptions } from '@/api/form-templates';
+import {
+  annulFormVersion,
+  downloadBaseForm,
+  formTemplatesQueryOptions,
+} from '@/api/form-templates';
 import { useActor } from '@/api/session';
 import { DecisionDialog } from '@/components/decision-dialog';
 import { FormTemplateProblem } from '@/components/form-template-problem';
@@ -11,6 +15,7 @@ import { NoAccess } from '@/components/no-access';
 import { RegulationsLoadProblem } from '@/components/regulation-problem';
 import { Button } from '@/components/ui/button';
 import { formatDay } from '@/lib/format-day';
+import { saveFile } from '@/lib/save-file';
 
 export const Route = createFileRoute('/_authenticated/form-templates')({
   component: FormTemplatesPage,
@@ -43,11 +48,53 @@ function Templates() {
       <RegulationsLoadProblem title="No se pudieron cargar los formatos." error={templates.error} />
     );
   }
-  const { formTemplates } = templates.data;
-  if (formTemplates.length === 0) {
-    return <p className="text-muted-foreground">Aún no hay formatos registrados.</p>;
-  }
-  return formTemplates.map((template) => <TemplateCard key={template.code} template={template} />);
+  const { formTemplates, baseForms } = templates.data;
+  return (
+    <>
+      {formTemplates.length === 0 ? (
+        <p className="text-muted-foreground">Aún no hay formatos registrados.</p>
+      ) : (
+        formTemplates.map((template) => <TemplateCard key={template.code} template={template} />)
+      )}
+      {baseForms.length > 0 && <BaseForms forms={baseForms} />}
+    </>
+  );
+}
+
+function BaseForms({ forms }: { forms: FormTemplateListDto['baseForms'] }) {
+  const titleId = useId();
+  const download = useMutation({
+    mutationFn: downloadBaseForm,
+    onSuccess: (file, code) => {
+      saveFile(file, `${code} - formato base.docx`);
+    },
+  });
+  return (
+    <section aria-labelledby={titleId} className="flex flex-col gap-3 rounded-lg border p-4">
+      <h2 id={titleId} className="text-lg font-semibold">
+        Formatos base
+      </h2>
+      <p className="text-sm text-muted-foreground">
+        Los que la app llena sola. Mientras no subas el tuyo, sale el base. Descárgalo para ver los
+        marcadores, ponlos en el formato de tu entidad y súbelo.
+      </p>
+      {forms.map(({ code, title }) => (
+        <Button
+          key={code}
+          variant="outline"
+          size="sm"
+          className="self-start"
+          disabled={download.isPending}
+          onClick={() => {
+            download.mutate(code);
+          }}
+        >
+          Descargar formato base de {code} · {title}
+        </Button>
+      ))}
+      {download.isError && <FormTemplateProblem error={download.error} />}
+    </section>
+  );
 }
 
 function TemplateCard({ template }: { template: Template }) {

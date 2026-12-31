@@ -9,7 +9,9 @@ import type { LightMyRequestResponse } from 'fastify';
 import { afterAll, describe, expect, it } from 'vitest';
 import { buildApp } from './app.ts';
 import {
+  auditFormsOf,
   auditRegulationsOf,
+  composeAuditPlan,
   composeAudits,
   composeEntityAdministration,
   composeEntityDocuments,
@@ -32,13 +34,13 @@ const accounts = createFakeIdentityAccounts();
 const { issuer } = accounts.accounts;
 const owner = ownerPool();
 const platform = composePlatform(db, noMail, accounts.accounts);
-const audits = composeAudits(
-  db,
-  platform,
-  auditRegulationsOf(composeRegulationSearch(db, noEmbeddingModel)),
-);
+const auditRegulations = auditRegulationsOf(composeRegulationSearch(db, noEmbeddingModel));
+const audits = composeAudits(db, platform, auditRegulations);
 const regulationRequests = composeRegulationRequests(db, platform);
 const objectStorage = testObjectStorage();
+const formTemplates = composeFormTemplates(db, platform, objectStorage, {
+  convert: () => Promise.resolve({ ok: false, error: 'unavailable' }),
+});
 const corpus = await corpusPlanter({
   db,
   objectStorage,
@@ -61,10 +63,11 @@ const app = buildApp({
       accounts.accounts,
     ),
   },
-  formTemplates: composeFormTemplates(db, platform, objectStorage),
+  formTemplates,
   documents: composeEntityDocuments(db, platform, { objectStorage, embedder: noEmbeddingModel }),
   regulations: { ...corpus.administration, ...regulationRequests },
   audits,
+  auditPlan: composeAuditPlan(db, platform, auditRegulations, auditFormsOf(formTemplates)),
   reminders: composeReminders(db, audits, noMail),
 });
 
