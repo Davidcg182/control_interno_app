@@ -14,6 +14,8 @@ export interface ActivityLogEntryProps {
   action: string;
   subject?: ActivitySubject;
   correlationId?: string;
+  // Identifiers only: names and free text never reach the log.
+  details?: Readonly<Record<string, string>>;
 }
 
 // occurredAt is stamped by the store (the database clock), never by the caller.
@@ -40,6 +42,7 @@ export class ActivityLogEntry implements ActivityLogEntryProps {
   // declare: an absent optional field must not exist as an own property set to undefined.
   declare readonly subject?: ActivitySubject;
   declare readonly correlationId?: string;
+  declare readonly details?: Readonly<Record<string, string>>;
 
   private constructor(props: ActivityLogEntryProps) {
     this.id = props.id;
@@ -49,6 +52,7 @@ export class ActivityLogEntry implements ActivityLogEntryProps {
     this.action = props.action;
     if (props.subject !== undefined) this.subject = { ...props.subject };
     if (props.correlationId !== undefined) this.correlationId = props.correlationId;
+    if (props.details !== undefined) this.details = { ...props.details };
   }
 
   static record(props: ActivityLogEntryProps): ActivityLogEntry {
@@ -68,11 +72,14 @@ export class ActivityLogEntry implements ActivityLogEntryProps {
     if (props.correlationId !== undefined) {
       ensure(correlationIdPattern.test(props.correlationId), 'correlationId', 'is malformed');
     }
+    for (const [key, value] of Object.entries(props.details ?? {})) {
+      ensure(uuidPattern.test(value), `details.${key}`, 'must be a UUID');
+    }
     return new ActivityLogEntry(props);
   }
 
   toProps(): ActivityLogEntryProps {
-    const { id, entityId, recordedBy, origin, action, subject, correlationId } = this;
+    const { id, entityId, recordedBy, origin, action, subject, correlationId, details } = this;
     return {
       id,
       entityId,
@@ -81,6 +88,7 @@ export class ActivityLogEntry implements ActivityLogEntryProps {
       action,
       ...(subject === undefined ? {} : { subject: { ...subject } }),
       ...(correlationId === undefined ? {} : { correlationId }),
+      ...(details === undefined ? {} : { details: { ...details } }),
     };
   }
 }

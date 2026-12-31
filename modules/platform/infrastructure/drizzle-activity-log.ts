@@ -15,13 +15,14 @@ const toRecordedActivity = (row: Row): RecordedActivity => ({
     ? { subject: { type: row.subjectType, id: row.subjectId } }
     : {}),
   ...(row.correlationId === null ? {} : { correlationId: row.correlationId }),
+  ...(row.details === null ? {} : { details: row.details }),
   occurredAt: row.occurredAt,
 });
 
 export function createDrizzleActivityLog(db: Database): ActivityLog {
   return {
     record: async (entry) => {
-      const { id, entityId, recordedBy, origin, action, subject, correlationId } = entry;
+      const { id, entityId, recordedBy, origin, action, subject, correlationId, details } = entry;
       // occurred_at is left out: the stamp_occurred_at trigger sets it.
       await withEntityContext(db, entityId, (tx) =>
         tx
@@ -35,6 +36,7 @@ export function createDrizzleActivityLog(db: Database): ActivityLog {
             subjectType: subject?.type ?? null,
             subjectId: subject?.id ?? null,
             correlationId: correlationId ?? null,
+            details: details ?? null,
           })
           .onConflictDoNothing({ target: activityLogEntries.id }),
       );

@@ -34,6 +34,29 @@ describe('recordActivity', () => {
     expect(platform.store.activityEntries).toEqual([{ ...input, occurredAt: clock.now() }]);
   });
 
+  it('stores the details of the entry, apart from the object it was given', async () => {
+    const { platform, record } = await setup();
+    const leadUserId = newId();
+    const details = { leadUserId };
+
+    await record({ details });
+    details.leadUserId = newId();
+
+    expect(platform.store.activityEntries[0]?.details).toEqual({ leadUserId });
+  });
+
+  it.each(['Ana Pérez', 'ana@example.org', ''])(
+    'rejects the detail %j, which is not a UUID, without echoing it',
+    async (value) => {
+      const { platform, record } = await setup();
+
+      const attempt = record({ details: { leadUserId: value } });
+
+      await expect(attempt).rejects.toThrow('ActivityLogEntry.details.leadUserId must be a UUID');
+      expect(platform.store.activityEntries).toEqual([]);
+    },
+  );
+
   it('stores an entry without subject or correlation id', async () => {
     const { platform, record } = await setup();
 
@@ -41,6 +64,7 @@ describe('recordActivity', () => {
 
     expect(platform.store.activityEntries).toHaveLength(1);
     expect(platform.store.activityEntries[0]).not.toHaveProperty('subject');
+    expect(platform.store.activityEntries[0]).not.toHaveProperty('details');
   });
 
   it('keeps a single entry when the same id is recorded twice', async () => {

@@ -113,6 +113,12 @@ describe('activity_log_entries is append-only', () => {
     expect(rows[0]?.occurred_at).not.toEqual(backdated);
   });
 
+  it('leaves details null on an entry recorded without them', async () => {
+    const entry = await plantEntry();
+
+    expect(await rowOf(entry.id)).toMatchObject({ details: null });
+  });
+
   it('shows no entry to app_runtime without entity context (fails closed)', async () => {
     await plantEntry();
 

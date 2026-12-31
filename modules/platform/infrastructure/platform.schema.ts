@@ -193,6 +193,7 @@ export const activityLogEntries = entityScopedTable(
     subjectType: text('subject_type'),
     subjectId: uuid('subject_id'),
     correlationId: text('correlation_id'),
+    details: jsonb('details').$type<Readonly<Record<string, string>>>(),
     occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

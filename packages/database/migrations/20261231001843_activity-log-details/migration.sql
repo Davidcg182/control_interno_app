@@ -1,0 +1,1 @@
+ALTER TABLE "activity_log_entries" ADD COLUMN "details" jsonb;

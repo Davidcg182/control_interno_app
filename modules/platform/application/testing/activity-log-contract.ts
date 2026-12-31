@@ -44,6 +44,25 @@ export function describeActivityLogContract(
       expect(found).toEqual([{ ...entry.toProps(), occurredAt: expect.any(Date) as Date }]);
     });
 
+    it('brings the details back as they were recorded', async () => {
+      const { activityLog, plantUser } = await setup();
+      const ana = await plantUser();
+      const subjectId = newId();
+      const details = { previousLeadUserId: newId(), leadUserId: newId() };
+      const entry = ActivityLogEntry.record({
+        ...entryOf(ana, subjectId).toProps(),
+        details,
+      });
+
+      await activityLog.record(entry);
+
+      const [found] = await activityLog.listBySubject(ana.entityId, {
+        type: 'session',
+        id: subjectId,
+      });
+      expect(found?.details).toEqual(details);
+    });
+
     it('keeps a single entry when the same id is recorded twice', async () => {
       const { activityLog, plantUser } = await setup();
       const ana = await plantUser();

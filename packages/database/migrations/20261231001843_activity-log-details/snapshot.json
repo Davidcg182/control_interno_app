@@ -1,0 +1,37 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "476d7399-c770-490f-b9eb-211f46e17e92",
+  "prevIds": ["c93b271d-e6dd-4cd8-8760-20774a506e88"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "activity_log_entries", "details"],
+      "writes": [
+        "s|col|public.activity_log_entries.details",
+        "n|col|public.activity_log_entries.details",
+        "e|col|public.activity_log_entries.details"
+      ],
+      "reads": ["n|tbl|public.activity_log_entries", "n|sch|public"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "activity_log_entries",
+        "name": "details",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}
