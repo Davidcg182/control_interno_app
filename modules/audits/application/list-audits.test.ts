@@ -1,8 +1,12 @@
-import { newId } from '@app/kernel/id';
 import { describe, expect, it } from 'vitest';
-import { createAudit } from './create-audit.ts';
+import { getAudit } from './get-audit.ts';
 import { listAudits } from './list-audits.ts';
-import { createInMemoryAudits, plantAuditor } from './testing/in-memory-audits.ts';
+import {
+  createInMemoryAudits,
+  plantAudit,
+  plantAuditor,
+  plantHead,
+} from './testing/in-memory-audits.ts';
 
 describe('listAudits', () => {
   const setup = () => {
@@ -10,10 +14,12 @@ describe('listAudits', () => {
     const audits = createInMemoryAudits({
       now: () => new Date(Date.UTC(2026, 11, 2, 8, minutes++)),
     });
-    const create = async (actor: ReturnType<typeof plantAuditor>, title: string) => {
-      const created = await createAudit(audits, { actor, auditId: newId(), title });
-      if (!created.ok) throw new Error(created.error);
-      return created.value;
+    const create = async (lead: ReturnType<typeof plantAuditor>, title: string) => {
+      const head = plantHead(audits, { entityId: lead.entityId });
+      const auditId = await plantAudit(audits, { head, lead, title });
+      const seen = await getAudit(audits, { actor: lead, auditId });
+      if (!seen.ok) throw new Error(seen.error);
+      return seen.value;
     };
     return { audits, create };
   };

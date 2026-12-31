@@ -52,6 +52,7 @@ Los valores de enumeraciones van en `snake_case`; los tipos y clases en `PascalC
 | Origen del dato (a quién se atribuye) | `origin`: `user`, `ai`, `auditee` (enum `activity_origin`) | `user` es la persona que registra, sea cual sea su rol o módulo |
 | Quién lo registró | `recorded_by` | Distinto de `origin`; usuario de la misma entidad |
 | Acción registrada | `action` | Formato `<module>:<resource>:<event>`, evento en participio (`platform:session:started`, `audits:audit:created`) |
+| Detalle de la entrada | `details` | Solo identificadores (UUID), por ejemplo `leadUserId`; nunca nombres ni texto libre |
 | Objeto de la acción | `subject` (`subject_type`, `subject_id`) | Opcional; tipo en minúsculas (`session`) y UUID |
 | Momento de la acción | `occurred_at` | Lo fija la base (hora de la transacción); la aplicación no lo envía |
 | Identificador de la solicitud | `correlationId` (`correlation_id`) | El `x-correlation-id` de la API: une la entrada con los logs |
@@ -158,8 +159,13 @@ Identificadores técnicos de `packages/database`. Por qué y cómo se usan: `pac
 | Quién actúa, visto por Auditorías | `AuditActor` | Misma forma que el `Actor` de la plataforma, declarada en `audits` sin importarla |
 | Auditoría vista por un participante | `AuditView` | Id, título, tipo, papel del actor y fecha de creación |
 | Crear / ver / listar auditorías | `createAudit`, `getAudit`, `listAudits` | Casos de uso; ver y listar solo las auditorías en las que el actor participa |
+| Asignar o cambiar el auditor líder | `assignAuditLead`, `AuditRepository.assignLead` | Solo con `audits:participant:assign_all`; el líder anterior queda como acompañante |
+| Personas asignables como líder | `listLeadCandidates`, `GET /api/audit-lead-candidates` | Usuarios activos que pueden editar auditorías |
+| Puede cambiar el líder | `canAssignLead` | Campo de `AuditView` |
+| Líder cambiado (bitácora) | `audits:audit:lead_changed` | Con `previousLeadUserId` y `leadUserId` en `details` |
 | Auditoría creada (bitácora) | `audits:audit:created` | Acción de la bitácora; el sujeto es `audit` + id |
 | Editar una auditoría | `audits:audit:update` | Capacidad CRUD; los verbos propios quedan para transiciones o riesgos distintos (`approve`) |
+| Editar cualquier auditoría | `audits:audit:update_all` | Sin ser participante; hoy solo el Jefe |
 | Normas elegidas de una auditoría | `AuditRegulationSelection` (tabla `audit_regulations`) | Códigos de normas nacionales, sin repetidos, ≤ 50; sin FK hacia `regulations` |
 | Normas elegidas cambiadas (bitácora) | `audits:audit:regulations_updated` | Solo si el conjunto cambió; sujeto `audit` + id |
 | Ver / elegir las normas de una auditoría | `getAuditRegulations`, `setAuditRegulations` | Casos de uso; participante + `audits:audit:read` / `audits:audit:update` |
@@ -329,7 +335,7 @@ Identificadores técnicos de `apps/web`. Cómo se usan: `apps/web/README.md`.
 | Página de inicio (sin sesión) | ruta `/` | Botón "Iniciar sesión" y mensaje de `login_error` |
 | Inicio con sesión | ruta `/home` | Bienvenida con los módulos visibles |
 | Página del módulo Auditorías | ruta `/audits` | La ruta de cada módulo es su clave; lista las auditorías del actor |
-| Nueva auditoría | ruta `/audits/new` | Formulario con el título |
+| Nueva auditoría | ruta `/audits/new` | Formulario con el título y el auditor líder |
 | Detalle de una auditoría | ruta `/audits/$auditId` | Título, tipo y papel del actor |
 | Normas | ruta `/regulations` | Operador: fuentes del corpus, cargas, versiones por revisar y solicitudes. Jefe: normas vigentes, sus solicitudes y los documentos de su entidad |
 | Formatos | ruta `/form-templates` | Del Jefe: formatos vigentes, programados e historial; subir y anular versiones |

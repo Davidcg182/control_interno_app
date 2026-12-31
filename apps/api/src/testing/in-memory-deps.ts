@@ -1,10 +1,12 @@
 import {
   addAuditParticipant,
+  assignAuditLead,
   createAudit,
   getAudit,
   getAuditRegulations,
   listAuditParticipants,
   listAudits,
+  listLeadCandidates,
   removeAuditParticipant,
   setAuditRegulations,
 } from '@app/audits/application';
@@ -113,6 +115,8 @@ export function inMemoryDeps(
     createAudit: (input) => createAudit(auditDeps, input),
     getAudit: (input) => getAudit(auditDeps, input),
     listAudits: (input) => listAudits(auditDeps, input),
+    assignAuditLead: (input) => assignAuditLead(auditDeps, input),
+    listLeadCandidates: (input) => listLeadCandidates(auditDeps, input),
     listAuditParticipants: (input) => listAuditParticipants(auditDeps, input),
     addAuditParticipant: (input) => addAuditParticipant(auditDeps, input),
     removeAuditParticipant: (input) => removeAuditParticipant(auditDeps, input),

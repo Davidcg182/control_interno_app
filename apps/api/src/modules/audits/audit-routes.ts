@@ -1,10 +1,19 @@
 import { createHash } from 'node:crypto';
-import type { AuditView, createAudit, getAudit, listAudits } from '@app/audits/application';
+import type {
+  assignAuditLead,
+  AuditView,
+  createAudit,
+  getAudit,
+  listAudits,
+  listLeadCandidates,
+} from '@app/audits/application';
 import {
+  assignAuditLeadRequestSchema,
   type AuditDto,
   auditListSchema,
   auditSchema,
   createAuditRequestSchema,
+  leadCandidatesSchema,
 } from '@app/audits/contracts';
 import type { claimIdempotencyKey } from '@app/platform/application';
 import { idempotencyKeyHeader } from '@app/platform/contracts';
@@ -20,6 +29,8 @@ export interface AuditRouteUseCases {
   createAudit: UseCase<typeof createAudit>;
   getAudit: UseCase<typeof getAudit>;
   listAudits: UseCase<typeof listAudits>;
+  assignAuditLead: UseCase<typeof assignAuditLead>;
+  listLeadCandidates: UseCase<typeof listLeadCandidates>;
 }
 
 const toDto = (audit: AuditView): AuditDto => ({
@@ -28,6 +39,9 @@ const toDto = (audit: AuditView): AuditDto => ({
 });
 
 const forbidden = () => new ProblemError(403, 'forbidden', 'You are not allowed to do this');
+// The same answer whatever the reason, so it says nothing about users of other entities.
+const leadNotAssignable = () =>
+  new ProblemError(422, 'lead_not_assignable', 'That person cannot lead an audit');
 
 export const auditRoutes: FastifyPluginAsyncZod<{ audits: AuditRouteUseCases }> = (
   app,
@@ -65,10 +79,12 @@ export const auditRoutes: FastifyPluginAsyncZod<{ audits: AuditRouteUseCases }> 
         actor,
         auditId: claimed.value.resourceId,
         title: request.body.title,
+        leadUserId: request.body.leadUserId,
         correlationId: request.id,
       });
       if (!created.ok) {
         if (created.error === 'forbidden') throw forbidden();
+        if (created.error === 'lead_not_assignable') throw leadNotAssignable();
         throw new ProblemError(400, 'validation_failed', 'The title must have 3 to 200 characters');
       }
       return reply.code(201).send(toDto(created.value));
@@ -102,6 +118,40 @@ export const auditRoutes: FastifyPluginAsyncZod<{ audits: AuditRouteUseCases }> 
       if (found.ok) return toDto(found.value);
       if (found.error === 'forbidden') throw forbidden();
       throw new ProblemError(404, 'not_found', 'No such audit');
+    },
+  );
+
+  app.put(
+    '/api/audits/:auditId/lead',
+    {
+      preValidation: app.requireCapability('audits:participant:assign_all'),
+      schema: { params: z.object({ auditId: z.uuid() }), body: assignAuditLeadRequestSchema },
+    },
+    async (request, reply) => {
+      const assigned = await audits.assignAuditLead({
+        actor: actorOf(request),
+        auditId: request.params.auditId,
+        userId: request.body.userId,
+        correlationId: request.id,
+      });
+      if (assigned.ok) return reply.code(204).send();
+      if (assigned.error === 'forbidden') throw forbidden();
+      if (assigned.error === 'lead_not_assignable') throw leadNotAssignable();
+      throw new ProblemError(404, 'not_found', 'No such audit');
+    },
+  );
+
+  // Who may see the candidates is the use case's rule: creating or reassigning.
+  app.get(
+    '/api/audit-lead-candidates',
+    {
+      preValidation: app.requireCapability('audits:audit:read'),
+      schema: { response: { 200: leadCandidatesSchema } },
+    },
+    async (request) => {
+      const listed = await audits.listLeadCandidates({ actor: actorOf(request) });
+      if (!listed.ok) throw forbidden();
+      return { candidates: listed.value };
     },
   );
 

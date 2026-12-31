@@ -1,7 +1,6 @@
 import { newId } from '@app/kernel/id';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { addAuditParticipant } from './add-audit-participant.ts';
-import { createAudit } from './create-audit.ts';
 import { getAudit } from './get-audit.ts';
 import { listAuditParticipants } from './list-audit-participants.ts';
 import { listAudits } from './list-audits.ts';
@@ -10,6 +9,7 @@ import { setAuditRegulations } from './set-audit-regulations.ts';
 import {
   createInMemoryAudits,
   plantAssistant,
+  plantAudit,
   plantAuditor,
   plantHead,
 } from './testing/in-memory-audits.ts';
@@ -22,13 +22,7 @@ async function setup() {
   const aux = plantAssistant(audits, { entityId });
   const head = plantHead(audits, { entityId });
   const stranger = plantAuditor(audits);
-  const created = await createAudit(audits, {
-    actor: lead,
-    auditId: newId(),
-    title: 'Contratación',
-  });
-  if (!created.ok) throw new Error(created.error);
-  const auditId = created.value.id;
+  const auditId = await plantAudit(audits, { head, lead });
   audits.store.activityEntries.length = 0;
 
   const add = (userId: string, actor = lead) =>
@@ -112,6 +106,15 @@ describe('sharing an audit', () => {
     }
   });
 
+  it('records no removal when the participant became the lead in the meantime', async () => {
+    const { audits, ana, add, remove, actions } = await setup();
+    await add(ana.userId);
+    vi.spyOn(audits.audits, 'removeParticipant').mockResolvedValueOnce(false);
+
+    expect(await remove(ana.userId)).toEqual({ ok: true, value: undefined });
+    expect(actions()).toEqual(['audits:participant:added']);
+  });
+
   it('lets only the lead or the head share', async () => {
     const { ana, aux, add, remove } = await setup();
     await add(ana.userId);
@@ -146,7 +149,7 @@ describe('sharing an audit', () => {
 });
 
 describe('the head of control', () => {
-  it('reads every audit of the entity without taking part, and does not edit it', async () => {
+  it('reads and edits every audit of the entity without taking part', async () => {
     const { audits, head, auditId, view, edit } = await setup();
 
     const seen = await view(head);
@@ -154,16 +157,13 @@ describe('the head of control', () => {
 
     expect(seen.ok && [seen.value.role, seen.value.canManageParticipants]).toEqual([null, true]);
     expect(listed.ok && listed.value.map((a) => [a.id, a.role])).toEqual([[auditId, null]]);
-    expect(await edit(head)).toEqual({ ok: false, error: 'forbidden' });
+    expect((await edit(head)).ok).toBe(true);
   });
 
-  it('changes the participants of any audit, and edits once they take part', async () => {
-    const { head, ana, add, edit } = await setup();
+  it('changes the participants of any audit', async () => {
+    const { head, ana, add } = await setup();
 
     expect((await add(ana.userId, head)).ok).toBe(true);
-    expect((await add(head.userId, head)).ok).toBe(true);
-
-    expect((await edit(head)).ok).toBe(true);
   });
 
   it('sees nothing of another entity', async () => {

@@ -3,11 +3,13 @@ import { auditParticipantRoles } from '../domain/audit-participant.ts';
 import { auditTypes } from '../domain/audit.ts';
 import { maxRegulationsPerAudit } from '../domain/audit-regulations.ts';
 import {
+  assignAuditLeadRequestSchema,
   auditParticipantRoleSchema,
   auditRegulationsSchema,
   auditSchema,
   auditsCatalog,
   createAuditRequestSchema,
+  leadCandidatesSchema,
   setAuditRegulationsRequestSchema,
 } from './index.ts';
 
@@ -18,8 +20,28 @@ describe('audits contracts', () => {
   });
 
   it('trims the title before checking its length', () => {
-    expect(createAuditRequestSchema.safeParse({ title: '  ab  ' }).success).toBe(false);
-    expect(createAuditRequestSchema.parse({ title: '  abc  ' })).toEqual({ title: 'abc' });
+    const leadUserId = '0190f3c1-0000-7000-8000-00000000000a';
+    const parsed = createAuditRequestSchema.safeParse({ title: '  ab  ', leadUserId });
+
+    expect(parsed.success).toBe(false);
+    expect(createAuditRequestSchema.parse({ title: '  abc  ', leadUserId })).toEqual({
+      title: 'abc',
+      leadUserId,
+    });
+  });
+
+  it('requires who leads the new audit and who takes over, as user ids', () => {
+    const userId = '0190f3c1-0000-7000-8000-00000000000a';
+
+    expect(createAuditRequestSchema.safeParse({ title: 'Tesorería' }).success).toBe(false);
+    expect(
+      createAuditRequestSchema.safeParse({ title: 'Tesorería', leadUserId: 'ana' }).success,
+    ).toBe(false);
+    expect(assignAuditLeadRequestSchema.safeParse({}).success).toBe(false);
+    expect(assignAuditLeadRequestSchema.parse({ userId })).toEqual({ userId });
+    expect(
+      leadCandidatesSchema.parse({ candidates: [{ userId, displayName: 'Ana' }] }).candidates,
+    ).toHaveLength(1);
   });
 
   it('lets a role grant editing an audit, its chosen norms included', () => {

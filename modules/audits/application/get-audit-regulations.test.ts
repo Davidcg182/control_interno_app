@@ -1,21 +1,20 @@
-import { newId } from '@app/kernel/id';
 import { describe, expect, it } from 'vitest';
-import { createAudit } from './create-audit.ts';
 import { getAuditRegulations } from './get-audit-regulations.ts';
 import { setAuditRegulations } from './set-audit-regulations.ts';
-import { createInMemoryAudits, plantAuditor } from './testing/in-memory-audits.ts';
+import {
+  createInMemoryAudits,
+  plantAudit,
+  plantAuditor,
+  plantHead,
+} from './testing/in-memory-audits.ts';
 
 describe('getAuditRegulations', () => {
   const setup = async () => {
     const audits = createInMemoryAudits();
     const ana = plantAuditor(audits);
-    const created = await createAudit(audits, {
-      actor: ana,
-      auditId: newId(),
-      title: 'Contratación',
-    });
-    if (!created.ok) throw new Error(created.error);
-    return { audits, ana, auditId: created.value.id };
+    const head = plantHead(audits, { entityId: ana.entityId });
+    const auditId = await plantAudit(audits, { head, lead: ana });
+    return { audits, ana, auditId };
   };
 
   it('shows the chosen norms and the ones available today (CA7)', async () => {

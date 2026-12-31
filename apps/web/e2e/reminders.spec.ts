@@ -1,6 +1,5 @@
 import { expect, test } from '@playwright/test';
-
-const auditorPassword = process.env.KEYCLOAK_AUDITOR_PASSWORD;
+import { createAudit, signIn } from './support';
 
 // Tomorrow in Colombia, the zone the API judges due dates in.
 function tomorrowInBogota(): string {
@@ -10,23 +9,16 @@ function tomorrowInBogota(): string {
   return date.toISOString().slice(0, 10);
 }
 
-test('an auditor schedules a reminder for tomorrow, sees it in the bell and marks it as done', async ({
+test('the lead schedules a reminder for tomorrow, sees it in the bell and marks it as done', async ({
   page,
 }) => {
-  if (!auditorPassword) throw new Error('Set KEYCLOAK_AUDITOR_PASSWORD in .env');
   const title = `Recordatorio e2e ${String(Date.now())}`;
   const notice = page.getByRole('link', { name: new RegExp(`«${title}» está próxima a vencer`) });
 
+  // The head leads it: one sign-in only, the suite runs close to the limit of the login route.
   await test.step('sign in and create an audit', async () => {
-    await page.goto('/audits/new');
-    await page.getByRole('link', { name: 'Iniciar sesión' }).click();
-    await page.locator('#username').fill('auditor');
-    await page.locator('#password').fill(auditorPassword);
-    await page.locator('#kc-login').click();
-
-    await page.getByLabel('Título').fill(title);
-    await page.getByRole('button', { name: 'Crear auditoría' }).click();
-    await expect(page.getByRole('heading', { name: title })).toBeVisible();
+    await signIn(page, 'jefe', '/audits');
+    await createAudit(page, title, 'Jefe de desarrollo');
   });
 
   await test.step('schedule the reminder for tomorrow with 1 day of early notice', async () => {

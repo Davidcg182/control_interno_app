@@ -5,6 +5,7 @@ import {
   createInMemoryPlatform,
   fakeClock,
   plantActiveUser,
+  plantHeadUser,
   testCatalogs,
   testIssuer,
 } from '@app/platform/application/testing';
@@ -41,16 +42,27 @@ async function setup() {
     if (!started.ok) throw new Error(started.error);
     return `__Host-session=${started.value.token}`;
   };
-  await plantActiveUser(platform, 'A', 'sub-ana');
+  const ana = await plantActiveUser(platform, 'A', 'sub-ana');
+  await plantHeadUser(platform, ana.entityId, 'sub-jefe');
   await plantActiveUser(platform, 'B', 'sub-bea');
   const cookie = await signIn('sub-ana');
   const created = await app.inject({
     method: 'POST',
     url: '/api/audits',
-    headers: { origin: publicOrigin, cookie, 'idempotency-key': newId() },
-    payload: { title: 'Auditoría al proceso de contratación' },
+    headers: {
+      origin: publicOrigin,
+      cookie: await signIn('sub-jefe'),
+      'idempotency-key': newId(),
+    },
+    payload: { title: 'Auditoría al proceso de contratación', leadUserId: ana.userId },
   });
-  const audit = auditSchema.parse(created.json());
+  // The lead's view of it: the head created it without taking part.
+  const seen = await app.inject({
+    method: 'GET',
+    url: `/api/audits/${auditSchema.parse(created.json()).id}`,
+    headers: { cookie },
+  });
+  const audit = auditSchema.parse(seen.json());
   return { app, clock, platform, signIn, cookie, audit };
 }
 

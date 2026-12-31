@@ -12,6 +12,15 @@ export async function signIn(page: Page, username: string, path: string, passwor
   await page.locator('#kc-login').click();
 }
 
+// Only the head creates audits: fills the form of an already signed in head and names the lead.
+export async function createAudit(head: Page, title: string, lead: string) {
+  await head.goto('/audits/new');
+  await head.getByLabel('Título').fill(title);
+  await head.getByLabel('Auditor líder').selectOption(lead);
+  await head.getByRole('button', { name: 'Crear auditoría' }).click();
+  await expect(head.getByRole('heading', { name: title })).toBeVisible();
+}
+
 export const moduleNav = (page: Page) => page.getByRole('navigation', { name: 'Módulos' });
 
 // Mailpit (compose.yaml) keeps every email the API and Keycloak send in development.

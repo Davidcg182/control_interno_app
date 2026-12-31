@@ -16,12 +16,13 @@ export interface AuditRecord {
 
 export interface AuditView extends AuditRecord {
   canManageParticipants: boolean;
+  canAssignLead: boolean;
 }
 
 // Reads are limited to the audits the user takes part in, or to every audit of the entity with
 // includeAll. Either way another entity's audit and a missing one look the same.
 export interface AuditRepository {
-  // Audit and lead in one transaction; idempotent by audit id.
+  // Audit and lead in one transaction; idempotent by audit id: a repeat adds no lead.
   create(audit: Audit, lead: AuditParticipant): Promise<void>;
   findVisible(
     entityId: string,
@@ -41,7 +42,10 @@ export interface AuditRepository {
   ): Promise<{ userId: string; role: AuditParticipantRole }[]>;
   // false when the user already takes part: their role is left as it was.
   addParticipant(participant: AuditParticipant): Promise<boolean>;
+  // Never removes the lead: false also for a participant who became it.
   removeParticipant(entityId: string, auditId: string, userId: string): Promise<boolean>;
+  // In one transaction the current lead stays as auditor and this one leads; null when they did.
+  assignLead(lead: AuditParticipant): Promise<{ previousLeadUserId: string } | null>;
   // The chosen national norms of an audit; none chosen yet is an empty list.
   findSelection(entityId: string, auditId: string): Promise<string[]>;
   // Replaces the whole choice in one transaction.
@@ -55,11 +59,14 @@ export interface AuditActivity {
   origin: 'user';
   action:
     | 'audits:audit:created'
+    | 'audits:audit:lead_changed'
     | 'audits:audit:regulations_updated'
     | 'audits:participant:added'
     | 'audits:participant:removed';
   subject: { type: 'audit'; id: string };
   correlationId?: string;
+  // Identifiers only; the platform log rejects anything else.
+  details?: Readonly<Record<string, string>>;
 }
 
 // Consumer port of the platform activity log, as if it crossed the network: plain DTO, no shared

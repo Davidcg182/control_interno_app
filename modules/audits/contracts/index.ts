@@ -8,6 +8,7 @@ export const auditsCatalog = {
     'audits:audit:create',
     'audits:audit:read',
     'audits:audit:update',
+    'audits:audit:update_all',
     'audits:audit:read_all',
     'audits:participant:assign',
     'audits:participant:assign_all',
@@ -22,7 +23,16 @@ export const auditTypeSchema = z.enum([
 ]);
 export const auditParticipantRoleSchema = z.enum(['lead_auditor', 'auditor', 'assistant']);
 
-export const createAuditRequestSchema = z.object({ title: z.string().trim().min(3).max(200) });
+export const createAuditRequestSchema = z.object({
+  title: z.string().trim().min(3).max(200),
+  leadUserId: z.uuid(),
+});
+
+export const assignAuditLeadRequestSchema = z.object({ userId: z.uuid() });
+
+export const leadCandidatesSchema = z.object({
+  candidates: z.array(z.object({ userId: z.uuid(), displayName: z.string() })),
+});
 
 export const auditSchema = z.object({
   id: z.uuid(),
@@ -32,6 +42,7 @@ export const auditSchema = z.object({
   role: auditParticipantRoleSchema.nullable(),
   createdAt: z.iso.datetime({ offset: true }),
   canManageParticipants: z.boolean(),
+  canAssignLead: z.boolean(),
 });
 
 export const auditParticipantsSchema = z.object({
@@ -70,6 +81,7 @@ export const auditRegulationsSchema = z.object({
 
 export type SetAuditRegulationsRequestDto = z.infer<typeof setAuditRegulationsRequestSchema>;
 export type AuditRegulationsDto = z.infer<typeof auditRegulationsSchema>;
+export type LeadCandidatesDto = z.infer<typeof leadCandidatesSchema>;
 export type CreateAuditRequestDto = z.infer<typeof createAuditRequestSchema>;
 export type AuditDto = z.infer<typeof auditSchema>;
 export type AuditListDto = z.infer<typeof auditListSchema>;

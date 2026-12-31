@@ -37,7 +37,6 @@ describe('resumeSession', () => {
       displayName: 'sub-ana',
       capabilities: [
         'audits:access',
-        'audits:audit:create',
         'audits:audit:read',
         'audits:audit:update',
         'audits:participant:assign',

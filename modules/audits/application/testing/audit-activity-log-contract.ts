@@ -37,6 +37,19 @@ export function describeAuditActivityLogContract(
       expect(await entriesOf(entry.entityId, entry.subject.id)).toEqual([entry]);
     });
 
+    it('stores the details of a change of lead', async () => {
+      const { activityLog, plantUser, entriesOf } = await setup();
+      const entry: AuditActivity = {
+        ...createdBy(await plantUser()),
+        action: 'audits:audit:lead_changed',
+        details: { previousLeadUserId: newId(), leadUserId: newId() },
+      };
+
+      await activityLog.record(entry);
+
+      expect(await entriesOf(entry.entityId, entry.subject.id)).toEqual([entry]);
+    });
+
     it('keeps a single entry when the same id is recorded twice', async () => {
       const { activityLog, plantUser, entriesOf } = await setup();
       const entry = createdBy(await plantUser());

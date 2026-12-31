@@ -1,13 +1,15 @@
-import { auditListSchema, auditSchema } from '@app/audits/contracts';
+import { auditListSchema, auditSchema, leadCandidatesSchema } from '@app/audits/contracts';
 import { newId } from '@app/kernel/id';
 import { createRole, registerUser, startSession } from '@app/platform/application';
 import {
   createInMemoryPlatform,
   fakeClock,
   plantActiveUser,
+  plantHeadUser,
   testCatalogs,
   testIssuer,
 } from '@app/platform/application/testing';
+import type { LightMyRequestResponse } from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
 import { type App, buildApp } from './app.ts';
 import { createFakeIdentityProvider } from './identity/testing/fake-identity-provider.ts';
@@ -39,14 +41,30 @@ async function setup() {
     return `__Host-session=${started.value.token}`;
   };
   const ana = await plantActiveUser(platform, 'A', 'sub-ana');
-  return { app, platform, auditStore, signIn, ana, cookie: await signIn('sub-ana') };
+  const head = await plantHeadUser(platform, ana.entityId, 'sub-jefe');
+  return {
+    app,
+    platform,
+    auditStore,
+    signIn,
+    ana,
+    head,
+    cookie: await signIn('sub-jefe'),
+    anaCookie: await signIn('sub-ana'),
+  };
 }
 
 type Setup = Awaited<ReturnType<typeof setup>>;
 
 const post = (
   s: Setup,
-  options: { cookie?: string; key?: string | null; title?: unknown; origin?: string } = {},
+  options: {
+    cookie?: string;
+    key?: string | null;
+    title?: unknown;
+    leadUserId?: unknown;
+    origin?: string;
+  } = {},
 ) =>
   s.app.inject({
     method: 'POST',
@@ -56,7 +74,10 @@ const post = (
       ...(options.cookie === undefined ? { cookie: s.cookie } : { cookie: options.cookie }),
       ...(options.key === null ? {} : { 'idempotency-key': options.key ?? newId() }),
     },
-    payload: { title: options.title ?? 'Auditoría al proceso de contratación' },
+    payload: {
+      title: options.title ?? 'Auditoría al proceso de contratación',
+      ...(options.leadUserId === null ? {} : { leadUserId: options.leadUserId ?? s.ana.userId }),
+    },
   });
 
 const get = (s: Setup, url: string, cookie = s.cookie) =>
@@ -83,7 +104,7 @@ async function signInWithout(s: Setup, capabilities: string[]) {
 }
 
 describe('POST /api/audits', () => {
-  it('creates the audit led by the actor and records it with the correlation id of the response', async () => {
+  it('creates the audit led by the chosen person and records it with the correlation id of the response', async () => {
     const s = await setup();
 
     const response = await post(s, { title: '  Auditoría al proceso de contratación  ' });
@@ -93,11 +114,13 @@ describe('POST /api/audits', () => {
     expect(audit).toMatchObject({
       title: 'Auditoría al proceso de contratación',
       type: 'internal_control',
-      role: 'lead_auditor',
+      role: null,
+      canAssignLead: true,
     });
     expect(s.platform.store.activityEntries.at(-1)).toMatchObject({
       id: audit.id,
-      recordedBy: s.ana.userId,
+      recordedBy: s.head.userId,
+      details: { leadUserId: s.ana.userId },
       origin: 'user',
       action: 'audits:audit:created',
       subject: { type: 'audit', id: audit.id },
@@ -166,6 +189,41 @@ describe('POST /api/audits', () => {
     expect(s.platform.store.idempotencyKeys).toEqual([]);
   });
 
+  it('answers 403 to an auditor, who no longer creates audits', async () => {
+    const s = await setup();
+
+    const response = await post(s, { cookie: s.anaCookie });
+
+    expect(response.statusCode).toBe(403);
+    expect(s.auditStore.audits).toEqual([]);
+  });
+
+  it.each([
+    ['without a lead', null],
+    ['with a lead that is not a UUID', 'ana'],
+  ])('answers 400 %s and creates nothing', async (_case, leadUserId) => {
+    const s = await setup();
+
+    const response = await post(s, { leadUserId });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({
+      code: 'validation_failed',
+      errors: [{ field: 'body.leadUserId' }],
+    });
+    expect(s.auditStore.audits).toEqual([]);
+  });
+
+  it('answers 422 lead_not_assignable to a lead who cannot be one', async () => {
+    const s = await setup();
+
+    const response = await post(s, { leadUserId: newId() });
+
+    expect(response.statusCode).toBe(422);
+    expect(response.json()).toMatchObject({ code: 'lead_not_assignable' });
+    expect(s.auditStore.audits).toEqual([]);
+  });
+
   it('answers 403 forbidden_origin from another origin', async () => {
     const s = await setup();
 
@@ -212,14 +270,18 @@ describe('GET /api/audits', () => {
 });
 
 describe('GET /api/audits/:auditId', () => {
-  it('returns the audit to its participant', async () => {
+  it('returns the audit to its lead', async () => {
     const s = await setup();
     const created = auditSchema.parse((await post(s)).json());
 
-    const response = await get(s, `/api/audits/${created.id}`);
+    const response = await get(s, `/api/audits/${created.id}`, s.anaCookie);
 
     expect(response.statusCode).toBe(200);
-    expect(response.json()).toEqual(created);
+    expect(response.json()).toEqual({
+      ...created,
+      role: 'lead_auditor',
+      canAssignLead: false,
+    });
   });
 
   it('answers 400 to an id that is not a UUID', async () => {
@@ -243,5 +305,84 @@ describe('GET /api/audits/:auditId', () => {
 
     expect(response.statusCode).toBe(404);
     expect(response.json()).toMatchObject({ status: 404, code: 'not_found' });
+  });
+});
+
+const putLead = (
+  s: Setup,
+  auditId: string,
+  userId: unknown,
+  options: { cookie?: string; origin?: string } = {},
+) =>
+  s.app.inject({
+    method: 'PUT',
+    url: `/api/audits/${auditId}/lead`,
+    headers: { origin: options.origin ?? publicOrigin, cookie: options.cookie ?? s.cookie },
+    payload: { userId },
+  });
+
+const problemOf = (response: LightMyRequestResponse) => [
+  response.statusCode,
+  response.json<{ code: string }>().code,
+];
+
+describe('PUT /api/audits/:auditId/lead', () => {
+  const withAudit = async () => {
+    const s = await setup();
+    return { s, auditId: auditSchema.parse((await post(s)).json()).id };
+  };
+
+  it('answers 204 and leaves the new lead in charge', async () => {
+    const { s, auditId } = await withAudit();
+
+    const response = await putLead(s, auditId, s.head.userId);
+
+    expect(response.statusCode).toBe(204);
+    expect(auditSchema.parse((await get(s, `/api/audits/${auditId}`)).json()).role).toBe(
+      'lead_auditor',
+    );
+  });
+
+  it('answers 401, 403, 400, 404 and 422 without changing the lead', async () => {
+    const { s, auditId } = await withAudit();
+    const { userId } = s.head;
+
+    expect(problemOf(await putLead(s, auditId, userId, { cookie: '' }))).toEqual([
+      401,
+      'unauthenticated',
+    ]);
+    expect(problemOf(await putLead(s, auditId, userId, { cookie: s.anaCookie }))).toEqual([
+      403,
+      'forbidden',
+    ]);
+    expect(
+      problemOf(await putLead(s, auditId, userId, { origin: 'https://evil.example' })),
+    ).toEqual([403, 'forbidden_origin']);
+    expect(problemOf(await putLead(s, auditId, 'ana'))).toEqual([400, 'validation_failed']);
+    expect(problemOf(await putLead(s, newId(), userId))).toEqual([404, 'not_found']);
+    expect(problemOf(await putLead(s, auditId, newId()))).toEqual([422, 'lead_not_assignable']);
+    expect(s.auditStore.participants.map((p) => p.userId)).toEqual([s.ana.userId]);
+  });
+});
+
+describe('GET /api/audit-lead-candidates', () => {
+  it('lists who can lead to the head', async () => {
+    const s = await setup();
+
+    const response = await get(s, '/api/audit-lead-candidates');
+
+    expect(response.statusCode).toBe(200);
+    expect(leadCandidatesSchema.parse(response.json()).candidates).toEqual([
+      { userId: s.ana.userId, displayName: 'sub-ana' },
+      { userId: s.head.userId, displayName: 'sub-jefe' },
+    ]);
+  });
+
+  it('answers 403 to an auditor and 401 without a session', async () => {
+    const s = await setup();
+    const url = '/api/audit-lead-candidates';
+
+    expect(problemOf(await get(s, url, s.anaCookie))).toEqual([403, 'forbidden']);
+    expect(problemOf(await get(s, url, ''))).toEqual([401, 'unauthenticated']);
   });
 });

@@ -1,45 +1,42 @@
 import { expect, test } from '@playwright/test';
+import { createAudit, moduleNav, signIn } from './support';
 
-const auditorPassword = process.env.KEYCLOAK_AUDITOR_PASSWORD;
-
-test('an auditor creates an empty audit, lands on its detail and finds it in the list', async ({
-  page,
-}) => {
-  if (!auditorPassword) throw new Error('Set KEYCLOAK_AUDITOR_PASSWORD in .env');
+test('the head creates an audit for an auditor, who finds it as its lead', async ({ browser }) => {
   const title = `Auditoría e2e ${String(Date.now())}`;
+  const head = await (await browser.newContext()).newPage();
+  const auditor = await (await browser.newContext()).newPage();
 
-  await test.step('sign in and see only Audits', async () => {
-    await page.goto('/audits');
-    await page.getByRole('link', { name: 'Iniciar sesión' }).click();
-    await page.locator('#username').fill('auditor');
-    await page.locator('#password').fill(auditorPassword);
-    await page.locator('#kc-login').click();
+  await test.step('the head creates it and names the auditor', async () => {
+    await signIn(head, 'jefe', '/audits');
+    await expect(head.getByRole('link', { name: 'Nueva auditoría' })).toBeVisible();
+    await createAudit(head, title, 'Auditor de desarrollo');
 
-    await expect(page).toHaveURL('/audits');
-    const moduleNav = page.getByRole('navigation', { name: 'Módulos' });
-    await expect(moduleNav.getByRole('link')).toHaveText(['Auditorías']);
-  });
-
-  await test.step('create the audit with a title and land on its detail', async () => {
-    await page.getByRole('link', { name: 'Nueva auditoría' }).click();
-    await page.getByLabel('Título').fill(title);
-    const created = page.waitForResponse(
-      (response) =>
-        response.url().endsWith('/api/audits') && response.request().method() === 'POST',
+    await expect(head.getByText('No participas')).toBeVisible();
+    await expect(head.getByRole('list', { name: 'Participantes' })).toContainText(
+      'Auditor de desarrollo',
     );
-    await page.getByRole('button', { name: 'Crear auditoría' }).click();
-    expect((await created).status()).toBe(201);
-
-    await expect(page).toHaveURL(/\/audits\/[0-9a-f-]{36}$/);
-    await expect(page.getByRole('heading', { name: title })).toBeVisible();
-    await expect(page.getByText('Control Interno de Gestión')).toBeVisible();
-    await expect(page.getByRole('definition').filter({ hasText: 'Auditor líder' })).toBeVisible();
   });
 
-  await test.step('go back to the list and find it there', async () => {
-    await page.getByRole('link', { name: '← Auditorías' }).click();
+  await test.step('the auditor leads it and cannot create audits', async () => {
+    await signIn(auditor, 'auditor', '/audits');
+    await expect(moduleNav(auditor).getByRole('link')).toHaveText(['Auditorías']);
+    await expect(auditor.getByRole('link', { name: 'Nueva auditoría' })).toHaveCount(0);
+    await auditor.getByRole('link', { name: new RegExp(title) }).click();
 
-    await expect(page).toHaveURL('/audits');
-    await expect(page.getByRole('link', { name: new RegExp(title) })).toBeVisible();
+    await expect(
+      auditor.getByRole('definition').filter({ hasText: 'Auditor líder' }),
+    ).toBeVisible();
+    await expect(auditor.getByLabel('Cambiar auditor líder')).toHaveCount(0);
+  });
+
+  await test.step('the head takes the lead and the auditor stays in the audit', async () => {
+    await head.getByLabel('Cambiar auditor líder').selectOption('Jefe de desarrollo');
+    await head.getByRole('button', { name: 'Cambiar líder' }).click();
+    await expect(head.getByRole('definition').filter({ hasText: 'Auditor líder' })).toBeVisible();
+
+    await auditor.reload();
+    await expect(
+      auditor.getByRole('definition').filter({ hasText: 'Auditor acompañante' }),
+    ).toBeVisible();
   });
 });

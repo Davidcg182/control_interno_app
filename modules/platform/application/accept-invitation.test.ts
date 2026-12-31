@@ -41,7 +41,7 @@ describe('acceptInvitation', () => {
     expect(user && [user.status, user.invitationExpiresAt]).toEqual(['active', null]);
     const actor = await resolveActor(team.deps, { issuer: testIssuer, subject });
     expect(actor.ok && actor.value.userId).toBe(userId);
-    expect(actor.ok && actor.value.capabilities).toContain('audits:audit:create');
+    expect(actor.ok && actor.value.capabilities).toContain('audits:audit:update');
     expect(team.platform.store.activityEntries.at(-1)).toMatchObject({
       entityId,
       recordedBy: userId,

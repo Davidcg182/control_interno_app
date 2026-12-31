@@ -147,12 +147,96 @@ describe('DrizzleAuditRepository', () => {
     expect(await countRows('audit_participants', audit.id)).toBe(1);
   });
 
-  it('rejects a second lead for the same audit', async () => {
+  const partsOf = async (audit: Audit) =>
+    (await repository.listParticipants(audit.entityId, audit.id))
+      .map((p) => [p.userId, p.role])
+      .sort();
+
+  it('adds no lead when a creation is repeated after the lead changed', async () => {
+    const { audit, userId } = await plantAudit();
+    const next = newId();
+    await repository.assignLead(leadOf(audit, next));
+
+    await repository.create(audit, leadOf(audit, userId));
+
+    expect(await partsOf(audit)).toEqual(
+      [
+        [userId, 'auditor'],
+        [next, 'lead_auditor'],
+      ].sort(),
+    );
+  });
+
+  it('names a new lead, keeps the previous one as auditor and says who it was', async () => {
+    const { audit, userId } = await plantAudit();
+    const next = newId();
+
+    const changed = await repository.assignLead(leadOf(audit, next));
+    const again = await repository.assignLead(leadOf(audit, next));
+
+    expect([changed, again]).toEqual([{ previousLeadUserId: userId }, null]);
+    expect(await partsOf(audit)).toEqual(
+      [
+        [userId, 'auditor'],
+        [next, 'lead_auditor'],
+      ].sort(),
+    );
+  });
+
+  it('promotes someone who already takes part', async () => {
+    const { audit, userId } = await plantAudit();
+    const helper = newId();
+    const { entityId, id: auditId } = audit;
+    await repository.addParticipant({ entityId, auditId, userId: helper, role: 'assistant' });
+
+    await repository.assignLead(leadOf(audit, helper));
+
+    expect(await partsOf(audit)).toEqual(
+      [
+        [userId, 'auditor'],
+        [helper, 'lead_auditor'],
+      ].sort(),
+    );
+  });
+
+  it('leaves exactly one lead after simultaneous changes', async () => {
+    const { audit } = await plantAudit();
+    const candidates = Array.from({ length: 5 }, () => newId());
+
+    await Promise.all(candidates.map((id) => repository.assignLead(leadOf(audit, id))));
+
+    const roles = (await partsOf(audit)).map(([, role]) => role);
+    expect(roles.filter((role) => role === 'lead_auditor')).toHaveLength(1);
+    expect(roles).toHaveLength(6);
+  });
+
+  it('never removes the lead', async () => {
+    const { audit, userId } = await plantAudit();
+
+    expect(await repository.removeParticipant(audit.entityId, audit.id, userId)).toBe(false);
+    expect(await countRows('audit_participants', audit.id)).toBe(1);
+  });
+
+  it('changes no lead from another entity', async () => {
+    const { audit, userId } = await plantAudit();
+
+    const changed = await repository.assignLead({
+      ...leadOf(audit, newId()),
+      entityId: newEntityId(),
+    });
+
+    expect(changed).toBeNull();
+    expect(await partsOf(audit)).toEqual([[userId, 'lead_auditor']]);
+  });
+
+  it('rejects a second lead for the same audit in the database', async () => {
     const { audit } = await plantAudit();
 
-    await expect(repository.create(audit, leadOf(audit, newId()))).rejects.toMatchObject({
-      cause: { code: '23505' },
-    });
+    await expect(
+      withEntityContext(db, audit.entityId, (tx) =>
+        tx.insert(auditParticipants).values(leadOf(audit, newId())),
+      ),
+    ).rejects.toMatchObject({ cause: { code: '23505' } });
     expect(await countRows('audit_participants', audit.id)).toBe(1);
   });
 

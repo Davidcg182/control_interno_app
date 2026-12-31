@@ -3,6 +3,7 @@ import { err, ok } from '@app/kernel/result';
 import type { AuditProps } from '../../domain/audit.ts';
 import type { AuditParticipant } from '../../domain/audit-participant.ts';
 import type { AuditActor } from '../actor.ts';
+import { createAudit } from '../create-audit.ts';
 import type {
   AuditAccessPolicy,
   AuditActivity,
@@ -161,9 +162,22 @@ export function createInMemoryAudits(
       return Promise.resolve(true);
     },
     removeParticipant: (entityId, auditId, userId) => {
-      const found = partOf(entityId, auditId, userId);
+      const part = partOf(entityId, auditId, userId);
+      const found = part?.role === 'lead_auditor' ? undefined : part;
       store.participants = store.participants.filter((p) => p !== found);
       return Promise.resolve(found !== undefined);
+    },
+    assignLead: (lead) => {
+      const { entityId, auditId, userId } = lead;
+      const current = store.participants.find(
+        (p) => p.entityId === entityId && p.auditId === auditId && p.role === 'lead_auditor',
+      );
+      if (!current || current.userId === userId) return Promise.resolve(null);
+      store.participants = store.participants
+        .filter((p) => p !== partOf(entityId, auditId, userId))
+        .map((p) => (p === current ? { ...p, role: 'auditor' as const } : p));
+      store.participants.push(lead);
+      return Promise.resolve({ previousLeadUserId: current.userId });
     },
     findSelection: (entityId, auditId) =>
       Promise.resolve([
@@ -223,13 +237,14 @@ export function createInMemoryAudits(
 const assistantCapabilities = ['audits:access', 'audits:audit:read'];
 export const auditorCapabilities = [
   ...assistantCapabilities,
-  'audits:audit:create',
   'audits:audit:update',
   'audits:participant:assign',
 ];
 const headCapabilities = [
   ...auditorCapabilities,
+  'audits:audit:create',
   'audits:audit:read_all',
+  'audits:audit:update_all',
   'audits:participant:assign_all',
 ];
 
@@ -258,3 +273,18 @@ export const plantAssistant = (audits: InMemoryAudits, options: { entityId?: str
 
 export const plantHead = (audits: InMemoryAudits, options: { entityId?: string } = {}) =>
   plantMember(audits, 'Jefe', headCapabilities, options);
+
+// An audit as it comes to exist: the head creates it and names its lead.
+export async function plantAudit(
+  audits: InMemoryAudits,
+  { head, lead, title = 'Contratación' }: { head: AuditActor; lead: AuditActor; title?: string },
+): Promise<string> {
+  const created = await createAudit(audits, {
+    actor: head,
+    auditId: newId(),
+    title,
+    leadUserId: lead.userId,
+  });
+  if (!created.ok) throw new Error(created.error);
+  return created.value.id;
+}

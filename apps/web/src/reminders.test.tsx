@@ -29,6 +29,7 @@ const audit: AuditDto = {
   role: 'lead_auditor',
   createdAt: '2026-12-02T15:00:00.000Z',
   canManageParticipants: false,
+  canAssignLead: false,
 };
 
 const reminderOf = (overrides: Partial<ReminderDto> = {}): ReminderDto => ({

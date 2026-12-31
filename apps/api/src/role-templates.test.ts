@@ -74,6 +74,20 @@ describe('default roles', () => {
     }
   });
 
+  it('lets only the head of control create audits (F1-01)', () => {
+    expect(capabilitiesOf('Jefe de Control')).toContain('audits:audit:create');
+    for (const name of ['Auditor', 'Auxiliar']) {
+      expect(capabilitiesOf(name)).not.toContain('audits:audit:create');
+    }
+  });
+
+  it('lets only the head of control edit audits they take no part in', () => {
+    expect(capabilitiesOf('Jefe de Control')).toContain('audits:audit:update_all');
+    for (const name of ['Auditor', 'Auxiliar']) {
+      expect(capabilitiesOf(name)).not.toContain('audits:audit:update_all');
+    }
+  });
+
   it('lets an assistant only read', () => {
     expect(capabilitiesOf('Auxiliar')).toEqual(['audits:access', 'audits:audit:read']);
   });

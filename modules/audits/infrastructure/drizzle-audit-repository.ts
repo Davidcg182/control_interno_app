@@ -1,5 +1,5 @@
 import { type Database, withEntityContext } from '@app/database/client';
-import { and, desc, eq, isNotNull, type SQL } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, ne, type SQL } from 'drizzle-orm';
 import type { AuditRepository } from '../application/index.ts';
 import { auditParticipants, auditRegulations, audits } from './audits.schema.ts';
 
@@ -47,17 +47,14 @@ export function createDrizzleAuditRepository(db: Database): AuditRepository {
     create: (audit, lead) =>
       withEntityContext(db, audit.entityId, async (tx) => {
         const { id, entityId, title, type } = audit;
-        await tx.insert(audits).values({ id, entityId, title, type }).onConflictDoNothing();
-        await tx
-          .insert(auditParticipants)
-          .values({ ...lead })
-          .onConflictDoNothing({
-            target: [
-              auditParticipants.entityId,
-              auditParticipants.auditId,
-              auditParticipants.userId,
-            ],
-          });
+        const inserted = await tx
+          .insert(audits)
+          .values({ id, entityId, title, type })
+          .onConflictDoNothing()
+          .returning({ id: audits.id });
+        // A repeat adds no lead: by then someone else may lead the audit.
+        if (inserted.length === 0) return;
+        await tx.insert(auditParticipants).values({ ...lead });
       }),
     findVisible: async (entityId, auditId, userId, includeAll) => {
       const [found] = await withEntityContext(db, entityId, (tx) =>
@@ -97,9 +94,50 @@ export function createDrizzleAuditRepository(db: Database): AuditRepository {
       withEntityContext(db, entityId, async (tx) => {
         const removed = await tx
           .delete(auditParticipants)
-          .where(and(participation(entityId, auditId), eq(auditParticipants.userId, userId)))
+          .where(
+            and(
+              participation(entityId, auditId),
+              eq(auditParticipants.userId, userId),
+              ne(auditParticipants.role, 'lead_auditor'),
+            ),
+          )
           .returning({ userId: auditParticipants.userId });
         return removed.length > 0;
+      }),
+    assignLead: (lead) =>
+      withEntityContext(db, lead.entityId, async (tx) => {
+        const { entityId, auditId, userId } = lead;
+        // Simultaneous changes queue on the audit row, so each one sees the lead left by the last.
+        const locked = await tx
+          .select({ id: audits.id })
+          .from(audits)
+          .where(and(eq(audits.entityId, entityId), eq(audits.id, auditId)))
+          .for('update');
+        if (locked.length === 0) return null;
+        const leads = and(
+          participation(entityId, auditId),
+          eq(auditParticipants.role, 'lead_auditor'),
+        );
+        const [current] = await tx
+          .select({ userId: auditParticipants.userId })
+          .from(auditParticipants)
+          .where(leads);
+        if (!current) throw new Error('Audit without a lead');
+        if (current.userId === userId) return null;
+        // Demote first: the one-lead index is checked row by row.
+        await tx.update(auditParticipants).set({ role: 'auditor' }).where(leads);
+        await tx
+          .insert(auditParticipants)
+          .values({ ...lead })
+          .onConflictDoUpdate({
+            target: [
+              auditParticipants.entityId,
+              auditParticipants.auditId,
+              auditParticipants.userId,
+            ],
+            set: { role: 'lead_auditor' },
+          });
+        return { previousLeadUserId: current.userId };
       }),
     findSelection: (entityId, auditId) =>
       withEntityContext(db, entityId, async (tx) =>

@@ -38,8 +38,9 @@ export async function setAuditRegulations(
   if (!deps.policy.can(actor, 'audits:audit:update')) return err('forbidden');
   const audit = await findVisibleAudit(deps, actor, auditId);
   if (!audit) return err('not_found');
-  // Reading an audit is not taking part in it: an assistant or the head only reads.
-  if (!canEditContent(audit.role)) return err('forbidden');
+  // Reading an audit is not taking part in it; only update_all edits without a part.
+  const editAny = deps.policy.can(actor, 'audits:audit:update_all');
+  if (!canEditContent(audit.role, { editAny })) return err('forbidden');
   const selection = selectRegulations(auditId, input.codes);
   if (!selection.ok) return selection;
   const available = new Set(

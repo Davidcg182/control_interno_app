@@ -49,7 +49,10 @@ async function setup() {
       headers: { cookie: who.cookie, origin: publicOrigin, 'idempotency-key': newId() },
       ...(payload === undefined ? {} : { payload }),
     });
-  const created = await send(lead, 'POST', '/api/audits', { title: 'Contratación' });
+  const created = await send(head, 'POST', '/api/audits', {
+    title: 'Contratación',
+    leadUserId: lead.userId,
+  });
   const auditId = auditSchema.parse(created.json()).id;
   const participants = `/api/audits/${auditId}/participants`;
   const share = (who: { cookie: string }, userId: string) =>
@@ -116,7 +119,7 @@ describe('sharing an audit over HTTP', () => {
     expect(problem(await s.edit(s.aux))).toEqual([403, 'forbidden']);
   });
 
-  it('lets the head read every audit and change participants, but not edit', async () => {
+  it('lets the head read, edit and share every audit without taking part', async () => {
     const s = await setup();
 
     const seen = await s.detail(s.head);
@@ -125,7 +128,7 @@ describe('sharing an audit over HTTP', () => {
     expect([seen.role, seen.canManageParticipants]).toEqual([null, true]);
     expect(listed.audits.map((a) => a.id)).toEqual([s.auditId]);
     expect((await s.share(s.head, s.ana.userId)).statusCode).toBe(204);
-    expect(problem(await s.edit(s.head))).toEqual([403, 'forbidden']);
+    expect((await s.edit(s.head)).statusCode).toBe(200);
   });
 
   it('refuses sharing by who is not the lead, and removing the lead', async () => {

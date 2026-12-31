@@ -45,10 +45,26 @@ async function plantReminder(dueOn: string) {
   if (!user.ok) throw new Error(user.error);
   const actor = await platform.resolveActor({ issuer: 'https://idp.test', subject });
   if (!actor.ok) throw new Error(actor.error);
+  const headSubject = newId();
+  const headRoleId = await platform.roleIdByName({ entityId, name: 'Jefe de Control' });
+  const head = await platform.registerUser({
+    entityId,
+    displayName: 'Jefe',
+    issuer: 'https://idp.test',
+    subject: headSubject,
+    ...(headRoleId === null ? {} : { roleId: headRoleId }),
+  });
+  if (!head.ok) throw new Error(head.error);
+  const headActor = await platform.resolveActor({
+    issuer: 'https://idp.test',
+    subject: headSubject,
+  });
+  if (!headActor.ok) throw new Error(headActor.error);
   const audit = await audits.createAudit({
-    actor: actor.value,
+    actor: headActor.value,
     auditId: newId(),
     title: 'Contratación',
+    leadUserId: user.value.userId,
   });
   if (!audit.ok) throw new Error(audit.error);
   const reminders = composeReminders(db, audits, noMail, () => '2026-12-01');

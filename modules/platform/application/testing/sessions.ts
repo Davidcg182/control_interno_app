@@ -26,6 +26,20 @@ export async function plantActiveUser(
   return { entityId, userId: result.value.userId, subject };
 }
 
+// The head of control of an entity already planted: the only one who creates audits.
+export async function plantHeadUser(platform: InMemoryPlatform, entityId: string, subject: string) {
+  const role = platform.store.roles.find(
+    (r) => r.entityId === entityId && r.name === 'Jefe de Control',
+  );
+  if (!role) throw new Error(`Entity ${entityId} has no head role`);
+  const result = await registerUser(
+    { users: platform.users, roles: platform.roles },
+    { entityId, displayName: subject, issuer: testIssuer, subject, roleId: role.id },
+  );
+  if (!result.ok) throw new Error(result.error);
+  return { entityId, userId: result.value.userId, subject };
+}
+
 export function fakeClock(start = new Date('2026-12-02T08:00:00Z')) {
   let current = start;
   return {

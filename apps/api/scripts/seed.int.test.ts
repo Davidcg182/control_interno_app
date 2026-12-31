@@ -32,8 +32,8 @@ describe('development seed', () => {
       [developmentEntityId],
     );
     expect(rows).toEqual([
-      { name: 'Alcaldía de desarrollo', role: 'Jefe de Control', capabilities: 22 },
-      { name: 'Alcaldía de desarrollo', role: 'Auditor', capabilities: 5 },
+      { name: 'Alcaldía de desarrollo', role: 'Jefe de Control', capabilities: 23 },
+      { name: 'Alcaldía de desarrollo', role: 'Auditor', capabilities: 4 },
       { name: 'Alcaldía de desarrollo', role: 'Auxiliar', capabilities: 2 },
     ]);
   });

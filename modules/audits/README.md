@@ -10,9 +10,9 @@ normas elegidas para ella con su búsqueda de fuentes, y el contrato del redacto
 | Carpeta | Qué hay |
 |---|---|
 | `domain/` | `Audit` (`Audit.create`: título recortado de 3 a 200 caracteres, tipo `internal_control` fijo en el MVP; `auditTypes`), `AuditParticipant` (`lead_auditor`, `auditor` o `assistant`; `leadOf`, `canEditContent`, `canManageParticipants`), `AuditRegulationSelection` (`selectRegulations`: sin repetidos, ordenada, ≤ 50; `sameSelection`) y los tipos de la propuesta de hallazgo (`finding-proposal.ts`: `FindingProposal`, `findingTypes`, `ProposalCitation`) |
-| `application/` | Puertos (`ports.ts`), `AuditActor` y un caso de uso por archivo: `createAudit`, `getAudit`, `listAudits`, `getAuditRegulations`, `setAuditRegulations`, `searchAuditSources`, `listAuditParticipants`, `addAuditParticipant`, `removeAuditParticipant`. `testing/` (publicado como `@app/audits/application/testing`) tiene el falso en memoria (`createInMemoryAudits`, `plantAuditor`, `plantAssistant`, `plantHead`) y los contratos de `AuditActivityLog`, `AuditRegulations` y `AuditTeamDirectory` |
+| `application/` | Puertos (`ports.ts`), `AuditActor` y un caso de uso por archivo: `createAudit`, `assignAuditLead`, `listLeadCandidates`, `getAudit`, `listAudits`, `getAuditRegulations`, `setAuditRegulations`, `searchAuditSources`, `listAuditParticipants`, `addAuditParticipant`, `removeAuditParticipant`. `testing/` (publicado como `@app/audits/application/testing`) tiene el falso en memoria (`createInMemoryAudits`, `plantAuditor`, `plantAssistant`, `plantHead`, `plantAudit`) y los contratos de `AuditActivityLog`, `AuditRegulations` y `AuditTeamDirectory` |
 | `infrastructure/` | `audits.schema.ts` (tablas `audits`, `audit_participants` y `audit_regulations`) y `drizzle-audit-repository.ts` |
-| `contracts/` | `auditsCatalog`, `createAuditRequestSchema`, `setAuditRegulationsRequestSchema`, `auditRegulationsSchema`, `auditParticipantsSchema`, `auditSchema`, `auditListSchema` y sus tipos |
+| `contracts/` | `auditsCatalog`, `createAuditRequestSchema`, `assignAuditLeadRequestSchema`, `leadCandidatesSchema`, `setAuditRegulationsRequestSchema`, `auditRegulationsSchema`, `auditParticipantsSchema`, `auditSchema`, `auditListSchema` y sus tipos |
 
 ## Reglas
 
@@ -27,18 +27,26 @@ normas elegidas para ella con su búsqueda de fuentes, y el contrato del redacto
 - **Visibilidad**: ver y listar devuelven las auditorías en las que el actor participa, o todas las de
   la entidad con `audits:audit:read_all` (`findVisible`, `listVisible`; `role` es `null` donde no
   participa). Una auditoría ajena, de otra entidad o inexistente dan el mismo `not_found`.
-- **Editar** exige la capacidad **y** un papel que edite (líder o acompañante): el asistente y quien
-  solo lee reciben `forbidden`.
+- **Editar** exige `audits:audit:update` **y** un papel que edite (líder o acompañante), o
+  `audits:audit:update_all` (el Jefe), que no pide participar: el asistente y quien solo lee reciben
+  `forbidden`.
 - **Compartir**: agrega y quita el líder (`audits:participant:assign`) o quien tiene
   `audits:participant:assign_all`. El papel sale de lo que la persona puede hacer al agregarla
   (`auditor` o `assistant`); el líder nunca se quita. Los nombres llegan por `AuditTeamDirectory`
   (solo usuarios activos).
-- **Un solo líder** por auditoría: índice único parcial `audit_participants_one_lead_idx`.
-- **Capacidades**: `audits:audit:create`, `audits:audit:read` y `audits:audit:update` (elegir normas),
+- **Crear**: solo quien tiene `audits:audit:create` (hoy, el Jefe), con título y líder obligatorios. No
+  existe la auditoría sin líder. Asignable como líder = usuario activo que puede editar auditorías; todo lo
+  demás responde `lead_not_assignable`, sin decir por qué. Un reintento no vuelve a validar el líder.
+- **Cambiar el líder**: exige `audits:participant:assign_all`; el anterior queda como acompañante. Si la
+  bitácora falla, se restaura el líder anterior (si no, el reintento vería "sin cambios").
+- **Un solo líder** por auditoría: índice único parcial `audit_participants_one_lead_idx`. `assignLead`
+  bloquea la fila de la auditoría para serializar cambios simultáneos, y `removeParticipant` nunca borra al líder.
+- **Capacidades**: `audits:audit:create`, `audits:audit:read`, `audits:audit:update` (elegir normas) y `audits:audit:update_all`,
   además de `audits:audit:read_all`, `audits:participant:assign` y `audits:participant:assign_all`, comprobadas en el caso de uso con `AuditAccessPolicy` (y en la ruta con `requireCapability`).
 - **Idempotente por id**: `createAudit` recibe el id (la API lo toma de la `Idempotency-Key`); crear
   y registrar dos veces con el mismo id deja una auditoría, un participante y una entrada de
-  bitácora. Si la bitácora falla, la excepción sube y el reintento completa lo que faltó.
+  bitácora. Si la bitácora falla, la excepción sube y el reintento completa lo que faltó. La entrada lleva
+  `details.leadUserId`; la de cambio (`audits:audit:lead_changed`), además `previousLeadUserId`.
 - **Bitácora**: `audits:audit:created`, `origin = user`, sujeto `audit` + id; el `id` de la entrada
   es el de la auditoría (un solo evento de creación por auditoría). El título nunca va a la bitácora.
 - **Normas de la auditoría**: solo códigos nacionales vigentes hoy (los demás vuelven en

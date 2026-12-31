@@ -19,9 +19,10 @@ interface EntryRow {
   entity_id: string;
   recorded_by: string;
   origin: 'user';
-  action: 'audits:audit:created';
+  action: AuditActivity['action'];
   subject_id: string;
   correlation_id: string | null;
+  details: Record<string, string> | null;
 }
 
 describeAuditActivityLogContract('platform activity log through the composition root', () => ({
@@ -53,6 +54,7 @@ describeAuditActivityLogContract('platform activity log through the composition 
       action: row.action,
       subject: { type: 'audit', id: row.subject_id },
       ...(row.correlation_id === null ? {} : { correlationId: row.correlation_id }),
+      ...(row.details === null ? {} : { details: row.details }),
     }));
   },
 }));

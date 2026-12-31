@@ -375,7 +375,6 @@ describe('GET /api/me', () => {
       displayName: 'sub-ana',
       capabilities: [
         'audits:access',
-        'audits:audit:create',
         'audits:audit:read',
         'audits:audit:update',
         'audits:participant:assign',

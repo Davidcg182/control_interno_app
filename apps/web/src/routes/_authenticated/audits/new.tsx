@@ -1,9 +1,16 @@
+import type { CreateAuditRequestDto } from '@app/audits/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
-import { type SubmitEvent, useRef, useState } from 'react';
+import { type SubmitEvent, useState } from 'react';
 import { auditQueryOptions, auditsQueryOptions, createAudit } from '@/api/audits';
 import { ApiProblem } from '@/api/client';
 import { useActor } from '@/api/session';
+import { useAttemptKey } from '@/api/use-attempt-key';
+import {
+  isLeadNotAssignable,
+  LeadSelect,
+  leadNotAssignableMessage,
+} from '@/components/lead-select';
 import { NoAccess } from '@/components/no-access';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -13,8 +20,11 @@ import { Label } from '@/components/ui/label';
 export const Route = createFileRoute('/_authenticated/audits/new')({ component: NewAuditPage });
 
 function NewAuditPage() {
-  const { modules } = useActor();
-  if (!modules.includes('audits')) return <NoAccess />;
+  const { modules, capabilities } = useActor();
+  // Hiding the form is not the barrier: the API checks audits:audit:create.
+  if (!modules.includes('audits') || !capabilities.includes('audits:audit:create')) {
+    return <NoAccess />;
+  }
   return (
     <section className="flex max-w-xl flex-col gap-6">
       <h1 className="text-2xl font-semibold">Nueva auditoría</h1>
@@ -27,10 +37,10 @@ function NewAuditForm() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [title, setTitle] = useState('');
-  // A retry of the same title must reuse its key, or a lost response would create a duplicate.
-  const attempt = useRef<{ title: string; key: string } | null>(null);
+  const [leadUserId, setLeadUserId] = useState('');
+  const attempt = useAttemptKey();
   const create = useMutation({
-    mutationFn: (next: { title: string; key: string }) => createAudit(next.title, next.key),
+    mutationFn: (next: CreateAuditRequestDto) => createAudit(next, attempt.keyFor(next)),
     onSuccess: async (audit) => {
       queryClient.setQueryData(auditQueryOptions(audit.id).queryKey, audit);
       // Dropped, not just invalidated: a stale list without the new audit would read as a failure.
@@ -40,8 +50,7 @@ function NewAuditForm() {
   });
 
   const submit = () => {
-    if (attempt.current?.title !== title) attempt.current = { title, key: crypto.randomUUID() };
-    create.mutate(attempt.current);
+    create.mutate({ title, leadUserId });
   };
 
   const onSubmit = (event: SubmitEvent) => {
@@ -61,8 +70,14 @@ function NewAuditForm() {
           }}
         />
       </div>
+      <LeadSelect
+        id="audit-lead"
+        label="Auditor líder"
+        value={leadUserId}
+        onChange={setLeadUserId}
+      />
       {create.isError && <CreateError error={create.error} onRetry={submit} />}
-      <Button type="submit" className="self-start" disabled={create.isPending}>
+      <Button type="submit" className="self-start" disabled={create.isPending || leadUserId === ''}>
         Crear auditoría
       </Button>
     </form>
@@ -74,6 +89,13 @@ function CreateError({ error, onRetry }: { error: Error; onRetry: () => void }) 
     return (
       <Alert variant="destructive">
         <AlertDescription>El título debe tener entre 3 y 200 caracteres.</AlertDescription>
+      </Alert>
+    );
+  }
+  if (isLeadNotAssignable(error)) {
+    return (
+      <Alert variant="destructive">
+        <AlertDescription>{leadNotAssignableMessage}</AlertDescription>
       </Alert>
     );
   }

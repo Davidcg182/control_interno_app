@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { activate, emailTo, moduleNav, signIn, signInActivated } from './support';
+import { activate, createAudit, emailTo, moduleNav, signIn, signInActivated } from './support';
 
 test('the head of control invites a person and revokes the invitation', async ({ page }) => {
   // A new address each run: an email can only be registered once in the platform.
@@ -31,21 +31,19 @@ test('the head of control invites a person and revokes the invitation', async ({
   });
 });
 
-test('an auditor shares an audit with an assistant, who only reads it', async ({ browser }) => {
+test('the lead shares an audit with an assistant, who only reads it', async ({ browser }) => {
   const title = `Compartida e2e ${String(Date.now())}`;
-  const auditor = await (await browser.newContext()).newPage();
+  const lead = await (await browser.newContext()).newPage();
   const assistant = await (await browser.newContext()).newPage();
 
-  await test.step('the auditor creates an audit and adds the assistant', async () => {
-    await signIn(auditor, 'auditor', '/audits/new');
-    await expect(moduleNav(auditor).getByRole('link')).toHaveText(['Auditorías']);
-    await auditor.getByLabel('Título').fill(title);
-    await auditor.getByRole('button', { name: 'Crear auditoría' }).click();
-    await auditor.getByLabel('Agregar participante').selectOption('Auxiliar de desarrollo');
-    await auditor.getByRole('button', { name: 'Agregar' }).click();
+  await test.step('the head creates an audit they lead and adds the assistant', async () => {
+    await signIn(lead, 'jefe', '/audits');
+    await createAudit(lead, title, 'Jefe de desarrollo');
+    await lead.getByLabel('Agregar participante').selectOption('Auxiliar de desarrollo');
+    await lead.getByRole('button', { name: 'Agregar' }).click();
 
     await expect(
-      auditor.getByRole('button', { name: 'Quitar a Auxiliar de desarrollo' }),
+      lead.getByRole('button', { name: 'Quitar a Auxiliar de desarrollo' }),
     ).toBeVisible();
   });
 

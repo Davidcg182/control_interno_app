@@ -9,7 +9,10 @@ import { App, createApp } from '@/app';
 import { server } from '@/test/setup';
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const auditor = ['audits:access', 'audits:audit:create', 'audits:audit:read'];
+const auditor = ['audits:access', 'audits:audit:read'];
+const head = [...auditor, 'audits:audit:create', 'audits:participant:assign_all'];
+const ana = { userId: '00000000-0000-4000-8000-000000000005', displayName: 'Ana Auditora' };
+const luis = { userId: '00000000-0000-4000-8000-000000000004', displayName: 'Luis Pérez' };
 
 const signedInWith = (capabilities: string[], modules = ['audits']) => {
   const actor: ActorDto = {
@@ -29,6 +32,7 @@ const auditOf = (overrides: Partial<AuditDto> = {}): AuditDto => ({
   role: 'lead_auditor',
   createdAt: '2026-12-02T15:00:00.000Z',
   canManageParticipants: false,
+  canAssignLead: false,
   ...overrides,
 });
 
@@ -76,7 +80,23 @@ function createResponds(...responders: (() => Response)[]) {
   return sent;
 }
 
-async function submitTitle(user: ReturnType<typeof userEvent.setup>, title: string) {
+const candidatesRespond = () => {
+  server.use(
+    http.get('/api/audit-lead-candidates', () => HttpResponse.json({ candidates: [ana, luis] })),
+  );
+};
+
+const chooseLead = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+  await screen.findByRole('option', { name });
+  await user.selectOptions(screen.getByLabelText('Auditor líder'), name);
+};
+
+async function submitTitle(
+  user: ReturnType<typeof userEvent.setup>,
+  title: string,
+  lead = ana.displayName,
+) {
+  await chooseLead(user, lead);
   const field = await screen.findByLabelText('Título');
   await user.clear(field);
   await user.type(field, title);
@@ -85,7 +105,7 @@ async function submitTitle(user: ReturnType<typeof userEvent.setup>, title: stri
 
 describe('audits list', () => {
   it('says there are no audits yet and offers a new one to who can create', async () => {
-    signedInWith(auditor);
+    signedInWith(head);
     listResponds([]);
     renderApp('/audits');
 
@@ -96,7 +116,7 @@ describe('audits list', () => {
   });
 
   it('offers no new audit without audits:audit:create', async () => {
-    signedInWith(['audits:access', 'audits:audit:read']);
+    signedInWith(auditor);
     listResponds([]);
     renderApp('/audits');
 
@@ -127,7 +147,8 @@ describe('audits list', () => {
 
 describe('new audit', () => {
   it('never shows the list from before the creation when going back to it', async () => {
-    signedInWith(auditor);
+    signedInWith(head);
+    candidatesRespond();
     const created = auditOf({ title: 'Tesorería' });
     let listed: AuditDto[] = [];
     server.use(
@@ -151,9 +172,10 @@ describe('new audit', () => {
     expect(await screen.findByRole('link', { name: /Tesorería/ })).toBeTruthy();
   });
 
-  it('sends the title as JSON with a UUID Idempotency-Key and opens the created audit', async () => {
-    signedInWith(auditor);
-    const created = auditOf({ title: 'Tesorería' });
+  it('sends title and lead as JSON with a UUID Idempotency-Key and opens the created audit', async () => {
+    signedInWith(head);
+    candidatesRespond();
+    const created = auditOf({ title: 'Tesorería', role: null, canAssignLead: false });
     const sent = createResponds(() => HttpResponse.json(created, { status: 201 }));
     const detailRequests = vi.fn();
     server.use(
@@ -167,7 +189,7 @@ describe('new audit', () => {
     await submitTitle(user, 'Tesorería');
 
     expect(await screen.findByRole('heading', { name: 'Tesorería' })).toBeTruthy();
-    expect(screen.getByText('Auditor líder')).toBeTruthy();
+    expect(screen.getByText('No participas')).toBeTruthy();
     expect(screen.getByText('Control Interno de Gestión')).toBeTruthy();
     expect(router.state.location.pathname).toBe(`/audits/${created.id}`);
     expect(detailRequests).not.toHaveBeenCalled();
@@ -175,13 +197,14 @@ describe('new audit', () => {
       {
         contentType: 'application/json',
         key: expect.stringMatching(uuidPattern) as string,
-        body: { title: 'Tesorería' },
+        body: { title: 'Tesorería', leadUserId: ana.userId },
       },
     ]);
   });
 
   it('retries with the same key after a network failure and uses a new key for a new title', async () => {
-    signedInWith(auditor);
+    signedInWith(head);
+    candidatesRespond();
     const sent = createResponds(
       () => HttpResponse.error(),
       () => HttpResponse.error(),
@@ -204,8 +227,70 @@ describe('new audit', () => {
     expect(sent[2]?.key).not.toBe(sent[0]?.key);
   });
 
-  it('explains the title rule when the API rejects the title', async () => {
+  it('asks for the lead before sending, with nobody chosen beforehand', async () => {
+    signedInWith(head);
+    candidatesRespond();
+    const sent = createResponds(() => HttpResponse.error());
+    const { user } = renderApp('/audits/new');
+    await screen.findByRole('option', { name: ana.displayName });
+
+    await user.type(screen.getByLabelText('Título'), 'Tesorería');
+    await user.click(screen.getByRole('button', { name: 'Crear auditoría' }));
+
+    expect(screen.getByLabelText<HTMLSelectElement>('Auditor líder').value).toBe('');
+    expect(sent).toEqual([]);
+  });
+
+  it('uses a new key when only the lead changes', async () => {
+    signedInWith(head);
+    candidatesRespond();
+    const sent = createResponds(() => HttpResponse.error());
+    const { user } = renderApp('/audits/new');
+
+    await submitTitle(user, 'Tesorería');
+    await screen.findByRole('button', { name: 'Reintentar' });
+    await submitTitle(user, 'Tesorería', luis.displayName);
+    await vi.waitFor(() => {
+      expect(sent).toHaveLength(2);
+    });
+
+    expect(sent[1]?.key).not.toBe(sent[0]?.key);
+  });
+
+  it('says so when the chosen lead cannot lead any more', async () => {
+    signedInWith(head);
+    candidatesRespond();
+    createResponds(() => problem(422, 'lead_not_assignable'));
+    const { user } = renderApp('/audits/new');
+
+    await submitTitle(user, 'Tesorería');
+
+    expect(
+      await screen.findByText('Esa persona ya no puede liderar auditorías. Elige otra.'),
+    ).toBeTruthy();
+  });
+
+  it('says so when the people who can lead cannot be loaded', async () => {
+    signedInWith(head);
+    server.use(http.get('/api/audit-lead-candidates', () => problem(500, 'internal_error')));
+    renderApp('/audits/new');
+
+    expect(
+      await screen.findByText('No se pudo cargar quién puede liderar la auditoría.'),
+    ).toBeTruthy();
+  });
+
+  it('shows no form to who cannot create audits', async () => {
     signedInWith(auditor);
+    renderApp('/audits/new');
+
+    expect(await screen.findByText('Sin acceso')).toBeTruthy();
+    expect(screen.queryByLabelText('Título')).toBeNull();
+  });
+
+  it('explains the title rule when the API rejects the title', async () => {
+    signedInWith(head);
+    candidatesRespond();
     createResponds(() => problem(400, 'validation_failed'));
     const { user } = renderApp('/audits/new');
 
@@ -329,5 +414,80 @@ describe('audit participants', () => {
     renderApp(`/audits/${auditOf().id}`);
 
     expect(await screen.findByText('No participas')).toBeTruthy();
+  });
+});
+
+describe('changing the lead', () => {
+  const lead = { ...ana, role: 'lead_auditor' } as const;
+
+  const detailResponds = (canAssignLead: boolean) => {
+    signedInWith(head);
+    candidatesRespond();
+    server.use(
+      http.get('/api/audits/:auditId', () =>
+        HttpResponse.json(auditOf({ role: null, canAssignLead })),
+      ),
+    );
+  };
+
+  const participantsRespond = (current: () => AuditParticipantsDto['participants']) => {
+    server.use(
+      http.get('/api/audits/:auditId/participants', () =>
+        HttpResponse.json({ participants: current(), canManage: false, candidates: [] }),
+      ),
+    );
+  };
+
+  it('names another lead and shows the new one', async () => {
+    detailResponds(true);
+    let participants: AuditParticipantsDto['participants'] = [lead];
+    participantsRespond(() => participants);
+    const sent: unknown[] = [];
+    server.use(
+      http.put('/api/audits/:auditId/lead', async ({ request }) => {
+        sent.push(await request.json());
+        participants = [
+          { ...ana, role: 'auditor' },
+          { ...luis, role: 'lead_auditor' },
+        ];
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { user } = renderApp(`/audits/${auditOf().id}`);
+
+    const select = await screen.findByLabelText('Cambiar auditor líder');
+    await within(select).findByRole('option', { name: luis.displayName });
+    expect(within(select).queryByRole('option', { name: ana.displayName })).toBeNull();
+    await user.selectOptions(select, luis.displayName);
+    await user.click(screen.getByRole('button', { name: 'Cambiar líder' }));
+
+    const list = screen.getByRole('list', { name: 'Participantes' });
+    expect(await within(list).findByText('Auditor acompañante')).toBeTruthy();
+    expect(sent).toEqual([{ userId: luis.userId }]);
+  });
+
+  it('offers no change to who cannot name the lead', async () => {
+    detailResponds(false);
+    participantsRespond(() => [lead]);
+    renderApp(`/audits/${auditOf().id}`);
+
+    await screen.findByRole('list', { name: 'Participantes' });
+    expect(screen.queryByLabelText('Cambiar auditor líder')).toBeNull();
+  });
+
+  it('says so when the change fails', async () => {
+    detailResponds(true);
+    participantsRespond(() => [lead]);
+    server.use(http.put('/api/audits/:auditId/lead', () => problem(422, 'lead_not_assignable')));
+    const { user } = renderApp(`/audits/${auditOf().id}`);
+
+    const select = await screen.findByLabelText('Cambiar auditor líder');
+    await within(select).findByRole('option', { name: luis.displayName });
+    await user.selectOptions(select, luis.displayName);
+    await user.click(screen.getByRole('button', { name: 'Cambiar líder' }));
+
+    expect(
+      await screen.findByText('Esa persona ya no puede liderar auditorías. Elige otra.'),
+    ).toBeTruthy();
   });
 });

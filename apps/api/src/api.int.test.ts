@@ -74,22 +74,19 @@ afterAll(async () => {
   await owner.end();
 });
 
+async function plantMember(entityId: string, role: string, displayName: string) {
+  const roleId = await platform.roleIdByName({ entityId, name: role });
+  if (!roleId) throw new Error(`${role} role missing`);
+  const subject = newId();
+  const user = await platform.registerUser({ entityId, displayName, issuer, subject, roleId });
+  if (!user.ok) throw new Error(user.error);
+  return { entityId, userId: user.value.userId, subject };
+}
+
 async function plantAuditor(name: string) {
   const entity = await platform.provisionEntity({ name });
   if (!entity.ok) throw new Error(entity.error);
-  const { entityId } = entity.value;
-  const roleId = await platform.roleIdByName({ entityId, name: 'Auditor' });
-  if (!roleId) throw new Error('Auditor role missing');
-  const subject = newId();
-  const user = await platform.registerUser({
-    entityId,
-    displayName: `Auditor de ${name}`,
-    issuer,
-    subject,
-    roleId,
-  });
-  if (!user.ok) throw new Error(user.error);
-  return { entityId, userId: user.value.userId, subject };
+  return plantMember(entity.value.entityId, 'Auditor', `Auditor de ${name}`);
 }
 
 async function plantOperator() {
@@ -156,7 +153,6 @@ describe('API over the real composition root (two municipalities)', () => {
       displayName: 'Auditor de Alcaldía A',
       capabilities: [
         'audits:access',
-        'audits:audit:create',
         'audits:audit:read',
         'audits:audit:update',
         'audits:participant:assign',
@@ -228,41 +224,64 @@ describe('invitations over the real composition root', () => {
 });
 
 describe('audits over the real composition root (two municipalities)', () => {
-  const createAudit = (cookie: string, key: string) =>
+  const createAudit = (cookie: string, key: string, leadUserId: string) =>
     app.inject({
       method: 'POST',
       url: '/api/audits',
       headers: { cookie, origin: publicOrigin, 'idempotency-key': key },
-      payload: { title: 'Auditoría al proceso de contratación' },
+      payload: { title: 'Auditoría al proceso de contratación', leadUserId },
+    });
+
+  const putLead = (cookie: string, auditId: string, userId: string) =>
+    app.inject({
+      method: 'PUT',
+      url: `/api/audits/${auditId}/lead`,
+      headers: { cookie, origin: publicOrigin },
+      payload: { userId },
     });
 
   const rowsOf = async (auditId: string) => {
     const audits = await owner.query('select id from audits where id = $1', [auditId]);
     const participants = await owner.query<{ user_id: string; role: string }>(
-      'select user_id, role from audit_participants where audit_id = $1',
+      'select user_id, role from audit_participants where audit_id = $1 order by role',
       [auditId],
     );
     const entries = await owner.query<{
+      action: string;
       recorded_by: string;
       origin: string;
       correlation_id: string;
+      details: Record<string, string>;
     }>(
-      `select recorded_by, origin, correlation_id from activity_log_entries
-        where action = 'audits:audit:created' and subject_type = 'audit' and subject_id = $1`,
+      `select action, recorded_by, origin, correlation_id, details from activity_log_entries
+        where subject_type = 'audit' and subject_id = $1 order by occurred_at, id`,
       [auditId],
     );
     return { audits: audits.rows.length, participants: participants.rows, entries: entries.rows };
   };
 
-  it('creates once per key, records it, and hides it from another entity', async () => {
+  const setup = async () => {
     const a = await plantAuditor('Alcaldía A');
     const b = await plantAuditor('Alcaldía B');
-    const cookieA = await login(a.subject);
-    const cookieB = await login(b.subject);
+    const headA = await plantMember(a.entityId, 'Jefe de Control', 'Jefe A');
+    const headB = await plantMember(b.entityId, 'Jefe de Control', 'Jefe B');
+    return {
+      a,
+      b,
+      headA,
+      cookieHeadA: await login(headA.subject),
+      cookieHeadB: await login(headB.subject),
+      cookieA: await login(a.subject),
+      cookieB: await login(b.subject),
+    };
+  };
+
+  it('lets the head create once per key and assign, and records who leads', async () => {
+    const { a, headA, cookieHeadA, cookieA } = await setup();
     const key = newId();
 
-    const created = await createAudit(cookieA, key);
-    const retried = await createAudit(cookieA, key);
+    const created = await createAudit(cookieHeadA, key, a.userId);
+    const retried = await createAudit(cookieHeadA, key, a.userId);
 
     expect(created.statusCode).toBe(201);
     const audit = auditSchema.parse(created.json());
@@ -272,25 +291,60 @@ describe('audits over the real composition root (two municipalities)', () => {
       participants: [{ user_id: a.userId, role: 'lead_auditor' }],
       entries: [
         {
-          recorded_by: a.userId,
+          action: 'audits:audit:created',
+          recorded_by: headA.userId,
           origin: 'user',
           correlation_id: created.headers['x-correlation-id'],
+          details: { leadUserId: a.userId },
         },
       ],
     });
+    const listed = await app.inject({
+      method: 'GET',
+      url: '/api/audits',
+      headers: { cookie: cookieA },
+    });
+    expect(auditListSchema.parse(listed.json()).audits.map((x) => [x.id, x.role])).toEqual([
+      [audit.id, 'lead_auditor'],
+    ]);
+
+    expect((await putLead(cookieHeadA, audit.id, headA.userId)).statusCode).toBe(204);
+    const changed = await rowsOf(audit.id);
+    expect(changed.participants).toEqual([
+      { user_id: headA.userId, role: 'lead_auditor' },
+      { user_id: a.userId, role: 'auditor' },
+    ]);
+    expect(changed.entries.at(-1)).toMatchObject({
+      action: 'audits:audit:lead_changed',
+      details: { previousLeadUserId: a.userId, leadUserId: headA.userId },
+    });
+  });
+
+  it('hides the audit from another entity and refuses its users as lead', async () => {
+    const { a, b, cookieHeadA, cookieHeadB } = await setup();
+    const audit = auditSchema.parse((await createAudit(cookieHeadA, newId(), a.userId)).json());
 
     const fromB = await app.inject({
       method: 'GET',
       url: `/api/audits/${audit.id}`,
-      headers: { cookie: cookieB },
+      headers: { cookie: cookieHeadB },
     });
     const listB = await app.inject({
       method: 'GET',
       url: '/api/audits',
-      headers: { cookie: cookieB },
+      headers: { cookie: cookieHeadB },
     });
     expect(fromB.statusCode).toBe(404);
     expect(fromB.json()).toMatchObject({ code: 'not_found' });
     expect(auditListSchema.parse(listB.json())).toEqual({ audits: [] });
+    expect((await putLead(cookieHeadB, audit.id, b.userId)).statusCode).toBe(404);
+    expect((await putLead(cookieHeadA, audit.id, b.userId)).json()).toMatchObject({
+      status: 422,
+      code: 'lead_not_assignable',
+    });
+    expect((await createAudit(cookieHeadA, newId(), b.userId)).statusCode).toBe(422);
+    expect((await rowsOf(audit.id)).participants).toEqual([
+      { user_id: a.userId, role: 'lead_auditor' },
+    ]);
   });
 });

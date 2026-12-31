@@ -1,5 +1,6 @@
 import {
   addAuditParticipant,
+  assignAuditLead,
   type AuditActivityLog,
   type AuditRegulations,
   type AuditTeamDirectory,
@@ -8,6 +9,7 @@ import {
   getAuditRegulations,
   listAuditParticipants,
   listAudits,
+  listLeadCandidates,
   removeAuditParticipant,
   searchAuditSources,
   setAuditRegulations,
@@ -151,13 +153,14 @@ export const moduleCatalogs = [platformCatalog, auditsCatalog, operatorCatalog, 
 const assistantCapabilities = ['audits:access', 'audits:audit:read'];
 const auditorCapabilities = [
   ...assistantCapabilities,
-  'audits:audit:create',
   'audits:audit:update',
   'audits:participant:assign',
 ];
 const headOfControlCapabilities = [
   ...auditorCapabilities,
+  'audits:audit:create',
   'audits:audit:read_all',
+  'audits:audit:update_all',
   'audits:participant:assign_all',
   ...platformCatalog.capabilities,
   'regulations:access',
@@ -371,6 +374,9 @@ export function composeAudits(db: Database, platform: Platform, regulations: Aud
     createAudit: (input: InputOf<typeof createAudit>) => createAudit(deps, input),
     getAudit: (input: InputOf<typeof getAudit>) => getAudit(deps, input),
     listAudits: (input: InputOf<typeof listAudits>) => listAudits(deps, input),
+    assignAuditLead: (input: InputOf<typeof assignAuditLead>) => assignAuditLead(deps, input),
+    listLeadCandidates: (input: InputOf<typeof listLeadCandidates>) =>
+      listLeadCandidates(deps, input),
     listAuditParticipants: (input: InputOf<typeof listAuditParticipants>) =>
       listAuditParticipants(deps, input),
     addAuditParticipant: (input: InputOf<typeof addAuditParticipant>) =>

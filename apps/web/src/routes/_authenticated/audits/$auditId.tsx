@@ -44,7 +44,7 @@ function AuditDetail({ auditId }: { auditId: string }) {
       </Alert>
     );
   }
-  const { title, type, role, createdAt } = audit.data;
+  const { title, type, role, createdAt, canAssignLead } = audit.data;
   return (
     <article className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">{title}</h1>
@@ -57,7 +57,7 @@ function AuditDetail({ auditId }: { auditId: string }) {
         <dd>{formatAuditDate(createdAt)}</dd>
       </dl>
       <ReminderDialog subject={{ subjectType: 'audit', subjectId: auditId }} />
-      <AuditParticipants auditId={auditId} />
+      <AuditParticipants auditId={auditId} canAssignLead={canAssignLead} />
     </article>
   );
 }

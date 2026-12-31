@@ -23,6 +23,7 @@ export const auditsCatalog = {
     'audits:audit:create',
     'audits:audit:read',
     'audits:audit:update',
+    'audits:audit:update_all',
     'audits:audit:read_all',
     'audits:participant:assign',
     'audits:participant:assign_all',
@@ -86,12 +87,7 @@ export const assistantTemplate: RoleTemplate = {
 
 export const auditorTemplate: RoleTemplate = {
   name: 'Auditor',
-  capabilities: [
-    ...assistantCapabilities,
-    'audits:audit:create',
-    'audits:audit:update',
-    'audits:participant:assign',
-  ],
+  capabilities: [...assistantCapabilities, 'audits:audit:update', 'audits:participant:assign'],
 };
 
 export const headTemplate: RoleTemplate = {

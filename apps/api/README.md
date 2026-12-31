@@ -51,15 +51,17 @@ El orden importa: el 404 de `problem-details` usa el limitador que registra `sec
 
 | Ruta | Capacidad | Respuestas |
 |---|---|---|
-| `POST /api/audits` (`{ title }`, cabecera `Idempotency-Key`) | `audits:audit:create` | 201 `AuditDto`; el reintento con la misma clave y cuerpo devuelve la misma auditoría; 422 `idempotency_key_reused`; 400 `validation_failed` (clave ausente o no UUID, título fuera de 3 a 200) |
+| `POST /api/audits` (`{ title, leadUserId }`, cabecera `Idempotency-Key`) | `audits:audit:create` (solo el Jefe) | 201 `AuditDto`; el reintento con la misma clave y cuerpo devuelve la misma auditoría; 422 `lead_not_assignable` o `idempotency_key_reused`; 400 `validation_failed` (clave ausente o no UUID, título fuera de 3 a 200, sin líder) |
+| `PUT /api/audits/:auditId/lead` (`{ userId }`) | `audits:participant:assign_all` | 204 (repetirlo no cambia nada); el anterior queda como acompañante; 403; 404; 422 `lead_not_assignable` |
+| `GET /api/audit-lead-candidates` | `audits:audit:read`, y `audits:audit:create` o `audits:participant:assign_all` | 200 `{ candidates: [{ userId, displayName }] }`: usuarios activos que pueden editar auditorías |
 | `GET /api/audits` | `audits:audit:read` | 200 `{ audits: AuditDto[] }`: las 200 más recientes en las que el actor participa (con `audits:audit:read_all`, todas las de la entidad) |
 | `GET /api/audits/:auditId` | `audits:audit:read` | 200 `AuditDto`; 404 `not_found` si no existe, es de otra entidad o el actor no la ve (sin distinguir) |
 | `GET /api/audits/:auditId/participants` | `audits:audit:read` | 200 `{ participants, canManage, candidates }` (candidatos solo para quien puede compartir); 404 como arriba |
 | `PUT` y `DELETE /api/audits/:auditId/participants/:userId` | `audits:audit:read` y ser el líder, o `audits:participant:assign_all` | 204 (repetirlo no falla); 403; 404 (auditoría o persona); 409 `lead_cannot_be_removed` |
 | `GET /api/audits/:auditId/regulations` | `audits:audit:read` | 200 `{ selected: string[], available: [{ code, title }] }`: las normas nacionales elegidas y las vigentes hoy; 404 como arriba |
-| `PUT /api/audits/:auditId/regulations` (`{ codes }`, ≤ 50, sin repetir) | `audits:audit:update` y participar como líder o acompañante | 200 como el `GET`; 400 `unknown_regulation_codes` con la extensión `codes` (los rechazados: no existen o no están vigentes); 400 `validation_failed`; 403; 404 como arriba |
+| `PUT /api/audits/:auditId/regulations` (`{ codes }`, ≤ 50, sin repetir) | `audits:audit:update` y participar como líder o acompañante, o `audits:audit:update_all` | 200 como el `GET`; 400 `unknown_regulation_codes` con la extensión `codes` (los rechazados: no existen o no están vigentes); 400 `validation_failed`; 403; 404 como arriba |
 
-La creación queda en la bitácora (`audits:audit:created`) con el `correlationId` de la solicitud; la
+La creación queda en la bitácora (`audits:audit:created`, con el líder en `details`) con el `correlationId` de la solicitud; el cambio de líder, como `audits:audit:lead_changed`; la
 elección de normas, como `audits:audit:regulations_updated`, solo si cambió (repetir el mismo `PUT` no
 escribe). La búsqueda de una auditoría (`searchAuditSources`) usa solo las normas elegidas y los documentos
 de su entidad; aún no tiene ruta (la usa el redactor de hallazgos en la Fase 1).

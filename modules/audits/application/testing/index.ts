@@ -15,6 +15,7 @@ export {
   type InMemoryAudits,
   inMemoryRegulationsFixture,
   plantAssistant,
+  plantAudit,
   plantAuditor,
   plantHead,
 } from './in-memory-audits.ts';

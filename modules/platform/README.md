@@ -131,6 +131,8 @@ porqué: `docs/diseno/005-F0-04-bitacora-solo-escritura.md`.
   `origin` es a quién se atribuye el contenido: `user`, `ai` o `auditee`.
 - **`subject`** (opcional): `{ type, id }` del objeto de la acción; `correlationId` (opcional) une la
   entrada con los logs de la solicitud. Nunca nombres, correos, IP ni contenido.
+- **`details`** (opcional): pares clave → valor donde cada valor es un UUID (quién quedó como líder,
+  quién estaba antes). La regla del UUID impide que entren nombres o texto libre.
 - **`occurredAt`** lo fija la base; la aplicación no lo envía.
 - **Idempotente por `id`**: el llamador genera el `id` (`newId()`); registrar el mismo `id` dos veces
   deja una entrada. Una entrada mal formada lanza `TypeError` (es un error de programación).
@@ -138,7 +140,7 @@ porqué: `docs/diseno/005-F0-04-bitacora-solo-escritura.md`.
   la bitácora falla, la solicitud falla, y el reintento con el mismo `id` completa lo que faltó.
 
 Hoy registran `startSession` (`platform:session:started`), `endSession` (`platform:session:ended`) y,
-desde `audits`, `createAudit` (`audits:audit:created`). Otro módulo no importa `platform`: declara su
+desde `audits`, `createAudit` (`audits:audit:created`) y `assignAuditLead` (`audits:audit:lead_changed`). Otro módulo no importa `platform`: declara su
 propio puerto (`AuditActivityLog`) y la raíz de composición lo conecta a `recordActivity` de
 `composePlatform` (`auditActivityLogOf`), con su prueba de contrato del lado del consumidor.
 

@@ -32,7 +32,8 @@ export async function removeAuditParticipant(
     return members.some((m) => m.userId === userId) ? ok(undefined) : err('not_found');
   }
   if (participant.role === 'lead_auditor') return err('lead_cannot_be_removed');
-  await deps.audits.removeParticipant(entityId, auditId, userId);
+  // Nothing removed: they left or became the lead meanwhile, so there is nothing to record.
+  if (!(await deps.audits.removeParticipant(entityId, auditId, userId))) return ok(undefined);
   await deps.activityLog.record({
     id: newId(),
     entityId,

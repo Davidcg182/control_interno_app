@@ -3,6 +3,8 @@ import {
   auditListSchema,
   auditParticipantsSchema,
   auditSchema,
+  type CreateAuditRequestDto,
+  leadCandidatesSchema,
 } from '@app/audits/contracts';
 import { idempotencyKeyHeader } from '@app/platform/contracts';
 import { queryOptions } from '@tanstack/react-query';
@@ -25,10 +27,24 @@ export const auditQueryOptions = (auditId: string) =>
     refetchOnWindowFocus: false,
   });
 
-export const createAudit = (title: string, idempotencyKey: string): Promise<AuditDto> =>
+export const createAudit = (
+  body: CreateAuditRequestDto,
+  idempotencyKey: string,
+): Promise<AuditDto> =>
   postJson('/api/audits', auditSchema, {
-    body: { title },
+    body,
     headers: { [idempotencyKeyHeader]: idempotencyKey },
+  });
+
+export const leadCandidatesQueryOptions = queryOptions({
+  queryKey: ['audit-lead-candidates'],
+  queryFn: () => getJson('/api/audit-lead-candidates', leadCandidatesSchema),
+  refetchOnWindowFocus: false,
+});
+
+export const assignLead = (auditId: string, userId: string) =>
+  putJson(`/api/audits/${encodeURIComponent(auditId)}/lead`, z.undefined(), {
+    body: { userId },
   });
 
 export const auditParticipantsQueryOptions = (auditId: string) =>

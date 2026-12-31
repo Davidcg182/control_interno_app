@@ -32,29 +32,40 @@ async function newEntity() {
   return entity.value.entityId;
 }
 
-async function plantAuditor(entityId?: string): Promise<Actor> {
-  const inEntity = entityId ?? (await newEntity());
+async function plantMember(entityId: string, role: string): Promise<Actor> {
+  const roleId = await platform.roleIdByName({ entityId, name: role });
+  if (!roleId) throw new Error(`${role} role missing`);
   const user = await platform.registerUser({
-    entityId: inEntity,
-    displayName: 'Ana',
+    entityId,
+    displayName: role,
     issuer: 'https://idp.test/realms/control-interno',
     subject: newId(),
+    roleId,
   });
   if (!user.ok) throw new Error(user.error);
   return {
-    entityId: inEntity,
+    entityId,
     userId: user.value.userId,
-    capabilities: defaultRoles.find((role) => role.name === 'Auditor')?.capabilities ?? [],
-    displayName: 'Auditor',
+    capabilities: defaultRoles.find((template) => template.name === role)?.capabilities ?? [],
+    displayName: role,
     modules: ['audits'],
   };
 }
+
+const plantAuditor = async (entityId?: string) =>
+  plantMember(entityId ?? (await newEntity()), 'Auditor');
 
 describeReminderSubjectsContract('audits through the composition root', () => ({
   subjects: reminderSubjectsOf(audits),
   plantAuditor,
   plantAudit: async (lead, title) => {
-    const created = await audits.createAudit({ actor: lead, auditId: newId(), title });
+    const head = await plantMember(lead.entityId, 'Jefe de Control');
+    const created = await audits.createAudit({
+      actor: head,
+      auditId: newId(),
+      title,
+      leadUserId: lead.userId,
+    });
     if (!created.ok) throw new Error(created.error);
     return { type: 'audit', id: created.value.id };
   },

@@ -7,7 +7,7 @@ export {
   plantEntity,
 } from './in-memory-platform.ts';
 export { createFormTemplateFixture, designTags } from './form-template-fixture.ts';
-export { fakeClock, hashOf, plantActiveUser, testIssuer } from './sessions.ts';
+export { fakeClock, hashOf, plantActiveUser, plantHeadUser, testIssuer } from './sessions.ts';
 export {
   createInMemoryFormTemplates,
   type InMemoryFormTemplates,

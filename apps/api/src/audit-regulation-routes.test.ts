@@ -5,6 +5,7 @@ import {
   createInMemoryPlatform,
   fakeClock,
   plantActiveUser,
+  plantHeadUser,
   testCatalogs,
   testIssuer,
 } from '@app/platform/application/testing';
@@ -40,11 +41,16 @@ async function setup() {
   };
   const ana = await plantActiveUser(platform, 'A', 'sub-ana');
   const cookie = await signIn('sub-ana');
+  await plantHeadUser(platform, ana.entityId, 'sub-jefe');
   const created = await app.inject({
     method: 'POST',
     url: '/api/audits',
-    headers: { origin: publicOrigin, cookie, 'idempotency-key': newId() },
-    payload: { title: 'Auditoría al proceso de contratación' },
+    headers: {
+      origin: publicOrigin,
+      cookie: await signIn('sub-jefe'),
+      'idempotency-key': newId(),
+    },
+    payload: { title: 'Auditoría al proceso de contratación', leadUserId: ana.userId },
   });
   const auditId = created.json<{ id: string }>().id;
   return { app, platform, auditStore, signIn, ana, cookie, auditId };

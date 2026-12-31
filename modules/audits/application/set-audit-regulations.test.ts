@@ -1,21 +1,20 @@
-import { newId } from '@app/kernel/id';
 import { describe, expect, it } from 'vitest';
-import { createAudit } from './create-audit.ts';
 import { setAuditRegulations } from './set-audit-regulations.ts';
-import { createInMemoryAudits, plantAuditor } from './testing/in-memory-audits.ts';
+import {
+  createInMemoryAudits,
+  plantAudit,
+  plantAuditor,
+  plantHead,
+} from './testing/in-memory-audits.ts';
 
 describe('setAuditRegulations', () => {
   const setup = async () => {
     const audits = createInMemoryAudits();
     const ana = plantAuditor(audits);
-    const created = await createAudit(audits, {
-      actor: ana,
-      auditId: newId(),
-      title: 'Contratación',
-    });
-    if (!created.ok) throw new Error(created.error);
+    const head = plantHead(audits, { entityId: ana.entityId });
+    const auditId = await plantAudit(audits, { head, lead: ana });
     audits.store.activityEntries.length = 0;
-    return { audits, ana, auditId: created.value.id };
+    return { audits, ana, auditId };
   };
 
   it('saves the chosen national norms, sorted and without repeats, and records it (CA7)', async () => {
@@ -87,6 +86,34 @@ describe('setAuditRegulations', () => {
     expect(await setAuditRegulations(audits, { actor: ana, auditId, codes })).toEqual({
       ok: false,
       error: 'too_many_codes',
+    });
+  });
+
+  it('lets the head choose the norms of an audit they take no part in', async () => {
+    const { audits, ana, auditId } = await setup();
+    const head = plantHead(audits, { entityId: ana.entityId });
+
+    const result = await setAuditRegulations(audits, {
+      actor: head,
+      auditId,
+      codes: ['LEY-87-1993'],
+    });
+
+    expect(result.ok).toBe(true);
+    expect(audits.store.activityEntries.map((e) => e.recordedBy)).toEqual([head.userId]);
+  });
+
+  it('keeps who only reads every audit from editing it', async () => {
+    const { audits, ana, auditId } = await setup();
+    const head = plantHead(audits, { entityId: ana.entityId });
+    const reader = {
+      ...head,
+      capabilities: head.capabilities.filter((c) => c !== 'audits:audit:update_all'),
+    };
+
+    expect(await setAuditRegulations(audits, { actor: reader, auditId, codes: [] })).toEqual({
+      ok: false,
+      error: 'forbidden',
     });
   });
 

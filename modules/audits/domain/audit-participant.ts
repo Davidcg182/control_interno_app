@@ -18,8 +18,10 @@ export const leadOf = (audit: Audit, userId: string): AuditParticipant => ({
 });
 
 // A null role is someone who reads the audit without taking part in it.
-export const canEditContent = (role: AuditParticipantRole | null): boolean =>
-  role === 'lead_auditor' || role === 'auditor';
+export const canEditContent = (
+  role: AuditParticipantRole | null,
+  granted: { editAny: boolean },
+): boolean => granted.editAny || role === 'lead_auditor' || role === 'auditor';
 
 // Only the lead shares their audit; who may manage every audit needs no part in it.
 export const canManageParticipants = (

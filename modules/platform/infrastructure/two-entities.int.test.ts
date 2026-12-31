@@ -110,7 +110,6 @@ describe('two municipalities (beta case)', () => {
           displayName: expect.stringContaining('Auditor de') as string,
           capabilities: [
             'audits:access',
-            'audits:audit:create',
             'audits:audit:read',
             'audits:audit:update',
             'audits:participant:assign',
