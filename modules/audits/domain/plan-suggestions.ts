@@ -63,6 +63,18 @@ const minQuoteLength = 20;
 
 const squash = (text: string) => text.normalize('NFC').replace(/\s+/g, ' ').trim();
 
+// Without notes of the publisher (even one cut by the quote), punctuation or the o of 4o.
+const wordsOf = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/<[^<>]*>?/g, ' ')
+    .replace(/(\d)[oº°](?!\p{L})/gu, '$1')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+
+// The title says what the article is about, not what it demands.
+const isOnlyTitle = (quote: string, heading: string) => wordsOf(heading).includes(wordsOf(quote));
+
 export interface ReviewedDraft {
   readonly suggestions: readonly PlanSuggestion[];
   readonly discarded: number;
@@ -101,6 +113,7 @@ export function reviewDraft(
       text !== '' &&
       quote.length >= minQuoteLength &&
       squash(passage.text).includes(quote) &&
+      !isOnlyTitle(quote, passage.heading) &&
       [...normsIn(text)].every((norm) => norms.has(norm)) &&
       figuresAreIn(text, [...source, ...auditedYears]);
     if (!believed) return null;

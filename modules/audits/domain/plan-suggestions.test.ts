@@ -94,6 +94,40 @@ describe('reviewDraft: criteria', () => {
     expect(suggestions).toMatchObject([{ citation: { leadIn } }]);
   });
 
+  const titled = {
+    heading: 'Decreto 1083 de 2015 — Artículo 2.2.5.1.5. Procedimiento para la verificación',
+    text: 'ARTÍCULO 2.2.5.1.5 PROCEDIMIENTO PARA LA VERIFICACIÓN. <Artículo modificado por el Decreto 648 de 2017> Corresponde al jefe de personal verificar los requisitos:',
+  };
+  const first = 'ARTÍCULO 4o. ELEMENTOS PARA EL SISTEMA.';
+
+  it.each([
+    ['the title', 'PROCEDIMIENTO PARA LA VERIFICACIÓN.', titled],
+    ['the title with its article', 'ARTÍCULO 2.2.5.1.5 PROCEDIMIENTO PARA LA VERIFICACIÓN', titled],
+    [
+      'the title and a cut note of the publisher',
+      'PROCEDIMIENTO PARA LA VERIFICACIÓN. <Artículo modificado por',
+      titled,
+    ],
+    [
+      'the title of an ordinal article',
+      first,
+      { heading: 'Ley 87 — Artículo 4. Elementos para el sistema', text: `${first} La entidad.` },
+    ],
+  ])('drops one that quotes only %s', (_case, quote, given) => {
+    const { suggestions, discarded } = review({ criteria: [criterion({ quote })] }, [law87], given);
+
+    expect([suggestions, discarded]).toEqual([[], 1]);
+  });
+
+  it.each(['Corresponde al jefe de personal', titled.text])(
+    'keeps one that quotes more than the title: %s',
+    (quote) => {
+      const criteria = [criterion({ quote, text: 'Se verificará.' })];
+
+      expect(review({ criteria }, [law87], titled).suggestions).toHaveLength(1);
+    },
+  );
+
   it('does not take a quote from the lead-in', () => {
     const quote = 'el jefe de la oficina deberá';
     const { suggestions, discarded } = review({ criteria: [criterion({ quote })] }, [law87], {

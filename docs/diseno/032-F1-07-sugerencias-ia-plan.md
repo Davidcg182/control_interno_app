@@ -32,6 +32,7 @@ límites), en el navegador y en la base con el rol de aplicación. La vara de ca
 | Un criterio puede nombrar un año que esté en el plan; otra cifra del plan, no | Es el periodo auditado; un «30» podría pasar por exigencia de la norma | Usuario |
 | Un numeral o literal llega al modelo y a la tarjeta con la introducción de su lista (`leadIn`), resuelta al buscar | La obligación suele estar ahí y no en el numeral: la cita sola no la demostraba. Volver a partir las normas obligaba a recalcular vectores y a calibrar de nuevo la búsqueda | Usuario |
 | Introducción = texto superior más cercano, si termina en «:» o abre el artículo | El art. 4 de la Ley 87 la termina en punto; un párrafo en medio de una lista no la introduce. Cubre 1.022 de 1.046 | Claude |
+| Se descarta el criterio cuya cita es solo el título del artículo | El título dice de qué trata, no qué exige. Con las respuestas guardadas descarta 1 de 12, bajo el límite de 20 % | Usuario |
 | SDK de cada proveedor, sin LangChain | Es una llamada sin herramientas, memoria ni pausas | Claude |
 
 ## Alternativas descartadas
@@ -77,6 +78,6 @@ Del 31/12/2026, entre las 20:45 y las 21:05, con `gemini-4-hydrogen` en la capa 
 - El respaldo usa Hydrogen, que no ha pasado la vara: sus sugerencias pasan por el mismo validador, pero la redacción no está medida.
 - El saldo vacío y el tope propio se reconocen por el texto del mensaje de Anthropic, porque no traen código. Si cambia, la app lo
   tratará como falla pasajera y no ofrecerá el respaldo.
-- Una cita puede ser solo el título del artículo (pasó con el 2.2.5.1.5): es literal, pero no demuestra el requisito. El validador no lo distingue.
 - La vara se midió con una corrida por caso: no dice cuánto varía de una a otra.
-- El límite por minuto se cuenta por IP: una oficina detrás de la misma red lo comparte.
+- Los límites se cuentan por IP (300 por minuto en general, 5 para pedir sugerencias): una oficina detrás de la misma red los
+  comparte. Se dejan así; se revisa si aparecen 429 en uso normal.
