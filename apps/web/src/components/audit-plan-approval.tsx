@@ -1,8 +1,12 @@
 import type { AuditPlanDto } from '@app/audits/contracts';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { hashKey, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useId, useState } from 'react';
-import { auditPlanFormQueryOptions } from '@/api/audits';
+import {
+  auditPlanFormQueryOptions,
+  auditPlanQueryOptions,
+  planSuggestionsQueryOptions,
+} from '@/api/audits';
 import { ApprovePlanDialog } from '@/components/approve-plan-dialog';
 import { AuditPlanProblem } from '@/components/audit-plan-problem';
 import { ApprovedPlan, PreviousPlanVersions } from '@/components/audit-plan-versions';
@@ -24,7 +28,20 @@ export function AuditPlanApproval({ auditId, title, plan, unsaved }: AuditPlanAp
   const queryClient = useQueryClient();
   // Here and not in the dialogs: reading the plan again closes them, and this has to stay.
   const [refusal, setRefusal] = useState<Error | null>(null);
-  const readAgain = () => queryClient.invalidateQueries({ queryKey: ['audits', auditId] });
+  // The plan first: once it is approved, the API refuses to read its suggestions.
+  const readAgain = async () => {
+    const { queryKey: planKey } = auditPlanQueryOptions(auditId);
+    const { queryKey: suggestionsKey } = planSuggestionsQueryOptions(auditId);
+    await queryClient.invalidateQueries({ queryKey: planKey, exact: true });
+    const skipped = [
+      hashKey(planKey),
+      ...(queryClient.getQueryData(planKey)?.canEdit ? [] : [hashKey(suggestionsKey)]),
+    ];
+    await queryClient.invalidateQueries({
+      queryKey: ['audits', auditId],
+      predicate: ({ queryHash }) => !skipped.includes(queryHash),
+    });
+  };
   const shared = {
     auditId,
     plan,

@@ -298,6 +298,38 @@ describe('approving', () => {
     });
   });
 
+  it.each([
+    ['approved here', []],
+    ['approved by somebody else', [() => problem(409, 'plan_approved')]],
+  ])('does not ask for the suggestions of a plan %s', async (_case, respond) => {
+    const { api, reads, user } = open();
+    const suggestionReads = vi.fn();
+    server.use(
+      http.get(`${planPath}/suggestions`, () => {
+        suggestionReads();
+        return api.plan.approval
+          ? problem(409, 'plan_approved')
+          : HttpResponse.json({ suggestions: [], uncoveredCodes: [], discarded: 0 });
+      }),
+    );
+    approvingResponds(
+      api,
+      respond.map((refuse) => () => {
+        api.plan = approvedPlan();
+        return refuse();
+      }),
+    );
+    await user.click(await approveButton());
+    const normsBefore = reads.norms.mock.calls.length;
+    await user.click(dialog().getByRole('button', { name: 'Aprobar y bloquear' }));
+
+    await screen.findByText(/Versión 1, aprobada por Ana Prueba/);
+    await vi.waitFor(() => {
+      expect(reads.norms.mock.calls.length).toBeGreaterThan(normsBefore);
+    });
+    expect(suggestionReads).toHaveBeenCalledOnce();
+  });
+
   it('sends the points in the units of the box, and shows the approved plan (CA3, CA5)', async () => {
     const { api, reads, user } = open();
     const sent = approvingResponds(api);
