@@ -31,7 +31,12 @@ export function describeAuditRegulationsContract(
 
       const available = await regulations.listAvailable({ asOf: fixture.asOf });
 
-      expect(available).toEqual(expect.arrayContaining([fixture.chosen, fixture.notChosen]));
+      for (const norm of [fixture.chosen, fixture.notChosen]) {
+        expect(available).toContainEqual({
+          ...norm,
+          versionId: expect.stringMatching(/\S/) as unknown,
+        });
+      }
       expect(available.map((r) => r.code)).toEqual(available.map((r) => r.code).sort());
       expect(available.map((r) => r.code)).not.toContain(fixture.entityDocumentCode);
     });
@@ -124,6 +129,14 @@ export function describeAuditRegulationsContract(
       };
 
       const both = await passagesOf([chosen.code, notChosen.code]);
+      // The version in force is the one that is read.
+      const inForce = new Map(
+        (await regulations.listAvailable({ asOf })).map((r) => [r.code, r.versionId]),
+      );
+      expect(both.map((p) => p.versionId)).toEqual([
+        inForce.get(chosen.code),
+        inForce.get(notChosen.code),
+      ]);
       expect(both.map((p) => p.documentCode)).toEqual([chosen.code, notChosen.code]);
       for (const passage of both) {
         expect(passage).toEqual({

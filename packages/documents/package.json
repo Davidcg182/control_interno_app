@@ -8,6 +8,7 @@
     "./docx-renderer": "./src/docx-renderer.ts",
     "./gotenberg": "./src/gotenberg-pdf-converter.ts",
     "./pdf-layout-reader": "./src/pdf-layout-reader.ts",
+    "./stroke-image": "./src/stroke-image.ts",
     "./testing": "./test/make-docx.ts",
     "./testing/pdf": "./test/make-pdf.ts"
   },

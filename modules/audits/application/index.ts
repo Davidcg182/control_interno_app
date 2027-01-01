@@ -22,6 +22,13 @@ export {
   reopenStep,
 } from '../domain/audit-steps.ts';
 export {
+  type DrawnSignature,
+  type PlanSigner,
+  planSigners,
+  signatureCanvas,
+} from '../domain/drawn-signature.ts';
+export { reasonLimits } from '../domain/plan-approval.ts';
+export {
   type FindingProposal,
   type FindingProposalOutcome,
   findingProposalOutcomes,
@@ -52,8 +59,16 @@ export { createAudit, type CreateAuditInput } from './create-audit.ts';
 export { assignAuditLead } from './assign-audit-lead.ts';
 export { type LeadCandidate, listLeadCandidates } from './list-lead-candidates.ts';
 export { getAudit } from './get-audit.ts';
+export {
+  approveAuditPlan,
+  type ApproveAuditPlanInput,
+  type ApproveAuditPlanResult,
+} from './approve-audit-plan.ts';
+export { addSignedPlanDocument, maxSignedDocumentBytes } from './add-signed-plan-document.ts';
+export { startPlanVersion } from './start-plan-version.ts';
+export { downloadPlanDocument } from './download-plan-document.ts';
 export { downloadAuditPlan, type DownloadAuditPlanInput } from './download-audit-plan.ts';
-export { type AuditPlanView, getAuditPlan } from './get-audit-plan.ts';
+export { type AuditPlanView, getAuditPlan, type PlanDocumentView } from './get-audit-plan.ts';
 export {
   saveAuditPlan,
   type SaveAuditPlanInput,
@@ -87,6 +102,7 @@ export type {
   AuditFormRequest,
   AuditForms,
   AuditFormValues,
+  AuditPlanDocuments,
   AuditPlanProposals,
   AuditPlanRecord,
   AuditPlanState,
@@ -101,11 +117,15 @@ export type {
   FindingDraftFailure,
   FindingDrafter,
   FindingDraftRequest,
+  NewPlanApproval,
   NewPlanProposal,
   PlanAdviceFailure,
   PlanAdviceRequest,
   PlanAdvisor,
+  PlanDocumentFile,
+  PlanDocumentRecord,
   PlanProposalRecord,
+  PlanVersionRecord,
   RegulationPassage,
   RegulationSearchAnswer,
   RegulationSearchRequest,

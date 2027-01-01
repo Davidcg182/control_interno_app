@@ -7,6 +7,7 @@ import { changeAuditRegulations } from './change-audit-regulations.ts';
 import { downloadAuditPlan, type DownloadAuditPlanInput } from './download-audit-plan.ts';
 import { getAuditPlanForm } from './get-audit-plan-form.ts';
 import { saveAuditPlan } from './save-audit-plan.ts';
+import { plantPlanToApprove } from './testing/plan-approval-fixture.ts';
 import {
   createInMemoryAudits,
   plantAssistant,
@@ -256,6 +257,23 @@ describe('an audit without norms (CA9)', () => {
   });
 });
 
+describe('an approved plan (F1-08, CA12)', () => {
+  it('is no longer made again: what was kept is what is delivered', async () => {
+    const plan = await plantPlanToApprove();
+    const download = (output: 'docx' | 'pdf') =>
+      downloadAuditPlan(plan.audits, { actor: plan.lead, auditId: plan.auditId, output });
+    await plan.approve();
+
+    for (const output of ['docx', 'pdf'] as const) {
+      expect(await download(output)).toEqual({ ok: false, error: 'plan_approved' });
+    }
+    expect(plan.audits.formsFake.store.rendered).toHaveLength(1);
+    await plan.startVersion();
+    expect((await download('docx')).ok).toBe(true);
+    expect(plan.audits.formsFake.store.rendered[1]?.values).not.toHaveProperty('approvedMark');
+  });
+});
+
 describe('who may download it (CA7)', () => {
   it('is whoever sees the audit: its lead, an assistant and a head who takes no part', async () => {
     const { audits, head, share, download, form, entityId } = await setup();
@@ -306,7 +324,11 @@ describe('the version of the form (CA3, CA4, CA5)', () => {
     ]);
     expect(await form()).toEqual({
       ok: true,
-      value: { source: 'official', formVersion: '02' },
+      value: {
+        source: 'official',
+        formVersion: '02',
+        signers: ['lead_auditor', 'process_owner'],
+      },
     });
     expect(audits.formsFake.store.rendered.map((r) => [r.pinnedVersionId, r.output])).toEqual([
       [null, 'docx'],
@@ -334,7 +356,11 @@ describe('the version of the form (CA3, CA4, CA5)', () => {
     expect(audits.store.formVersions).toEqual([]);
     expect(await form()).toEqual({
       ok: true,
-      value: { source: 'provisional', formVersion: null },
+      value: {
+        source: 'provisional',
+        formVersion: null,
+        signers: ['lead_auditor', 'process_owner'],
+      },
     });
     plantVersion('02', '2026-12-12');
     expect(await form()).toMatchObject({ value: { source: 'official', formVersion: '02' } });

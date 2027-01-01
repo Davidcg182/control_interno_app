@@ -191,7 +191,9 @@ marcadores) en el almacenamiento de objetos y su esquema de campos, versión ofi
   rechaza (`unknown_field`, `wrong_kind`) y uno que falta solo se informa (`knownFields.missing`).
 - **Llenar** (`describeForm`, `renderForm`): usa la versión fijada si sigue viva; si no, la vigente el día en que
   empezó el trabajo; si no, la de hoy; si no hay, el diseño base (`provisional`). Quién puede ver el documento lo
-  decide antes el módulo dueño. El porqué: `docs/diseno/030-F1-05-llenado-descarga-formatos.md`.
+  decide antes el módulo dueño. El porqué: `docs/diseno/030-F1-05-llenado-descarga-formatos.md`. `signatures` lleva
+  los trazos por campo, solo a los `photos` de primer nivel que tenga el diseño; `signatureFields` dice cuáles son
+  (`docs/diseno/033-F1-08-aprobacion-firma.md`).
 - **Leer un diseño** (`FormDesignStore.get`) compara el SHA-256 registrado y falla si no coincide.
 - **Vigente** (`getEffectiveFormTemplateVersion`): la de mayor vigencia ≤ la fecha pedida, sin las
   anuladas, o nada.

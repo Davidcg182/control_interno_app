@@ -21,6 +21,7 @@ import {
 import { ApiProblem } from '@/api/client';
 import { usePlanSuggestions } from '@/api/use-plan-suggestions';
 import { AuditPlanAgenda } from '@/components/audit-plan-agenda';
+import { AuditPlanApproval } from '@/components/audit-plan-approval';
 import { AuditPlanCriteria, criterionTextId } from '@/components/audit-plan-criteria';
 import { AuditPlanDownload } from '@/components/audit-plan-download';
 import { AuditPlanSuggest } from '@/components/audit-plan-suggest';
@@ -30,6 +31,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FormField } from '@/components/form-field';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { planControlId } from '@/lib/plan-controls';
 import { planFieldName } from '@/lib/plan-field-names';
 import { fitsInPlan, withSuggestion } from '@/lib/plan-suggestions';
 
@@ -65,8 +67,6 @@ const dateErrors: Partial<Record<TextField, string>> = {
   closingTime: 'El cierre no puede ser antes de la apertura.',
 };
 
-const textId = (name: TextField) => `plan-${name}`;
-
 const codeOf = (error: Error | null) => (error instanceof ApiProblem ? error.code : undefined);
 
 const fieldsOutOfOrder = (error: Error | null): string[] =>
@@ -94,7 +94,10 @@ export function AuditPlanForm({
   // A draft without changes gives way to a newer plan; one with changes never does by itself.
   const unsaved = draft !== null && isDirty(draft);
   const { base, content } =
-    draft && (unsaved || draft.base.revision >= plan.revision)
+    draft &&
+    (unsaved ||
+      // Each version counts its own revisions.
+      (draft.base.version === plan.version && draft.base.revision >= plan.revision))
       ? draft
       : { base: plan, content: plan.content };
   // Undone by hand, what was accepted is no longer in the plan.
@@ -161,7 +164,7 @@ export function AuditPlanForm({
     const id =
       suggestion.field === 'criteria'
         ? criterionTextId(content.criteria.length)
-        : textId(suggestion.field);
+        : planControlId(suggestion.field);
     const control = document.getElementById(id);
     if (!(control instanceof HTMLTextAreaElement)) return;
     control.focus();
@@ -184,7 +187,7 @@ export function AuditPlanForm({
     const marked = outOfOrder.includes(name) && sent?.[name] === content[name];
     return (
       <FormField
-        id={textId(name)}
+        id={planControlId(name)}
         label={
           name === 'otherReferenceDocuments'
             ? 'Otros documentos de referencia'
@@ -344,12 +347,15 @@ export function AuditPlanForm({
           </div>
         </div>
       </form>
-      <AuditPlanDownload
-        auditId={auditId}
-        title={title}
-        missingNorms={norms.data?.selected.length === 0}
-        unsaved={unsaved}
-      />
+      {!plan.approval && (
+        <AuditPlanDownload
+          auditId={auditId}
+          title={title}
+          missingNorms={norms.data?.selected.length === 0}
+          unsaved={unsaved}
+        />
+      )}
+      <AuditPlanApproval auditId={auditId} title={title} plan={plan} unsaved={unsaved} />
       <ConfirmDialog
         open={discarding}
         title="¿Cargar la versión guardada?"

@@ -57,12 +57,12 @@ const addNorms = ({ entityId, id }: Audit, codes: string[], addedBy = newId()) =
   );
 
 const changeNorms = ({ entityId, id }: Audit, changes: { add?: string[]; remove?: string[] }) =>
-  repository.updateSelection(entityId, id, (current, used) =>
+  repository.updateSelection(entityId, id, (current, inUse) =>
     changeSelection(
       current,
       { add: [], remove: [], ...changes },
       { userId: newId(), editAny: true },
-      used,
+      { approved: false, inUse },
     ),
   );
 

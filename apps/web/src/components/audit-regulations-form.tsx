@@ -19,6 +19,8 @@ const outdated: Record<string, string> = {
     'Una de las normas que quitaste se usa en un criterio del plan. Actualizamos la lista: revísala y guarda de nuevo.',
   regulations_required:
     'La auditoría debe conservar al menos una norma. Actualizamos la lista: revísala y guarda de nuevo.',
+  // Once read again, the page says why they are locked.
+  plan_approved: 'El plan ya está aprobado: sus normas no se cambian.',
 };
 
 const outdatedMessage = (error: Error) =>

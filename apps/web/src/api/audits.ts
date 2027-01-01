@@ -1,4 +1,5 @@
 import {
+  type ApproveAuditPlanRequestDto,
   type AuditDto,
   auditListSchema,
   auditParticipantsSchema,
@@ -12,11 +13,13 @@ import {
   leadCandidatesSchema,
   planSuggestionsSchema,
   type SaveAuditPlanRequestDto,
+  signedPlanDocumentContentType,
 } from '@app/audits/contracts';
 import { idempotencyKeyHeader } from '@app/platform/contracts';
 import { queryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
 import { deleteResource, getJson, patchJson, postForFile, postJson, putJson } from './client';
+import { withKey, withType } from './uploads';
 
 // No focus refetch: every call wakes the database, which scales to zero.
 export const auditsQueryOptions = queryOptions({
@@ -129,6 +132,37 @@ export const auditPlanFormQueryOptions = (auditId: string) =>
 
 export const downloadAuditPlan = (auditId: string, output: AuditPlanOutputDto) =>
   postForFile(`${planPath(auditId)}/downloads`, { body: { output } });
+
+export const approveAuditPlan = (
+  auditId: string,
+  body: ApproveAuditPlanRequestDto,
+  idempotencyKey: string,
+) =>
+  postJson(`${planPath(auditId)}/approval`, auditPlanSchema, {
+    body,
+    headers: withKey(idempotencyKey),
+  });
+
+export const addSignedPlanDocument = (
+  auditId: string,
+  planId: string,
+  file: File,
+  idempotencyKey: string,
+) =>
+  postJson(
+    `${planPath(auditId)}/versions/${encodeURIComponent(planId)}/signed-documents`,
+    auditPlanSchema,
+    { body: withType(file, signedPlanDocumentContentType), headers: withKey(idempotencyKey) },
+  );
+
+export const startPlanVersion = (auditId: string, reason: string, idempotencyKey: string) =>
+  postJson(`${planPath(auditId)}/versions`, auditPlanSchema, {
+    body: { reason },
+    headers: withKey(idempotencyKey),
+  });
+
+export const downloadPlanDocument = (auditId: string, documentId: string) =>
+  postForFile(`${planPath(auditId)}/documents/${encodeURIComponent(documentId)}/downloads`, {});
 
 export const auditTypeLabels: Record<AuditDto['type'], string> = {
   internal_control: 'Control Interno de Gestión',

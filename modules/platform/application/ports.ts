@@ -246,9 +246,18 @@ export interface FormValues {
   readonly [field: string]: string | boolean | readonly FormValues[];
 }
 
+// What the pen drew in each box, as points of a canvas of 600 x 200 and never as a picture.
+export type FormSignatures = Readonly<
+  Record<string, readonly (readonly (readonly [x: number, y: number])[])[]>
+>;
+
 export interface DocumentRenderer {
   // busy: another file is being read or filled and its turn did not come in time.
-  fill(design: Uint8Array, values: FormValues): Promise<Result<Uint8Array, 'busy' | 'failed'>>;
+  fill(
+    design: Uint8Array,
+    values: FormValues,
+    signatures: FormSignatures,
+  ): Promise<Result<Uint8Array, 'busy' | 'failed'>>;
 }
 
 export interface PdfConverter {

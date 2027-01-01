@@ -4,6 +4,7 @@ import type { AuditParticipant, AuditParticipantRole } from '../domain/audit-par
 import type { AuditPlanContent, PlanChange, PlanInForce } from '../domain/audit-plan.ts';
 import type { ChosenRegulation, SelectionChange } from '../domain/audit-regulations.ts';
 import type { AuditStepState } from '../domain/audit-steps.ts';
+import type { DrawnSignature, PlanSigner } from '../domain/drawn-signature.ts';
 import type { FindingProposal } from '../domain/finding-proposal.ts';
 import type {
   PlanDraft,
@@ -64,6 +65,50 @@ export interface AuditPlanState {
   proposal: PlanProposalRecord | null;
 }
 
+export interface PlanDocumentFile {
+  objectKey: string;
+  sha256: string;
+  sizeBytes: number;
+}
+
+export interface PlanDocumentRecord extends PlanDocumentFile {
+  id: string;
+  // approved: the one the app made. signed: one that was uploaded afterwards.
+  kind: 'approved' | 'signed';
+  signatures: readonly PlanSigner[];
+  addedBy: string;
+  createdAt: Date;
+}
+
+// What the approved document was made with. null: the norm was no longer in force.
+export interface PlanSourceVersions {
+  formVersionId: string;
+  regulationVersions: Readonly<Record<string, string | null>>;
+}
+
+export interface PlanVersionRecord {
+  id: string;
+  version: number;
+  approval:
+    | (PlanSourceVersions & {
+        id: string;
+        planRevision: number;
+        approvedBy: string;
+        approvedAt: Date;
+      })
+    | null;
+  annulment: { reason: string; annulledBy: string; annulledAt: Date } | null;
+  // The last one first.
+  documents: readonly PlanDocumentRecord[];
+}
+
+export interface NewPlanApproval extends PlanSourceVersions {
+  id: string;
+  planId: string;
+  approvedBy: string;
+  document: PlanDocumentFile & { id: string; signatures: readonly PlanSigner[] };
+}
+
 export type PlanChangeWithDecisions = PlanChange & {
   decisions: readonly (UsedSuggestion & { entryId: string })[];
 };
@@ -105,6 +150,7 @@ export interface AuditRepository {
     decide: (
       current: readonly ChosenRegulation[],
       usedInPlan: readonly string[],
+      completedSteps: number,
     ) => Result<SelectionChange, E>,
   ): Promise<Result<SelectionChange, E | 'not_found'>>;
   // Like updateSelection, for how many steps are completed: decide answers the new number.
@@ -135,6 +181,30 @@ export interface AuditRepository {
     | { ok: false; error: 'not_found' }
     | R
   >;
+  // Every version of the plan, the last one first.
+  findPlanVersions(entityId: string, auditId: string): Promise<PlanVersionRecord[]>;
+  // The approval, its document and how many steps are completed, in one transaction or none of them.
+  // It waits like updatePlan: decide sees what the last change left.
+  approvePlan<R extends { ok: false }>(
+    entityId: string,
+    auditId: string,
+    approval: NewPlanApproval,
+    decide: (state: Omit<AuditPlanState, 'proposal'>) => { ok: true; value: number } | R,
+  ): Promise<{ ok: true; value: undefined } | { ok: false; error: 'not_found' } | R>;
+  // Annuls the last version and writes the next one with the same content, in one transaction.
+  startPlanVersion<E extends string>(
+    entityId: string,
+    auditId: string,
+    next: { planId: string; userId: string },
+    decide: (completedSteps: number) => Result<{ reason: string; completedSteps: number }, E>,
+  ): Promise<Result<{ previousPlanId: string }, E | 'not_found'>>;
+  // Waits too, so no document is added to a plan being annulled. Idempotent by document id.
+  addSignedDocument<E extends string>(
+    entityId: string,
+    auditId: string,
+    document: PlanDocumentFile & { id: string; planId: string; addedBy: string },
+    decide: (version: PlanVersionRecord | undefined) => Result<undefined, E>,
+  ): Promise<Result<undefined, E | 'not_found'>>;
   // The version of a form the documents of this audit use; null until one is pinned.
   findFormVersion(entityId: string, auditId: string, formCode: string): Promise<string | null>;
   // One by audit and form: pinning another replaces it.
@@ -144,6 +214,16 @@ export interface AuditRepository {
     formCode: string,
     versionId: string,
   ): Promise<void>;
+}
+
+// Where the PDF of each plan is kept, never to be overwritten. Both throw when the storage does not
+// answer, and get also when the file is not the one that was kept.
+export interface AuditPlanDocuments {
+  put(
+    document: { entityId: string; auditId: string; planId: string; documentId: string },
+    bytes: Uint8Array,
+  ): Promise<PlanDocumentFile>;
+  get(file: Pick<PlanDocumentFile, 'objectKey' | 'sha256'>): Promise<Uint8Array>;
 }
 
 export interface NewPlanProposal extends Omit<PlanProposalRecord, 'decisions'> {
@@ -211,6 +291,9 @@ export interface AuditActivity {
     | 'audits:audit:plan_downloaded'
     | 'audits:plan_proposal:created'
     | `audits:plan_suggestion:${ProposalDecision}`
+    | 'audits:plan:approved'
+    | 'audits:plan:signed_document_added'
+    | 'audits:plan:version_started'
     | 'audits:participant:added'
     | 'audits:participant:removed';
   subject: { type: 'audit'; id: string };
@@ -267,6 +350,8 @@ export interface FindingDrafter {
 export interface AvailableRegulation {
   code: string;
   title: string;
+  // The text in force.
+  versionId: string;
 }
 
 export interface RegulationSource {
@@ -330,8 +415,10 @@ export interface AuditFormRequest {
   createdOn: string;
 }
 
-export type AuditFormInUse =
-  { source: 'official'; versionId: string; formVersion: string } | { source: 'provisional' };
+// signatureFields: the boxes of this design where a signature can be drawn.
+export type AuditFormInUse = { signatureFields: string[] } & (
+  { source: 'official'; versionId: string; formVersion: string } | { source: 'provisional' }
+);
 
 export interface AuditFormValues {
   readonly [field: string]: string | boolean | readonly AuditFormValues[];
@@ -345,6 +432,11 @@ export type AuditFormFailure = 'busy' | 'failed' | 'pdf_unavailable';
 export interface AuditForms {
   describe(request: AuditFormRequest): Promise<AuditFormInUse>;
   render(
-    request: AuditFormRequest & { values: AuditFormValues; output: AuditFormOutput },
+    request: AuditFormRequest & {
+      values: AuditFormValues;
+      // By field; one the design has no box for is left out.
+      signatures?: Readonly<Record<string, DrawnSignature>>;
+      output: AuditFormOutput;
+    },
   ): Promise<Result<{ bytes: Uint8Array; form: AuditFormInUse }, AuditFormFailure>>;
 }

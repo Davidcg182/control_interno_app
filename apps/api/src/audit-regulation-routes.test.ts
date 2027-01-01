@@ -278,6 +278,20 @@ describe('PATCH /api/audits/:auditId/regulations', () => {
     expect(s.auditStore.selections).toEqual([]);
   });
 
+  it('answers 409 plan_approved while the plan is approved (F1-08, CA5)', async () => {
+    const s = await setup();
+    await patch(s, { add: [law87] });
+    const audit = s.auditStore.audits[0];
+    if (audit) audit.completedSteps = 1;
+
+    for (const cookie of [s.cookie, s.headCookie]) {
+      const response = await patch(s, { add: [decree1083] }, { cookie });
+      expect(response.statusCode).toBe(409);
+      expect(response.json()).toMatchObject({ code: 'plan_approved' });
+    }
+    expect((await get(s)).json()).toMatchObject({ canEdit: false, planApproved: true });
+  });
+
   it('no longer replaces the whole choice with a PUT', async () => {
     const s = await setup();
 
@@ -308,6 +322,7 @@ describe('GET /api/audits/:auditId/regulations', () => {
         { code: law87, title: 'Ley 87 de 1993' },
       ],
       canEdit: true,
+      planApproved: false,
     });
   });
 

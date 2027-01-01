@@ -73,6 +73,7 @@ const app = buildApp({
     platform,
     auditRegulations,
     auditFormsOf(formTemplates),
+    objectStorage,
     createFakePlanAdvisor(),
   ),
   reminders: composeReminders(db, audits, noMail),

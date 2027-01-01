@@ -12,6 +12,7 @@ import type {
   AuditActivity,
   AuditActivityLog,
   AuditForms,
+  AuditPlanDocuments,
   AuditPlanProposals,
   AuditPlanRecord,
   AuditRegulations,
@@ -24,12 +25,17 @@ import type {
   PlanAdviceRequest,
   PlanAdvisor,
   PlanProposalRecord,
+  PlanVersionRecord,
   RegulationPassagesRequest,
   RegulationSearchRequest,
   SuggestionDecision,
 } from '../ports.ts';
 import { testPlanDraft } from './test-plan-draft.ts';
 import { createInMemoryAuditForms, type InMemoryAuditForms } from './in-memory-audit-forms.ts';
+import {
+  createInMemoryPlanDocuments,
+  type InMemoryPlanDocuments,
+} from './in-memory-plan-documents.ts';
 import type { AuditRegulationsFixture } from './audit-regulations-contract.ts';
 
 // The national norms in force and the entity documents the fake knows, as the contract expects.
@@ -44,11 +50,13 @@ export const inMemoryRegulationsFixture: AuditRegulationsFixture = {
   referenceToNotChosen: 'artículo 9 de la Ley 1474 de 2011',
 };
 
+const versionOf = (code: string) => `version-${code}`;
+
 const availableRegulations: AvailableRegulation[] = [
   { code: 'DEC-1083-2015', title: 'Decreto 1083 de 2015' },
   inMemoryRegulationsFixture.notChosen,
   inMemoryRegulationsFixture.chosen,
-];
+].map((r) => ({ ...r, versionId: versionOf(r.code) }));
 
 export interface InMemoryAuditRegulations {
   regulations: AuditRegulations;
@@ -114,7 +122,7 @@ export function createInMemoryAuditRegulations(): InMemoryAuditRegulations {
               .filter((r) => r.code === code && !store.retired.has(code))
               .map(({ title }) => ({
                 passageId: `passage-${code}`,
-                versionId: `version-${code}`,
+                versionId: versionOf(code),
                 documentCode: code,
                 location: 'art. 12, lit. e)',
                 citation: `${title}, art. 12, lit. e)`,
@@ -171,6 +179,8 @@ export interface InMemoryAudits {
     }[];
     selections: (AuditRegulationSelection & { entityId: string })[];
     plans: (AuditPlanRecord & { entityId: string; auditId: string })[];
+    // The approved ones, annulled later or not.
+    planVersions: (PlanVersionRecord & { entityId: string; auditId: string })[];
     formVersions: { entityId: string; auditId: string; formCode: string; versionId: string }[];
     proposals: (NewPlanProposal & { createdAt: Date })[];
     decisions: (SuggestionDecision & { entityId: string; proposalId: string })[];
@@ -181,6 +191,8 @@ export interface InMemoryAudits {
   dayStart: () => Date;
   forms: AuditForms;
   formsFake: InMemoryAuditForms;
+  planDocuments: AuditPlanDocuments;
+  planDocumentsFake: InMemoryPlanDocuments;
   dayOf: (instant: Date) => string;
   regulationsStore: InMemoryAuditRegulations['store'];
   audits: AuditRepository;
@@ -205,6 +217,7 @@ export function createInMemoryAudits(
     members: [],
     selections: [],
     plans: [],
+    planVersions: [],
     formVersions: [],
     proposals: [],
     decisions: [],
@@ -228,14 +241,37 @@ export function createInMemoryAudits(
     store.selections.find((s) => s.entityId === entityId && s.auditId === auditId)?.regulations ??
     [];
 
+  const auditOf = (entityId: string, auditId: string) =>
+    store.audits.find((a) => a.entityId === entityId && a.id === auditId);
+
   const planOf = (entityId: string, auditId: string) =>
-    store.plans.find((p) => p.entityId === entityId && p.auditId === auditId);
+    store.plans.findLast((p) => p.entityId === entityId && p.auditId === auditId);
   const recordOf = (
     plan: InMemoryAudits['store']['plans'][number] | undefined,
   ): AuditPlanRecord | null => {
     if (!plan) return null;
     const { id, version, revision, content, updatedBy, updatedAt, lastChangeId } = plan;
     return { id, version, revision, content, updatedBy, updatedAt, lastChangeId };
+  };
+
+  const planVersionsOf = (entityId: string, auditId: string): PlanVersionRecord[] =>
+    store.plans
+      .filter((p) => p.entityId === entityId && p.auditId === auditId)
+      .map(({ id, version }) => {
+        const approved = store.planVersions.find((v) => v.id === id);
+        return {
+          id,
+          version,
+          approval: approved?.approval ?? null,
+          annulment: approved?.annulment ?? null,
+          documents: approved?.documents.toReversed() ?? [],
+        };
+      })
+      .reverse();
+  const replaceVersion = (planId: string, changes: Partial<PlanVersionRecord>) => {
+    store.planVersions = store.planVersions.map((v) =>
+      v.id === planId ? { ...v, ...changes } : v,
+    );
   };
 
   const proposalsOf = (entityId: string, auditId: string) =>
@@ -348,12 +384,11 @@ export function createInMemoryAudits(
     },
     findSelection: (entityId, auditId) => Promise.resolve([...selectionOf(entityId, auditId)]),
     updateSelection: (entityId, auditId, decide) => {
-      if (!store.audits.some((a) => a.entityId === entityId && a.id === auditId)) {
-        return Promise.resolve(err('not_found'));
-      }
+      const steps = auditOf(entityId, auditId)?.completedSteps;
+      if (steps === undefined) return Promise.resolve(err('not_found'));
       const current = selectionOf(entityId, auditId);
       const plan = planOf(entityId, auditId);
-      const decided = decide(current, plan ? codesInCriteria(plan.content) : []);
+      const decided = decide(current, plan ? codesInCriteria(plan.content) : [], steps);
       if (!decided.ok) return Promise.resolve(decided);
       const { added, removed } = decided.value;
       if (added.length + removed.length === 0) return Promise.resolve(decided);
@@ -367,7 +402,7 @@ export function createInMemoryAudits(
       return Promise.resolve(decided);
     },
     updateProgress: (entityId, auditId, decide) => {
-      const audit = store.audits.find((a) => a.entityId === entityId && a.id === auditId);
+      const audit = auditOf(entityId, auditId);
       if (!audit) return Promise.resolve(err('not_found'));
       const decided = decide(audit.completedSteps);
       if (decided.ok) audit.completedSteps = decided.value;
@@ -375,7 +410,7 @@ export function createInMemoryAudits(
     },
     findPlan: (entityId, auditId) => Promise.resolve(recordOf(planOf(entityId, auditId))),
     updatePlan: (entityId, auditId, { planId, changeId, userId }, decide) => {
-      const audit = store.audits.find((a) => a.entityId === entityId && a.id === auditId);
+      const audit = auditOf(entityId, auditId);
       if (!audit) return Promise.resolve(err('not_found'));
       const current = planOf(entityId, auditId);
       const proposal = latestProposal(entityId, auditId);
@@ -406,7 +441,7 @@ export function createInMemoryAudits(
         entityId,
         auditId,
         id: current?.id ?? planId,
-        version: 1,
+        version: current?.version ?? 1,
         revision,
         content,
         updatedBy: userId,
@@ -415,6 +450,73 @@ export function createInMemoryAudits(
       };
       store.plans = [...store.plans.filter((p) => p !== current), saved];
       return answer(saved);
+    },
+    findPlanVersions: (entityId, auditId) => Promise.resolve(planVersionsOf(entityId, auditId)),
+    approvePlan: (entityId, auditId, approval, decide) => {
+      const audit = auditOf(entityId, auditId);
+      if (!audit) return Promise.resolve(err('not_found'));
+      const plan = planOf(entityId, auditId);
+      const decided = decide({
+        plan: recordOf(plan),
+        chosenCodes: selectionOf(entityId, auditId).map((r) => r.code),
+        completedSteps: audit.completedSteps,
+      });
+      if (!decided.ok) return Promise.resolve(decided);
+      if (!plan) return Promise.reject(new Error('Approved without a plan'));
+      const { id, approvedBy, formVersionId, regulationVersions, document } = approval;
+      const at = options.now();
+      audit.completedSteps = decided.value;
+      store.planVersions.push({
+        entityId,
+        auditId,
+        id: plan.id,
+        version: plan.version,
+        approval: {
+          id,
+          planRevision: plan.revision,
+          approvedBy,
+          approvedAt: at,
+          formVersionId,
+          regulationVersions,
+        },
+        annulment: null,
+        documents: [{ ...document, kind: 'approved', addedBy: approvedBy, createdAt: at }],
+      });
+      return Promise.resolve(ok(undefined));
+    },
+    startPlanVersion: (entityId, auditId, { planId, userId }, decide) => {
+      const audit = auditOf(entityId, auditId);
+      if (!audit) return Promise.resolve(err('not_found'));
+      const decided = decide(audit.completedSteps);
+      if (!decided.ok) return Promise.resolve(decided);
+      const plan = planOf(entityId, auditId);
+      if (!plan) return Promise.reject(new Error('Annulled without a plan'));
+      const at = options.now();
+      audit.completedSteps = decided.value.completedSteps;
+      replaceVersion(plan.id, {
+        annulment: { reason: decided.value.reason, annulledBy: userId, annulledAt: at },
+      });
+      store.plans.push({
+        ...plan,
+        id: planId,
+        version: plan.version + 1,
+        revision: 1,
+        updatedBy: userId,
+        updatedAt: at,
+        lastChangeId: planId,
+      });
+      return Promise.resolve(ok({ previousPlanId: plan.id }));
+    },
+    addSignedDocument: (entityId, auditId, { planId, ...document }, decide) => {
+      const version = planVersionsOf(entityId, auditId).find((v) => v.id === planId);
+      const decided = decide(version);
+      if (!decided.ok) return Promise.resolve(decided);
+      const kept = store.planVersions.find((v) => v.id === planId)?.documents ?? [];
+      if (!kept.some((d) => d.id === document.id)) {
+        const signed = { kind: 'signed', signatures: [], createdAt: options.now() } as const;
+        replaceVersion(planId, { documents: [...kept, { ...document, ...signed }] });
+      }
+      return Promise.resolve(ok(undefined));
     },
     findFormVersion: (entityId, auditId, formCode) =>
       Promise.resolve(
@@ -459,6 +561,7 @@ export function createInMemoryAudits(
   const regulations = createInMemoryAuditRegulations();
   const today = () => inMemoryRegulationsFixture.asOf;
   const formsFake = createInMemoryAuditForms(today);
+  const planDocumentsFake = createInMemoryPlanDocuments();
   return {
     team,
     disableMember: (userId) => {
@@ -480,6 +583,8 @@ export function createInMemoryAudits(
     regulations: regulations.regulations,
     forms: formsFake.forms,
     formsFake,
+    planDocuments: planDocumentsFake.documents,
+    planDocumentsFake,
     today,
     dayOf: (instant) => instant.toISOString().slice(0, 10),
   };

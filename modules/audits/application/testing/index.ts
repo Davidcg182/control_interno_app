@@ -10,6 +10,13 @@ export {
   type AuditFormsContractSetup,
   describeAuditFormsContract,
 } from './audit-forms-contract.ts';
+export { completePlan } from '../../domain/testing/complete-plan.ts';
+export {
+  changeReason,
+  drawnSignature,
+  plantPlanToApprove,
+  signedPdf,
+} from './plan-approval-fixture.ts';
 export { createInMemoryAuditForms, type InMemoryAuditForms } from './in-memory-audit-forms.ts';
 export { describeAuditActivityLogContract } from './audit-activity-log-contract.ts';
 export {

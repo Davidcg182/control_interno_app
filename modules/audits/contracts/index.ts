@@ -103,6 +103,7 @@ export const auditRegulationsSchema = z.object({
   ),
   available: z.array(z.object({ code: regulationCode, title: z.string() })),
   canEdit: z.boolean(),
+  planApproved: z.boolean(),
 });
 
 export const auditPlanLimits = {
@@ -178,19 +179,89 @@ const revision = z
   .min(0)
   .max(2 ** 31 - 1);
 
+export const planSignerSchema = z.enum(['lead_auditor', 'process_owner']);
+
+// Who did something and when; the name is null when they are disabled.
+const signed = {
+  displayName: z.string().nullable(),
+  at: z.iso.datetime({ offset: true }),
+};
+
+const planDocuments = z.array(
+  z.object({
+    ...signed,
+    id: z.uuid(),
+    // approved: the one the app made. signed: one uploaded afterwards.
+    kind: z.enum(['approved', 'signed']),
+  }),
+);
+
 export const auditPlanSchema = z.object({
+  // null while nobody has written the plan.
+  planId: z.uuid().nullable(),
+  version: z.int().positive(),
   content: auditPlanContentSchema,
   // 0 while nobody has written the plan.
   revision,
   canEdit: z.boolean(),
-  lastChange: z
+  // Approves it, adds its signed document and starts a new version.
+  canManage: z.boolean(),
+  lastChange: z.object(signed).nullable(),
+  // The paths of the boxes to fill before approving it, such as agenda.0.place.
+  missing: z.array(z.string()),
+  approval: z
     .object({
-      // null: who made it is disabled.
-      displayName: z.string().nullable(),
-      at: z.iso.datetime({ offset: true }),
+      ...signed,
+      pendingSignatures: z.array(planSignerSchema),
+      // The last one first.
+      documents: planDocuments,
     })
     .nullable(),
+  previousVersions: z.array(
+    z.object({
+      planId: z.uuid(),
+      version: z.int().positive(),
+      annulment: z.object({ ...signed, reason: z.string() }),
+      documents: planDocuments,
+    }),
+  ),
 });
+
+export const signatureLimits = { width: 600, height: 200, strokes: 100, points: 3000 } as const;
+
+// Points and never a picture: the server draws them, so nobody passes an image as a signature.
+const drawnSignatureSchema = z
+  .array(
+    z
+      .array(
+        z.tuple([
+          z.int().min(0).max(signatureLimits.width),
+          z.int().min(0).max(signatureLimits.height),
+        ]),
+      )
+      .max(signatureLimits.points),
+  )
+  .max(signatureLimits.strokes)
+  .refine((strokes) => strokes.reduce((n, s) => n + s.length, 0) <= signatureLimits.points, {
+    error: 'has too many points',
+  });
+
+// The ones that are not drawn come later, in the signed document.
+export const approveAuditPlanRequestSchema = z.object({
+  revision,
+  signatures: z.strictObject({
+    lead_auditor: drawnSignatureSchema.optional(),
+    process_owner: drawnSignatureSchema.optional(),
+  }),
+});
+
+export const planReasonLimits = { min: 10, max: 500 } as const;
+export const startPlanVersionRequestSchema = z.object({
+  reason: z.string().trim().min(planReasonLimits.min).max(planReasonLimits.max),
+});
+
+export const signedPlanDocumentContentType = 'application/pdf';
+export const maxSignedPlanDocumentBytes = 20 * 1024 * 1024;
 
 // The revision is the one read before writing: if the plan changed since, nothing is saved.
 export const saveAuditPlanRequestSchema = z.object({
@@ -230,12 +301,18 @@ export const planSuggestionsSchema = z.object({
 export const auditPlanFormSchema = z.object({
   source: z.enum(['official', 'provisional']),
   formVersion: z.string().nullable(),
+  // Who can sign in the app: the design has a box for them.
+  signers: z.array(planSignerSchema),
 });
 
 export const auditPlanOutputSchema = z.enum(['docx', 'pdf']);
 export const downloadAuditPlanRequestSchema = z.object({ output: auditPlanOutputSchema });
 
 export type AuditPlanContentDto = z.infer<typeof auditPlanContentSchema>;
+export type PlanSignerDto = z.infer<typeof planSignerSchema>;
+export type DrawnSignatureDto = z.infer<typeof drawnSignatureSchema>;
+export type ApproveAuditPlanRequestDto = z.infer<typeof approveAuditPlanRequestSchema>;
+export type PlanDocumentDto = z.infer<typeof planDocuments>[number];
 export type AuditPlanDto = z.infer<typeof auditPlanSchema>;
 export type PlanSuggestionDto = z.infer<typeof planSuggestionSchema>;
 export type PlanSuggestionsDto = z.infer<typeof planSuggestionsSchema>;

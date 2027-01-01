@@ -1,6 +1,13 @@
 import { readFile } from 'node:fs/promises';
-import { devices, expect, type Page, test } from '@playwright/test';
-import { createAudit, moduleNav, signIn } from './support';
+import {
+  type BrowserContext,
+  devices,
+  expect,
+  type Locator,
+  type Page,
+  test,
+} from '@playwright/test';
+import { createAudit, moduleNav, signIn, withOfficialPlanForm } from './support';
 
 // National norms the development corpus has in force.
 const law87 = 'Ley 87 de 1993';
@@ -10,17 +17,35 @@ const chosenNorms = (page: Page) =>
 const auditSteps = (page: Page) =>
   page.getByRole('list', { name: 'Pasos de la auditoría' }).getByRole('listitem');
 
+type Session = Awaited<ReturnType<BrowserContext['storageState']>>;
+let headSession: Session;
+let auditorSession: Session;
+
+// Once for the file: every sign-in counts for the limit of the API, which the whole suite shares.
+test.beforeAll(async ({ browser }) => {
+  const sessionOf = async (username: string) => {
+    const context = await browser.newContext();
+    await signIn(await context.newPage(), username, '/audits');
+    await expect(moduleNav(context.pages()[0] as Page)).toBeVisible();
+    const session = await context.storageState();
+    await context.close();
+    return session;
+  };
+  headSession = await sessionOf('jefe');
+  auditorSession = await sessionOf('auditor');
+});
+
 test('the head creates an audit and starts its plan, and its lead finishes and downloads it', async ({
   browser,
 }) => {
   // The whole life of a plan with two people: close to the 30 s a test gets by default.
   test.setTimeout(60_000);
   const title = `Auditoría e2e ${String(Date.now())}`;
-  const head = await (await browser.newContext()).newPage();
-  const auditor = await (await browser.newContext()).newPage();
+  const head = await (await browser.newContext({ storageState: headSession })).newPage();
+  const auditor = await (await browser.newContext({ storageState: auditorSession })).newPage();
 
   await test.step('the head creates it and names the auditor', async () => {
-    await signIn(head, 'jefe', '/audits');
+    await head.goto('/audits');
     await expect(head.getByRole('link', { name: 'Nueva auditoría' })).toBeVisible();
     await createAudit(head, title, 'Auditor de desarrollo');
 
@@ -128,7 +153,7 @@ test('the head creates an audit and starts its plan, and its lead finishes and d
   });
 
   await test.step('the auditor leads it and cannot create audits', async () => {
-    await signIn(auditor, 'auditor', '/audits');
+    await auditor.goto('/audits');
     await expect(moduleNav(auditor).getByRole('link')).toHaveText(['Auditorías']);
     await expect(auditor.getByRole('link', { name: 'Nueva auditoría' })).toHaveCount(0);
     await auditor.getByRole('link', { name: new RegExp(title) }).click();
@@ -216,4 +241,212 @@ test('the head creates an audit and starts its plan, and its lead finishes and d
       auditor.getByRole('definition').filter({ hasText: 'Auditor acompañante' }),
     ).toBeVisible();
   });
+});
+
+const inkIn = (box: Locator) =>
+  box.evaluate((canvas: HTMLCanvasElement) => {
+    const { data } = canvas.getContext('2d')?.getImageData(0, 0, 600, 200) ?? { data: [] };
+    return data.filter((value, i) => i % 4 === 3 && value > 0).length;
+  });
+
+// A zigzag inside the box, in page coordinates.
+async function zigzagIn(box: Locator) {
+  await box.scrollIntoViewIfNeeded();
+  const bounds = await box.boundingBox();
+  if (!bounds) throw new Error('The box is not on the page');
+  const { x, y, width, height } = bounds;
+  return Array.from({ length: 9 }, (_, i) => ({
+    x: x + width * (0.1 + i * 0.1),
+    y: y + height * (i % 2 === 0 ? 0.2 : 0.8),
+  }));
+}
+
+async function signWithMouse(page: Page, box: Locator) {
+  const [start, ...rest] = await zigzagIn(box);
+  if (!start) return;
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  for (const point of rest) await page.mouse.move(point.x, point.y, { steps: 5 });
+  await page.mouse.up();
+}
+
+// Real touches: Playwright only taps, and a drag is what could scroll the page.
+async function signWithFinger(page: Page, box: Locator) {
+  const points = await zigzagIn(box);
+  const browser = await page.context().newCDPSession(page);
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: typeof points) =>
+    browser.send('Input.dispatchTouchEvent', { type, touchPoints });
+  await send('touchStart', points.slice(0, 1));
+  for (const point of points.slice(1)) await send('touchMove', [point]);
+  await send('touchEnd', []);
+}
+
+async function downloadFrom(page: Page, button: Locator) {
+  const [download] = await Promise.all([page.waitForEvent('download'), button.click()]);
+  await expect(button).toBeEnabled();
+  return { name: download.suggestedFilename(), bytes: await readFile(await download.path()) };
+}
+
+test('the lead approves and signs the plan, uploads it signed and starts a new version', async ({
+  browser,
+}) => {
+  test.setTimeout(90_000);
+  const title = `Aprobación e2e ${String(Date.now())}`;
+  const head = await (await browser.newContext({ storageState: headSession })).newPage();
+  const lead = await (await browser.newContext({ storageState: auditorSession })).newPage();
+  const leadBox = 'Firma del auditor líder';
+  const ownerBox = 'Firma del líder del proceso';
+  const approve = (page: Page) => page.getByRole('button', { name: 'Aprobar plan' });
+  const downloads = (page: Page) => page.getByRole('button', { name: /^Descargar PDF/ });
+
+  await createAudit(head, title, 'Auditor de desarrollo');
+  await head.getByRole('link', { name: 'Elegir normas' }).click();
+  await head.getByRole('checkbox', { name: law87 }).check();
+  await head.getByRole('button', { name: 'Guardar normas' }).click();
+  await expect(chosenNorms(head)).toHaveText([law87]);
+  const auditPath = new URL(head.url()).pathname;
+  const restoreForm = await withOfficialPlanForm(head);
+
+  try {
+    await test.step('the lead is told what is missing and completes the plan', async () => {
+      await lead.goto(`${auditPath}/plan`);
+      await expect(approve(lead)).toBeDisabled();
+      const missing = lead.getByRole('list', { name: 'Falta para aprobar' });
+      await missing.getByRole('link', { name: 'Lugar de cierre' }).click();
+      await expect(lead.getByLabel('Lugar de cierre')).toBeFocused();
+
+      for (const [label, value] of Object.entries({
+        'Fecha de inicio': '2027-01-04',
+        'Fecha de finalización': '2027-01-15',
+        'Auditoría No.': '01-2027',
+        Objetivo: 'Verificar el proceso',
+        'Área a auditar': 'Secretaría de prueba',
+        'Proceso a auditar': 'Proceso de prueba',
+        'Líder del proceso': 'Persona Ficticia',
+        'Otros notificados': 'Ninguno',
+        Alcance: 'Vigencia 2026',
+        Recursos: 'Equipo auditor',
+        'Riesgos y oportunidades': 'Riesgo de prueba',
+        Metodología: 'Revisión de documentos',
+        'Fecha de apertura': '2027-01-04',
+        'Hora de apertura': '08:00',
+        'Lugar de apertura': 'Sala 1',
+        'Fecha de cierre': '2027-01-15',
+        'Hora de cierre': '16:00',
+        'Lugar de cierre': 'Sala 1',
+      })) {
+        await lead.getByLabel(label, { exact: true }).fill(value);
+      }
+      await lead.getByRole('button', { name: 'Agregar criterio' }).click();
+      const criterion = lead.getByRole('group', { name: 'Criterio 1' });
+      await criterion.getByLabel('Norma').selectOption(law87);
+      await criterion.getByLabel('Texto').fill('Artículo 2');
+      await lead.getByRole('button', { name: 'Agregar actividad' }).click();
+      const activity = lead.getByRole('group', { name: 'Actividad 1' });
+      for (const [label, value] of Object.entries({
+        'Proceso o actividad': 'Reunión de apertura',
+        Auditado: 'Equipo auditado',
+        Auditor: 'Equipo auditor',
+        Fecha: '2027-01-04',
+        'Hora de inicio': '08:00',
+        'Hora final': '09:00',
+        Lugar: 'Sala 1',
+      })) {
+        await activity.getByLabel(label, { exact: true }).fill(value);
+      }
+      await lead.getByRole('button', { name: 'Guardar plan' }).click();
+      await expect(lead.getByText('Plan guardado.')).toBeVisible();
+      await expect(missing).toHaveCount(0);
+    });
+
+    await test.step('signs with the mouse, erases it, signs again and approves', async () => {
+      await approve(lead).click();
+      const box = lead.getByRole('img', { name: leadBox });
+      await signWithMouse(lead, box);
+      expect(await inkIn(box)).toBeGreaterThan(500);
+      await lead.getByRole('button', { name: 'Borrar firma del auditor líder' }).click();
+      expect(await inkIn(box)).toBe(0);
+      await signWithMouse(lead, box);
+      await expect(lead.getByText('Quedará pendiente la del líder del proceso.')).toBeVisible();
+      await lead.getByRole('button', { name: 'Aprobar y bloquear' }).click();
+
+      await expect(lead.getByText(/aprobada por Auditor de desarrollo/)).toBeVisible({
+        timeout: 20_000,
+      });
+      await expect(lead.getByText('Falta la firma del líder del proceso.')).toBeVisible();
+      await expect(lead.getByLabel('Objetivo')).not.toBeEditable();
+    });
+
+    await test.step('the next step is available and the norms are locked, also for the head', async () => {
+      await head.goto(auditPath);
+      await expect(auditSteps(head).nth(0)).toContainText('Completado');
+      await expect(auditSteps(head).nth(1)).toContainText('Habilitado');
+      await head.getByRole('link', { name: 'Ver normas' }).click();
+      await expect(head.getByText(/El plan ya está aprobado/)).toBeVisible();
+      await expect(head.getByRole('checkbox')).toHaveCount(0);
+    });
+
+    await test.step('two downloads are the same document, and it is uploaded as the signed one', async () => {
+      const first = await downloadFrom(lead, downloads(lead));
+      const second = await downloadFrom(lead, downloads(lead));
+      expect(first.name).toBe(`FO-EM-03 - ${title} - versión 1.pdf`);
+      expect(first.bytes.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+      expect(second.bytes.equals(first.bytes)).toBe(true);
+
+      await lead
+        .getByLabel('Documento firmado (.pdf)')
+        .setInputFiles({ name: 'firmado.pdf', mimeType: 'application/pdf', buffer: first.bytes });
+      await lead.getByRole('checkbox', { name: /trae las dos firmas/ }).check();
+      await lead.getByRole('button', { name: 'Subir documento firmado' }).click();
+      await expect(downloads(lead)).toHaveCount(2);
+      await expect(lead.getByText(/Falta la firma/)).toHaveCount(0);
+    });
+
+    await test.step('a new version reopens the step and keeps the annulled one', async () => {
+      await lead.getByRole('button', { name: 'Crear una versión nueva' }).click();
+      await lead.getByLabel('Motivo').fill('Cambia el objetivo de la auditoría');
+      await lead.getByRole('button', { name: 'Crear versión' }).click();
+      const previous = lead.getByRole('list', { name: 'Versiones anteriores' });
+      await expect(previous).toContainText('Cambia el objetivo de la auditoría');
+      await expect(previous.getByRole('button', { name: /^Descargar PDF/ })).toHaveCount(2);
+      await lead.getByLabel('Objetivo').fill('Verificar el proceso corregido');
+      await lead.getByRole('button', { name: 'Guardar plan' }).click();
+      await expect(lead.getByText('Plan guardado.')).toBeVisible();
+      await head.goto(auditPath);
+      await expect(auditSteps(head).nth(1)).toContainText('Bloqueado');
+    });
+
+    await test.step('on a phone it is signed with the finger, without moving the page', async () => {
+      const touch = await browser.newContext({
+        ...devices['Pixel 7'],
+        storageState: await head.context().storageState(),
+      });
+      const phone = await touch.newPage();
+      await phone.goto(`${auditPath}/plan`);
+      // Wider than the screen, the browser shrinks the page and squeezes it behind a dialog.
+      const width = () => phone.evaluate(() => document.documentElement.scrollWidth);
+      expect(await width()).toBe(devices['Pixel 7'].viewport.width);
+      await approve(phone).tap();
+      const scrolled = () =>
+        phone.evaluate(() => [
+          window.scrollY,
+          document.querySelector('[role=dialog]')?.scrollTop ?? -1,
+        ]);
+      for (const name of [leadBox, ownerBox]) {
+        const box = phone.getByRole('img', { name });
+        await box.scrollIntoViewIfNeeded();
+        const before = await scrolled();
+        await signWithFinger(phone, box);
+        expect(await inkIn(box)).toBeGreaterThan(500);
+        expect(await scrolled()).toEqual(before);
+      }
+      await phone.getByRole('button', { name: 'Aprobar y bloquear' }).tap();
+
+      await expect(phone.getByText(/Versión 2, aprobada/)).toBeVisible({ timeout: 20_000 });
+      await expect(phone.getByText(/Falta la firma/)).toHaveCount(0);
+      await touch.close();
+    });
+  } finally {
+    await restoreForm();
+  }
 });

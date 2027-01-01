@@ -12,7 +12,7 @@ import { userEvent } from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import { App, createApp } from '@/app';
-import { emptyPlan, newAuditSteps, savedFiles, server } from '@/test/setup';
+import { emptyPlan, newAuditSteps, savedFiles, server, unwrittenPlan } from '@/test/setup';
 
 const auditId = '0193a5d0-0000-7000-8000-000000000010';
 const planPath = `/api/audits/${auditId}/plan`;
@@ -55,8 +55,10 @@ const planOf = (
   content: Partial<AuditPlanContentDto> = {},
   rest: Partial<AuditPlanDto> = {},
 ): AuditPlanDto => ({
+  ...unwrittenPlan,
   revision: 1,
   canEdit: true,
+  canManage: true,
   lastChange: byLuis,
   ...rest,
   content: { ...emptyPlan, ...content },
@@ -74,7 +76,7 @@ interface Opened {
 function openPlan({
   plans = [planOf({}, { revision: 0, lastChange: null })],
   selected = [chosen(law87)],
-  form = { source: 'official', formVersion: '02' },
+  form = { source: 'official', formVersion: '02', signers: [] },
   title = 'Contratación',
   modules = ['audits'],
 }: Opened = {}) {
@@ -114,7 +116,12 @@ function openPlan({
     ),
     http.get('/api/audits/:auditId/regulations', () => {
       normReads();
-      return HttpResponse.json({ selected, available: [law87, decree1083], canEdit: true });
+      return HttpResponse.json({
+        selected,
+        available: [law87, decree1083],
+        canEdit: true,
+        planApproved: false,
+      });
     }),
     http.get(planPath, () => {
       reads();
@@ -531,7 +538,7 @@ describe('the document of the plan', () => {
   });
 
   it('warns that the form is provisional (CA5)', async () => {
-    openPlan({ form: { source: 'provisional', formVersion: null } });
+    openPlan({ form: { source: 'provisional', formVersion: null, signers: [] } });
 
     expect(
       await screen.findByText('Formato provisional: tu entidad aún no ha cargado su FO-EM-03.'),

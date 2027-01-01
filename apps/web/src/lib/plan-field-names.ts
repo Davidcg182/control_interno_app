@@ -41,3 +41,19 @@ const names: Record<string, string> = {
 
 /** What the FO-EM-03 calls each tag; a tag without a name here shows as it is. */
 export const planFieldName = (path: string): string => names[path] ?? path;
+
+const agendaCell = /^agenda\.(\d+)\.(\w+)$/;
+
+const missingNames: Record<string, string> = {
+  criteria: 'Al menos un criterio',
+  agenda: 'Al menos una actividad en la agenda',
+  referenceDocuments: 'Al menos una norma',
+};
+
+/** A box that has to be filled before approving; a cell of the agenda says of which activity. */
+export function missingBoxName(path: string): string {
+  const [, index, cell] = agendaCell.exec(path) ?? [];
+  if (cell === undefined) return missingNames[path] ?? planFieldName(path);
+  const name = planFieldName(`agenda.${cell}`).replace('Agenda: ', '');
+  return `Actividad ${String(Number(index) + 1)}: ${name}`;
+}

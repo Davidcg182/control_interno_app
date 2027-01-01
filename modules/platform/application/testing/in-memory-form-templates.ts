@@ -16,6 +16,7 @@ import type {
   FormDesignStore,
   FormTemplateRepository,
   FormTemplateVersionView,
+  FormSignatures,
   FormValues,
   PdfConverter,
 } from '../ports.ts';
@@ -26,7 +27,7 @@ export interface InMemoryFormTemplates {
     annulments: FormTemplateAnnulment[];
     objects: Map<string, Uint8Array>;
     inspected: Uint8Array[];
-    filled: { design: Uint8Array; values: FormValues }[];
+    filled: { design: Uint8Array; values: FormValues; signatures: FormSignatures }[];
   };
   repository: FormTemplateRepository;
   designs: FormDesignStore;
@@ -184,9 +185,9 @@ export function createInMemoryFormTemplates(
   const wrapped = (prefix: string, bytes: Uint8Array) =>
     new TextEncoder().encode(`${prefix}(${new TextDecoder().decode(bytes)})`);
   const renderer: DocumentRenderer = {
-    fill: (design, values) => {
+    fill: (design, values, signatures) => {
       if (renderError) return Promise.resolve(err(renderError));
-      store.filled.push({ design, values });
+      store.filled.push({ design, values, signatures });
       return Promise.resolve(ok(wrapped('docx', design)));
     },
   };

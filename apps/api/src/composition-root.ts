@@ -10,7 +10,11 @@ import {
   rejectPlanSuggestion,
   suggestAuditPlan,
   createAudit,
+  addSignedPlanDocument,
+  approveAuditPlan,
   downloadAuditPlan,
+  downloadPlanDocument,
+  startPlanVersion,
   getAudit,
   getAuditPlan,
   getAuditPlanForm,
@@ -26,6 +30,7 @@ import {
 import {
   auditForms,
   createDrizzleAuditPlanProposals,
+  createObjectStoragePlanDocuments,
   createDrizzleAuditRepository,
   createModelPlanAdvisor,
 } from '@app/audits/infrastructure';
@@ -439,6 +444,7 @@ export function composeAuditPlan(
   platform: Platform,
   regulations: AuditRegulations,
   forms: AuditForms,
+  objectStorage: ObjectStorage,
   advisor: PlanAdvisor,
   backupAdvisor?: PlanAdvisor,
 ) {
@@ -453,6 +459,7 @@ export function composeAuditPlan(
     regulations,
     team: auditTeamDirectoryOf(platform),
     forms,
+    planDocuments: createObjectStoragePlanDocuments(objectStorage),
     today,
     // Colombia has no daylight saving time.
     dayStart: () => new Date(`${today()}T00:00:00-05:00`),
@@ -469,6 +476,12 @@ export function composeAuditPlan(
     saveAuditPlan: (input: InputOf<typeof saveAuditPlan>) => saveAuditPlan(deps, input),
     getAuditPlanForm: (input: InputOf<typeof getAuditPlanForm>) => getAuditPlanForm(deps, input),
     downloadAuditPlan: (input: InputOf<typeof downloadAuditPlan>) => downloadAuditPlan(deps, input),
+    approveAuditPlan: (input: InputOf<typeof approveAuditPlan>) => approveAuditPlan(deps, input),
+    addSignedPlanDocument: (input: InputOf<typeof addSignedPlanDocument>) =>
+      addSignedPlanDocument(deps, input),
+    startPlanVersion: (input: InputOf<typeof startPlanVersion>) => startPlanVersion(deps, input),
+    downloadPlanDocument: (input: InputOf<typeof downloadPlanDocument>) =>
+      downloadPlanDocument(deps, input),
   };
 }
 
@@ -779,7 +792,7 @@ export const auditRegulationsOf = (
   listAvailable: async ({ asOf }) => {
     const listed = await regulations.listAvailableRegulations({ asOf });
     if (!listed.ok) throw new Error(`listAvailableRegulations failed: ${listed.error}`);
-    return listed.value.map(({ code, title }) => ({ code, title }));
+    return listed.value.map(({ code, title, versionId }) => ({ code, title, versionId }));
   },
   search: async ({ entityId, query, asOf, codes }) => {
     const found = await regulations.searchCorpus({

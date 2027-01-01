@@ -7,6 +7,7 @@ import { useId } from 'react';
 import { FormField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { planControlId } from '@/lib/plan-controls';
 
 type Criterion = AuditPlanContentDto['criteria'][number];
 type Norms = Pick<AuditRegulationsDto['selected'][number], 'code' | 'title'>[];
@@ -44,6 +45,7 @@ export function AuditPlanCriteria({ criteria, norms, readOnly, onChange }: Audit
       ))}
       {!readOnly && (
         <Button
+          id={planControlId('criteria')}
           type="button"
           variant="outline"
           size="sm"

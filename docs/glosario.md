@@ -193,7 +193,7 @@ Identificadores técnicos de `packages/database`. Por qué y cómo se usan: `pac
 | Auditado / líder del proceso | `Auditee`, `ProcessOwner` |  |
 | Secretario de Evaluación y Control | `HeadOfInternalControl` |  |
 | Proceso auditado / dependencia | `AuditedProcess`, `OrganizationalUnit` |  |
-| Plan de auditoría (FO-EM-03) | `AuditPlan` (tabla `audit_plans`) | Una fila por versión (`version`); hoy, solo la 1 |
+| Plan de auditoría (FO-EM-03) | `AuditPlan` (tabla `audit_plans`) | Una fila por versión (`version`); se escribe solo en la última, mientras no esté aprobada |
 | Contenido del plan | `AuditPlanContent` (columna `content`) | Lo que se escribe a mano. Un campo sin llenar es `''` |
 | Criterios del plan | `criteria`: `{ regulationCode, text }` | Con una norma elegida o sin norma (`null`). En el documento, una línea cada uno |
 | Otros documentos de referencia | `otherReferenceDocuments` | Escritos a mano; en el documento van después de las normas elegidas |
@@ -204,6 +204,17 @@ Identificadores técnicos de `packages/database`. Por qué y cómo se usan: `pac
 | Formatos vistos por Auditorías | `AuditForms` (`describe`, `render`) | Puerto consumidor; la raíz lo conecta a `describeForm` y `renderForm` de `platform` |
 | Versión del formato que usa una auditoría | `audit_form_versions` (`form_code`, `version_id`, `pinned_at`), `findFormVersion`, `pinFormVersion` | Fijada en la primera descarga con una versión oficial; una fila por auditoría y formato |
 | Descargar el plan | `downloadAuditPlan`, `getAuditPlanForm` | Casos de uso; participante + `audits:audit:read` |
+| Firma dibujada | `DrawnSignature` | Trazos, cada uno una lista de puntos `[x, y]` en un lienzo de 600 × 200. Solo existe al aprobar: no se guarda aparte ni sale en logs |
+| Firmantes del plan | `PlanSigner`, `planSigners`: `lead_auditor`, `process_owner` | Auditor líder y líder del proceso a auditar |
+| Aprobación del plan | `AuditPlanApproval` (tabla `audit_plan_approvals`) | Una por versión: quién, cuándo, revisión y versiones del formato y de cada norma. De solo escritura |
+| Documento del plan | `AuditPlanDocument` (tabla `audit_plan_documents`), tipos `approved` y `signed` | El PDF que se guardó al aprobar y los firmados que se subieron después. De solo escritura |
+| Anulación de un plan aprobado | `AuditPlanAnnulment` (tabla `audit_plan_annulments`) | Motivo, quién y cuándo. El plan anulado queda de solo lectura y descargable |
+| Firmas pendientes | `pendingSignatures` | Las que no se dibujaron al aprobar; ninguna desde que se sube un documento firmado |
+| Lo que falta para aprobar | `missingForApproval` | Rutas de los campos vacíos, como `agenda.0.place` |
+| Aprobar el plan / crear una versión nueva | `approveAuditPlan`, `startPlanVersion` | Los mismos que lo editan (`canEditPlan`) |
+| Subir el documento firmado / descargar un documento | `addSignedPlanDocument`, `downloadPlanDocument` | Sube quien edita el plan; descarga quien ve la auditoría |
+| Almacén de los documentos del plan | `AuditPlanDocuments` (`put`, `get`) | Puerto; adaptador sobre `ObjectStorage`. Falla si el *hash* no coincide |
+| Aprobación en la bitácora | `audits:plan:approved`, `audits:plan:signed_document_added`, `audits:plan:version_started` | Sujeto `audit` + id; `details` con `planId`, `documentId` o `previousPlanId` |
 | Plan descargado (bitácora) | `audits:audit:plan_downloaded` | Sujeto `audit` + id; `details.formVersionId` solo si es oficial |
 | Campos del FO-EM-03: encabezado | `startDate`, `endDate`, `auditNumber`, `objective`, `auditedArea`, `auditedProcess` | Fechas de inicio y finalización, número, objetivo, área y proceso a auditar |
 | Campos del FO-EM-03: personas | `processOwner`, `leadAuditor`, `companionAuditors`, `otherNotified` | Líder del proceso, auditor líder, acompañantes y otros notificados |
@@ -383,6 +394,8 @@ Identificadores técnicos de `apps/web`. Cómo se usan: `apps/web/README.md`.
 | Detalle de una auditoría | ruta `/audits/$auditId` | Título, tipo y papel del actor |
 | Línea de tiempo de una auditoría | `AuditTimeline` | Los seis pasos con su estado, en el detalle |
 | Plan de una auditoría | ruta `/audits/$auditId/plan` | Escribir o leer el plan; se abre desde el paso 1 |
+| Aprobación del plan | `AuditPlanApproval` | En la pantalla del plan: aprobar, firmas pendientes, documento firmado y versiones |
+| Recuadro para firmar | `SignaturePad` | Se dibuja con mouse o con el dedo; entrega puntos, no una imagen |
 | Descarga del plan | `AuditPlanDownload` | En la pantalla del plan: Word o PDF, con aviso si el formato es provisional |
 | Normas de una auditoría | ruta `/audits/$auditId/regulations` | Elegir, sumar y quitar normas completas entre las vigentes |
 | Normas | ruta `/regulations` | Operador: fuentes del corpus, cargas, versiones por revisar y solicitudes. Jefe: normas vigentes, sus solicitudes y los documentos de su entidad |

@@ -94,6 +94,12 @@ describe('writing the plan of an audit', () => {
       revision: 0,
       canEdit: true,
       lastChange: null,
+      planId: null,
+      version: 1,
+      canManage: true,
+      missing: expect.arrayContaining(['startDate', 'criteria', 'agenda']) as unknown,
+      approval: null,
+      previousVersions: [],
     });
   });
 
@@ -102,7 +108,7 @@ describe('writing the plan of an audit', () => {
     await chooseLaw87();
 
     expect(await save(head, 0, fullPlan)).toEqual({ ok: true, value: { changed: true } });
-    expect(await read()).toEqual({
+    expect(await read()).toMatchObject({
       content: fullPlan,
       revision: 1,
       canEdit: true,

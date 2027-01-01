@@ -1,4 +1,4 @@
-import type { AuditDto, AuditPlanContentDto } from '@app/audits/contracts';
+import type { AuditDto, AuditPlanContentDto, AuditPlanDto } from '@app/audits/contracts';
 import { cleanup, configure } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
@@ -14,6 +14,10 @@ class NoResizeObserver implements ResizeObserver {
   disconnect() {}
 }
 globalThis.ResizeObserver = NoResizeObserver;
+
+// Nor a canvas: what is drawn is checked in a browser (e2e), and here the points that are sent.
+HTMLCanvasElement.prototype.getContext = () => null;
+HTMLCanvasElement.prototype.setPointerCapture = () => undefined;
 
 // jsdom has neither object URLs nor downloads: gives the name of each saved file and its content.
 export function savedFiles() {
@@ -67,6 +71,20 @@ export const emptyPlan: AuditPlanContentDto = {
   observations: '',
 };
 
+// What an audit whose plan nobody has written answers to who only reads it.
+export const unwrittenPlan: AuditPlanDto = {
+  planId: null,
+  version: 1,
+  content: emptyPlan,
+  revision: 0,
+  canEdit: false,
+  canManage: false,
+  lastChange: null,
+  missing: [],
+  approval: null,
+  previousVersions: [],
+};
+
 // The shell asks for reminder notices on every page, and the audit and its plan for the
 // participants, the norms and the form; a test that cares overrides these.
 export const server = setupServer(
@@ -75,16 +93,14 @@ export const server = setupServer(
     HttpResponse.json({ participants: [], canManage: false, candidates: [] }),
   ),
   http.get('/api/audits/:auditId/regulations', () =>
-    HttpResponse.json({ selected: [], available: [], canEdit: false }),
+    HttpResponse.json({ selected: [], available: [], canEdit: false, planApproved: false }),
   ),
-  http.get('/api/audits/:auditId/plan', () =>
-    HttpResponse.json({ content: emptyPlan, revision: 0, canEdit: false, lastChange: null }),
-  ),
+  http.get('/api/audits/:auditId/plan', () => HttpResponse.json(unwrittenPlan)),
   http.get('/api/audits/:auditId/plan/suggestions', () =>
     HttpResponse.json({ suggestions: [], uncoveredCodes: [], discarded: 0 }),
   ),
   http.get('/api/audits/:auditId/plan/form', () =>
-    HttpResponse.json({ source: 'official', formVersion: '02' }),
+    HttpResponse.json({ source: 'official', formVersion: '02', signers: [] }),
   ),
 );
 

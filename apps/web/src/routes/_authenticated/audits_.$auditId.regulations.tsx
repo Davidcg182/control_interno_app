@@ -49,9 +49,15 @@ function Regulations({ auditId }: { auditId: string }) {
   if (loaded.data.canEdit) {
     return <AuditRegulationsForm auditId={auditId} regulations={loaded.data} />;
   }
-  const { selected } = loaded.data;
+  const { selected, planApproved } = loaded.data;
   return (
     <>
+      {planApproved && (
+        <p>
+          El plan ya está aprobado, así que sus normas no se cambian. Para cambiarlas, primero hay
+          que crear una versión nueva del plan.
+        </p>
+      )}
       {selected.length === 0 ? <MissingRegulations /> : <ChosenRegulations selected={selected} />}
       <Button asChild variant="outline" className="self-start">
         <Link to="/audits/$auditId" params={{ auditId }}>

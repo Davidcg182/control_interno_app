@@ -4,16 +4,18 @@ import { childrenOf } from '../test/isolation/children.ts';
 import {
   documentXmlOf,
   externalRels,
+  filesOf,
   makeDocx,
   paragraphsOf,
   tableXml,
 } from '../test/make-docx.ts';
-import { type FillData, fillDocxTemplate, fillLimits } from './docx-renderer.ts';
+import { type FillData, fillDocxTemplate, type FillImages, fillLimits } from './docx-renderer.ts';
 import { inspectDocxTemplate } from './docx-template-inspector.ts';
 import { readPdfLayout } from './pdf-layout-reader.ts';
+import { drawStrokes } from './stroke-image.ts';
 
-const filled = async (docx: Uint8Array, data: FillData) => {
-  const result = await fillDocxTemplate(docx, data);
+const filled = async (docx: Uint8Array, data: FillData, images: FillImages = {}) => {
+  const result = await fillDocxTemplate(docx, data, images);
   if (!result.ok) throw new Error(result.error);
   return result.value;
 };
@@ -103,6 +105,85 @@ describe('fillDocxTemplate', { timeout: 30_000 }, () => {
     expect(paragraphsOf(bytes)).toEqual(['Fin']);
   });
 
+  describe('with images', () => {
+    const image = {
+      png: drawStrokes([
+        [
+          [10, 10],
+          [500, 150],
+        ],
+      ]),
+      widthMm: 50,
+      heightMm: 17,
+    };
+    // What Word follows to find a picture: id in the part, relationship, file.
+    const picturesOf = (bytes: Uint8Array, part = 'document') => {
+      const files = filesOf(bytes);
+      const rels = files[`word/_rels/${part}.xml.rels`] ?? '';
+      return [...(files[`word/${part}.xml`] ?? '').matchAll(/r:embed="([^"]+)"/g)].map(([, id]) => {
+        const target = new RegExp(`<Relationship [^>]*Id="${id ?? ''}"[^>]*Target="([^"]+)"`).exec(
+          rels,
+        )?.[1];
+        return new PizZip(bytes).file(`word/${target ?? ''}`)?.asUint8Array();
+      });
+    };
+    const pictureIdsOf = (bytes: Uint8Array) =>
+      [...documentXmlOf(bytes).matchAll(/<wp:docPr id="(\d+)"/g)].map(([, id]) => id);
+
+    it('puts one where the design asks for it, and leaves the other empty (CA4)', async () => {
+      const docx = makeDocx(['{@lead}', '{@owner}', 'Fin']);
+
+      const bytes = await filled(docx, {}, { lead: image });
+
+      expect(picturesOf(bytes)).toEqual([image.png]);
+      expect(documentXmlOf(bytes)).toContain('<wp:extent cx="1800000" cy="612000"/>');
+      expect(filesOf(bytes)['[Content_Types].xml']).toMatch(
+        /<Default [^>]*Extension="png"[^>]*ContentType="image\/png"/,
+      );
+      expect(paragraphsOf(bytes)).toEqual(['', 'Fin']);
+      expect((await inspectDocxTemplate(bytes)).ok).toBe(true);
+    });
+
+    it('puts two with ids of their own, next to the pictures the design has (CA4)', async () => {
+      const rels = externalRels('image', 'media/logo.png').replace(' TargetMode="External"', '');
+      const owner = {
+        ...image,
+        png: drawStrokes([
+          [
+            [1, 1],
+            [1, 199],
+          ],
+        ]),
+      };
+      const docx = makeDocx(['{@lead}', '{@owner}', '{@lead}'], {
+        extraFiles: { 'word/_rels/document.xml.rels': rels, 'word/media/logo.png': 'logo' },
+      });
+
+      const bytes = await filled(docx, {}, { lead: image, owner });
+
+      expect(picturesOf(bytes)).toEqual([image.png, owner.png, image.png]);
+      expect(new Set(pictureIdsOf(bytes)).size).toBe(3);
+      expect(filesOf(bytes)['word/_rels/document.xml.rels']).toContain('Target="media/logo.png"');
+      expect(filesOf(bytes)['word/media/logo.png']).toBe('logo');
+    });
+
+    it('takes none inside a list, nor one the design does not ask for', async () => {
+      const docx = makeDocx(['{#agenda}', '{@lead}', '{/agenda}', 'Fin']);
+
+      const bytes = await filled(docx, { agenda: [{}, {}] }, { lead: image, other: image });
+
+      expect(picturesOf(bytes)).toEqual([]);
+      expect(Object.keys(filesOf(bytes)).filter((name) => name.includes('media'))).toEqual([]);
+    });
+
+    it('never takes as one what a person wrote (CA8)', async () => {
+      const bytes = await filled(makeDocx(['{@lead}', 'Fin']), { lead: '<w:p/>' }, {});
+
+      expect(picturesOf(bytes)).toEqual([]);
+      expect(documentXmlOf(bytes)).not.toContain('<w:p/><w:p/>');
+    });
+  });
+
   it('cleans the texts inside a list too', async () => {
     const docx = makeDocx(['{#agenda}{activity}{/agenda}']);
 
@@ -150,7 +231,7 @@ describe('fillDocxTemplate', { timeout: 30_000 }, () => {
     const docx = makeDocx(['{scope}'], { extraFiles: { 'word/media/a.png': media } });
 
     expect(
-      await fillDocxTemplate(docx, { scope: 'x' }, { ...fillLimits, maxResultBytes: 50_000 }),
+      await fillDocxTemplate(docx, { scope: 'x' }, {}, { ...fillLimits, maxResultBytes: 50_000 }),
     ).toEqual({ ok: false, error: 'too_large' });
   });
 

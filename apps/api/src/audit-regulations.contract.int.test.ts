@@ -131,7 +131,10 @@ describe('a national guide through the composition root (F0-14, CA6)', () => {
     await plantOnce();
     const port = auditRegulationsOf(regulations);
 
-    expect(await port.listAvailable({ asOf: '2026-12-12' })).toContainEqual(guide);
+    expect(await port.listAvailable({ asOf: '2026-12-12' })).toContainEqual({
+      ...guide,
+      versionId: expect.any(String) as string,
+    });
     const found = await port.search({
       entityId: (await documents).entityId,
       query: 'funciones de la oficina de control interno',

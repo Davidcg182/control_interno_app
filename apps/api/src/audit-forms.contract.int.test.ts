@@ -31,14 +31,14 @@ describeAuditFormsContract('composition root adapter', async () => {
     forms: auditFormsOf(forms),
     entityId: head.entityId,
     otherEntityId: (await plantHead()).entityId,
-    plantVersion: async (version) => {
+    plantVersion: async ({ signatureFields = [], ...version }) => {
       const registered = await forms.registerFormTemplateVersion({
         actor: head,
         versionId: newId(),
         code: 'FO-EM-03',
         title: 'Plan de auditoría',
         sourceFile: 'FO-EM-03.docx',
-        design: makeDocx(['Alcance: {scope}']),
+        design: makeDocx(['Alcance: {scope}', ...signatureFields.map((f) => `{@${f}}`)]),
         ...version,
       });
       if (!registered.ok) throw new Error(registered.error);
@@ -52,6 +52,7 @@ describeAuditFormsContract('composition root adapter', async () => {
       });
       if (!annulled.ok) throw new Error(annulled.error);
     },
+    signaturesIn: (document) => documentXmlOf(document).match(/r:embed=/g)?.length ?? 0,
     textOf: (document) => documentXmlOf(document).replaceAll('&amp;', '&'),
   };
 });

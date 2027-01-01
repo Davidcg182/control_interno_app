@@ -28,6 +28,7 @@ interface DecisionDialogProps {
   dateLabel?: string;
   noteLabel?: string;
   noteRequired?: boolean;
+  noteMinLength?: number;
   submitLabel: string;
   variant?: 'default' | 'outline';
   decide: (decision: Decision, idempotencyKey: string) => Promise<unknown>;
@@ -64,6 +65,7 @@ function DecisionForm({
   dateLabel,
   noteLabel = 'Motivo',
   noteRequired = true,
+  noteMinLength = 0,
   submitLabel,
   decide,
   onDecided,
@@ -117,13 +119,16 @@ function DecisionForm({
             setNote(event.target.value);
           }}
         />
+        {noteMinLength > 0 && (
+          <p className="text-sm text-muted-foreground">Al menos {noteMinLength} caracteres.</p>
+        )}
       </div>
       {decision.isError && <Problem error={decision.error} />}
       <DialogFooter>
         <Button type="button" variant="ghost" disabled={decision.isPending} onClick={onClose}>
           Cancelar
         </Button>
-        <Button type="submit" disabled={decision.isPending}>
+        <Button type="submit" disabled={decision.isPending || note.trim().length < noteMinLength}>
           {submitLabel}
         </Button>
       </DialogFooter>

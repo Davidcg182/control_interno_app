@@ -1,3 +1,5 @@
+import type { PlanSigner } from './drawn-signature.ts';
+
 export type AuditFormFieldKind = 'text' | 'condition' | 'list' | 'photos';
 
 export interface AuditFormField {
@@ -31,3 +33,8 @@ export const auditPlanForm = {
     { name: 'processOwnerSignature', kind: 'photos' },
   ] satisfies AuditFormField[],
 } as const;
+
+export const signatureFieldOf: Readonly<Record<PlanSigner, string>> = {
+  lead_auditor: 'leadAuditorSignature',
+  process_owner: 'processOwnerSignature',
+};

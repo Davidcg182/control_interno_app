@@ -9,7 +9,11 @@ import {
 import { auditTypes } from '../domain/audit.ts';
 import { auditSteps, stepsOf } from '../domain/audit-steps.ts';
 import { maxRegulationsPerAudit } from '../domain/audit-regulations.ts';
+import { maxSignedDocumentBytes } from '../application/add-signed-plan-document.ts';
+import { planSigners, signatureCanvas } from '../domain/drawn-signature.ts';
+import { reasonLimits } from '../domain/plan-approval.ts';
 import {
+  approveAuditPlanRequestSchema,
   assignAuditLeadRequestSchema,
   auditParticipantRoleSchema,
   auditPlanContentSchema,
@@ -22,6 +26,9 @@ import {
   changeAuditRegulationsRequestSchema,
   createAuditRequestSchema,
   leadCandidatesSchema,
+  maxSignedPlanDocumentBytes,
+  planReasonLimits,
+  planSignerSchema,
 } from './index.ts';
 
 describe('audits contracts', () => {
@@ -105,9 +112,23 @@ describe('audits contracts', () => {
       selected: [{ code: 'LEY-87-1993', title: null, canRemove: false, usedInCriteria: [2] }],
       available: [{ code: 'DEC-1083-2015', title: 'Decreto 1083 de 2015' }],
       canEdit: true,
+      planApproved: false,
     };
 
     expect(auditRegulationsSchema.parse(answer)).toEqual(answer);
+  });
+
+  it('takes the signatures, the reason and the files the domain takes', () => {
+    const { signatures } = approveAuditPlanRequestSchema.shape;
+    const at = (x: number, y: number) => signatures.safeParse({ lead_auditor: [[[x, y]]] }).success;
+
+    expect(Object.keys(signatures.shape)).toEqual([...planSigners]);
+    expect(planSignerSchema.options).toEqual([...planSigners]);
+    expect(at(signatureCanvas.width, signatureCanvas.height)).toBe(true);
+    expect(at(signatureCanvas.width + 1, 0)).toBe(false);
+    expect(at(0, signatureCanvas.height + 1)).toBe(false);
+    expect(planReasonLimits).toEqual(reasonLimits);
+    expect(maxSignedPlanDocumentBytes).toBe(maxSignedDocumentBytes);
   });
 
   describe('the content of a plan', () => {

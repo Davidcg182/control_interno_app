@@ -10,14 +10,15 @@ const dayMonthYear = (day: string) => day.split('-').reverse().join('/');
 
 const lines = (...texts: string[]) => texts.filter((text) => text !== '').join('\n');
 
-// What the app knows of an audit plan; the approval and the signatures come out empty until it is
-// approved. A disabled participant has no name in the team, so they are left out.
+// What the app knows of an audit plan. The boxes of the approval stay empty without approvedOn, the
+// day it is approved. A disabled participant has no name in the team, so they are left out.
 export function auditPlanValues(audit: {
   participants: readonly { userId: string; role: AuditParticipantRole }[];
   team: readonly AuditTeamMember[];
   chosen: readonly ChosenRegulation[];
   available: readonly AvailableRegulation[];
   content: AuditPlanContent;
+  approvedOn?: string;
 }): AuditFormValues {
   const { criteria, agenda, otherReferenceDocuments, ...texts } = audit.content;
   const names = new Map(audit.team.map((m) => [m.userId, m.displayName]));
@@ -30,6 +31,8 @@ export function auditPlanValues(audit: {
       .flatMap((p) => names.get(p.userId) ?? [])
       .sort((a, b) => a.localeCompare(b, 'es'))
       .join(', ');
+  const [deliveryYear = '', deliveryMonth = '', deliveryDay = ''] =
+    audit.approvedOn?.split('-') ?? [];
   return {
     ...texts,
     startDate: dayMonthYear(texts.startDate),
@@ -47,6 +50,9 @@ export function auditPlanValues(audit: {
       ...audit.chosen.map(({ code }) => titleOf(code)),
       otherReferenceDocuments,
     ),
+    ...(audit.approvedOn === undefined
+      ? {}
+      : { approvedMark: 'X', deliveryDay, deliveryMonth, deliveryYear }),
     agenda: [
       ...agenda.map((row) => ({ ...row, date: dayMonthYear(row.date) })),
       ...Array.from({ length: Math.max(0, agendaRows - agenda.length) }, () => ({})),

@@ -1,6 +1,7 @@
 import { newId } from '@app/kernel/id';
 import { err, ok, type Result } from '@app/kernel/result';
 import { canEditContent } from '../domain/audit-participant.ts';
+import { isPlanApproved } from '../domain/audit-plan.ts';
 import { changeSelection, type SelectionRefusal } from '../domain/audit-regulations.ts';
 import type { AuditActor } from './actor.ts';
 import { findVisibleAudit } from './audit-access.ts';
@@ -44,8 +45,16 @@ export async function changeAuditRegulations(
   if (!canEditContent(audit.role, { editAny })) return err('forbidden');
   const unknown = await notInForce(deps, actor.entityId, auditId, add);
   if (unknown.length > 0) return { ok: false, error: 'unknown_codes', codes: unknown };
-  const updated = await deps.audits.updateSelection(actor.entityId, auditId, (current, used) =>
-    changeSelection(current, { add, remove }, { userId: actor.userId, editAny }, used),
+  const updated = await deps.audits.updateSelection(
+    actor.entityId,
+    auditId,
+    (current, inUse, steps) =>
+      changeSelection(
+        current,
+        { add, remove },
+        { userId: actor.userId, editAny },
+        { approved: isPlanApproved(steps), inUse },
+      ),
   );
   if (!updated.ok) return updated;
   const { added, removed } = updated.value;

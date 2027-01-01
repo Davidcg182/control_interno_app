@@ -107,6 +107,7 @@ export interface CorpusCandidate {
 
 // A source as it applies on a date: the scope is that of its version in force.
 export interface EffectiveSource extends CorpusSource {
+  readonly versionId: string;
   readonly effectiveFrom: string;
   readonly officialVersion?: string;
 }

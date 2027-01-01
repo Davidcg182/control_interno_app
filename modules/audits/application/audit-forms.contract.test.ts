@@ -10,11 +10,16 @@ describeAuditFormsContract('in-memory fake', () => {
     entityId,
     otherEntityId: newId(),
     plantVersion: (version) =>
-      Promise.resolve(fake.plantVersion({ entityId, code: 'FO-EM-03', ...version })),
+      Promise.resolve(
+        fake.plantVersion({ entityId, code: 'FO-EM-03', signatureFields: [], ...version }),
+      ),
     annulVersion: (versionId) => {
       fake.annulVersion(versionId);
       return Promise.resolve();
     },
     textOf: (document) => new TextDecoder().decode(document),
+    signaturesIn: (document) =>
+      (JSON.parse(new TextDecoder().decode(document)) as { signatures?: string[] }).signatures
+        ?.length ?? 0,
   };
 });

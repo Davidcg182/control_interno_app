@@ -18,6 +18,7 @@ import {
 import { auditTypes } from '../domain/audit.ts';
 import { auditParticipantRoles } from '../domain/audit-participant.ts';
 import type { AuditPlanContent } from '../domain/audit-plan.ts';
+import { planSigners } from '../domain/drawn-signature.ts';
 import { type PlanSuggestion, proposalDecisions } from '../domain/plan-suggestions.ts';
 
 // No foreign key leaves the module: user ids belong to platform, which audits never reads.
@@ -26,6 +27,9 @@ import { type PlanSuggestion, proposalDecisions } from '../domain/plan-suggestio
 export const auditType = pgEnum('audit_type', auditTypes);
 export const auditParticipantRole = pgEnum('audit_participant_role', auditParticipantRoles);
 export const auditSuggestionDecision = pgEnum('audit_suggestion_decision', proposalDecisions);
+
+export const auditPlanSigner = pgEnum('audit_plan_signer', planSigners);
+export const auditPlanDocumentKind = pgEnum('audit_plan_document_kind', ['approved', 'signed']);
 
 export const audits = entityScopedTable(
   'audits',
@@ -183,6 +187,81 @@ export const auditPlanSuggestionDecisions = entityScopedTable(
       name: 'audit_plan_suggestion_decisions_proposal_fk',
       columns: [t.proposalId, t.entityId],
       foreignColumns: [auditPlanProposals.id, auditPlanProposals.entityId],
+    }),
+  ],
+);
+
+// The three below are facts: append-only, by the audit-plan-approvals-append-only migration.
+// Whether a plan is approved or annulled is read from them.
+
+export const auditPlanApprovals = entityScopedTable(
+  'audit_plan_approvals',
+  {
+    id: uuid('id').primaryKey(),
+    planId: uuid('plan_id').notNull(),
+    planRevision: integer('plan_revision').notNull(),
+    approvedBy: uuid('approved_by').notNull(),
+    approvedAt: timestamp('approved_at', { withTimezone: true }).notNull().defaultNow(),
+    // Neither has a foreign key: they belong to platform and to regulations.
+    formVersionId: uuid('form_version_id').notNull(),
+    regulationVersions: jsonb('regulation_versions')
+      .$type<Readonly<Record<string, string | null>>>()
+      .notNull(),
+  },
+  (t) => [
+    unique('audit_plan_approvals_plan_unique').on(t.entityId, t.planId),
+    foreignKey({
+      name: 'audit_plan_approvals_plan_fk',
+      columns: [t.planId, t.entityId],
+      foreignColumns: [auditPlans.id, auditPlans.entityId],
+    }),
+  ],
+);
+
+export const auditPlanDocuments = entityScopedTable(
+  'audit_plan_documents',
+  {
+    id: uuid('id').primaryKey(),
+    planId: uuid('plan_id').notNull(),
+    kind: auditPlanDocumentKind('kind').notNull(),
+    // Which boxes were drawn in the app. The strokes themselves are only in the PDF.
+    signatures: auditPlanSigner('signatures').array().notNull(),
+    objectKey: text('object_key').notNull(),
+    sha256: text('sha256').notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    addedBy: uuid('added_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('audit_plan_documents_plan_idx').on(t.entityId, t.planId),
+    uniqueIndex('audit_plan_documents_one_approved_idx')
+      .on(t.entityId, t.planId)
+      .where(sql`${t.kind} = 'approved'`),
+    check('audit_plan_documents_sha256_format', sql`${t.sha256} ~ '^[0-9a-f]{64}$'`),
+    check('audit_plan_documents_size_positive', sql`${t.sizeBytes} > 0`),
+    foreignKey({
+      name: 'audit_plan_documents_plan_fk',
+      columns: [t.planId, t.entityId],
+      foreignColumns: [auditPlans.id, auditPlans.entityId],
+    }),
+  ],
+);
+
+export const auditPlanAnnulments = entityScopedTable(
+  'audit_plan_annulments',
+  {
+    planId: uuid('plan_id').notNull(),
+    reason: text('reason').notNull(),
+    annulledBy: uuid('annulled_by').notNull(),
+    annulledAt: timestamp('annulled_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: 'audit_plan_annulments_pkey', columns: [t.entityId, t.planId] }),
+    check('audit_plan_annulments_reason_length', sql`char_length(${t.reason}) between 10 and 500`),
+    foreignKey({
+      name: 'audit_plan_annulments_plan_fk',
+      columns: [t.planId, t.entityId],
+      foreignColumns: [auditPlans.id, auditPlans.entityId],
     }),
   ],
 );

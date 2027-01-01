@@ -1,5 +1,6 @@
 import { err, ok, type Result } from '@app/kernel/result';
 import type { FormDefinition } from '../domain/form-definition.ts';
+import type { FormField } from '../domain/form-schema.ts';
 import { chooseFormVersion } from '../domain/form-template-version.ts';
 import type { FormDefinitions, FormTemplateRepository, FormTemplateVersionView } from './ports.ts';
 
@@ -18,8 +19,10 @@ export interface DescribeFormInput {
   createdOn: string;
 }
 
-export type DescribedForm =
-  { source: 'official'; versionId: string; formVersion: string } | { source: 'provisional' };
+// signatureFields: the boxes of this design where a signature can be drawn.
+export type DescribedForm = { signatureFields: string[] } & (
+  { source: 'official'; versionId: string; formVersion: string } | { source: 'provisional' }
+);
 
 export async function chooseForm(
   deps: DescribeFormDeps,
@@ -29,6 +32,7 @@ export async function chooseForm(
     {
       definition: FormDefinition;
       version: FormTemplateVersionView | undefined;
+      fields: readonly FormField[];
       form: DescribedForm;
     },
     'unknown_form'
@@ -38,10 +42,17 @@ export async function chooseForm(
   if (!definition) return err('unknown_form');
   const history = await deps.templates.list(entityId, code);
   const version = chooseFormVersion(history, { pinnedVersionId, createdOn, today: deps.today() });
+  const { fields } = version ? version.schema : definition;
+  const signatureFields = fields.filter((f) => f.kind === 'photos').map((f) => f.name);
   const form: DescribedForm = version
-    ? { source: 'official', versionId: version.id, formVersion: version.formVersion }
-    : { source: 'provisional' };
-  return ok({ definition, version, form });
+    ? {
+        source: 'official',
+        versionId: version.id,
+        formVersion: version.formVersion,
+        signatureFields,
+      }
+    : { source: 'provisional', signatureFields };
+  return ok({ definition, version, fields, form });
 }
 
 // Which design a document would come out with, without opening it. The caller has already decided

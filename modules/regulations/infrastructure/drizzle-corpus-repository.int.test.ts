@@ -410,7 +410,7 @@ describe('Drizzle corpus repository', () => {
       await approve(versionId, sourceId, '2026-12-09');
       expect(
         (await corpus.listEffectiveSources({ asOf: '2026-12-31' })).find((s) => s.code === code),
-      ).toMatchObject({ articlePrefixes: scope, effectiveFrom: '2026-12-09' });
+      ).toMatchObject({ articlePrefixes: scope, effectiveFrom: '2026-12-09', versionId });
     });
 
     it('tells the same text with another scope apart, and lists the scope in force (CA8)', async () => {

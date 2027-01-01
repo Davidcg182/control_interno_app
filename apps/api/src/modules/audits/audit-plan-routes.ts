@@ -1,5 +1,4 @@
 import type {
-  AuditPlanView,
   downloadAuditPlan,
   getAuditPlan,
   getAuditPlanForm,
@@ -17,6 +16,7 @@ import type { UseCase } from '../../idempotent-requests.ts';
 import { ProblemError } from '../../plugins/problem-details.ts';
 import { actorOf } from '../../plugins/session.ts';
 import { sendAttachment } from '../../send-attachment.ts';
+import { planDto } from './audit-plan-dto.ts';
 
 export interface AuditPlanRouteUseCases {
   getAuditPlan: UseCase<typeof getAuditPlan>;
@@ -49,16 +49,6 @@ const params = z.object({ auditId: z.uuid() });
 
 // Above a plan with every limit full, at three bytes a character (auditPlanLimits).
 const maxPlanBytes = 512 * 1024;
-
-const planDto = ({ lastChange, ...plan }: AuditPlanView) => ({
-  ...plan,
-  content: {
-    ...plan.content,
-    criteria: [...plan.content.criteria],
-    agenda: [...plan.content.agenda],
-  },
-  lastChange: lastChange && { ...lastChange, at: lastChange.at.toISOString() },
-});
 
 // A download is a POST: it pins the version of the form and leaves a trace, and so asks for the
 // Origin of the app. Repeating it is safe, so it needs no Idempotency-Key.

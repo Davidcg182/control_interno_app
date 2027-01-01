@@ -163,6 +163,39 @@ describe('renderForm', () => {
     });
   });
 
+  describe('the signatures (F1-08, CA4)', () => {
+    const line = [
+      [
+        [0, 0],
+        [500, 150],
+      ],
+    ] as const;
+
+    it('go only to the boxes of the design, and never as values', async () => {
+      const { render, templates } = await setup();
+
+      const rendered = await render({
+        values: { signature: '<w:p/>' },
+        signatures: { signature: line, objective: line, other: line },
+      });
+
+      expect(rendered).toMatchObject({ value: { form: { signatureFields: ['signature'] } } });
+      expect(templates.store.filled[0]?.signatures).toEqual({ signature: line });
+      expect(templates.store.filled[0]?.values).toMatchObject({ signature: '', objective: '' });
+    });
+
+    it('have no box in a version that left it out', async () => {
+      const { plant, render, templates } = await setup();
+      templates.designHasTags(testFormTags.filter((tag) => tag.name !== 'signature'));
+      await plant('02', '2025-01-01');
+
+      const rendered = await render({ signatures: { signature: line } });
+
+      expect(rendered).toMatchObject({ value: { form: { signatureFields: [] } } });
+      expect(templates.store.filled[0]?.signatures).toEqual({});
+    });
+  });
+
   // Registered before the app had a catalogue, when nobody compared its tags.
   it('gives an old version the kind of value its own tags expect', async () => {
     const { plant, render, templates } = await setup();

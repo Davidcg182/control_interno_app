@@ -119,6 +119,7 @@ interface RetiredRow extends Record<string, unknown> {
 }
 
 interface EffectiveSourceRow extends SourceRow, Record<string, unknown> {
+  versionId: string;
   effectiveFrom: string;
   officialVersion: string | null;
 }
@@ -465,7 +466,7 @@ export function createDrizzleCorpusRepository(db: Database): CorpusRepository {
         sql`with ${effectiveVersions(asOf)}
             select s.id, s.code, s.title, s.kind, s.url, s.compiles_into as "compilesInto",
                    coalesce(v.article_prefixes, s.article_prefixes) as "articlePrefixes",
-                   e.effective_from::text as "effectiveFrom",
+                   e.version_id as "versionId", e.effective_from::text as "effectiveFrom",
                    v.official_version as "officialVersion", s.created_at as "createdAt"
               from effective e
               join corpus_sources s on s.id = e.source_id
@@ -475,6 +476,7 @@ export function createDrizzleCorpusRepository(db: Database): CorpusRepository {
       );
       return rows.map((row) => ({
         ...toSource(row),
+        versionId: row.versionId,
         effectiveFrom: row.effectiveFrom,
         ...(row.officialVersion ? { officialVersion: row.officialVersion } : {}),
       }));

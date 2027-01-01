@@ -1,7 +1,7 @@
 import { newId } from '@app/kernel/id';
 import { err, ok, type Result } from '@app/kernel/result';
 import { auditPlanForm } from '../domain/audit-plan-form.ts';
-import { emptyAuditPlan } from '../domain/audit-plan.ts';
+import { emptyAuditPlan, isPlanApproved } from '../domain/audit-plan.ts';
 import type { AuditActor } from './actor.ts';
 import { findVisibleAudit } from './audit-access.ts';
 import { type AuditFormRequestDeps, formRequestOf } from './audit-form-request.ts';
@@ -24,7 +24,7 @@ export interface DownloadAuditPlanInput {
 }
 
 // Whoever sees the audit may download its plan: it shows nothing they do not see on the screen.
-// Without norms there is no plan to hand over. Pinning the version and leaving the trace come before
+// An approved one is delivered as it was kept (downloadPlanDocument), and without norms there is none. Pinning the version and leaving the trace come before
 // delivering: if either fails, so does this.
 export async function downloadAuditPlan(
   deps: AuditFormRequestDeps & {
@@ -37,13 +37,17 @@ export async function downloadAuditPlan(
   },
   input: DownloadAuditPlanInput,
 ): Promise<
-  Result<Uint8Array, 'forbidden' | 'not_found' | 'regulations_required' | AuditFormFailure>
+  Result<
+    Uint8Array,
+    'forbidden' | 'not_found' | 'plan_approved' | 'regulations_required' | AuditFormFailure
+  >
 > {
   const { actor, auditId, output, correlationId } = input;
   const { entityId } = actor;
   if (!deps.policy.can(actor, 'audits:audit:read')) return err('forbidden');
   const audit = await findVisibleAudit(deps, actor, auditId);
   if (!audit) return err('not_found');
+  if (isPlanApproved(audit.completedSteps)) return err('plan_approved');
 
   const chosen = await deps.audits.findSelection(entityId, auditId);
   if (chosen.length === 0) return err('regulations_required');

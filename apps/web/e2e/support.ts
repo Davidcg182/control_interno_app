@@ -68,3 +68,47 @@ export async function activate(page: Page, request: APIRequestContext, email: st
 
 export const signInActivated = (page: Page, email: string) =>
   signIn(page, email, '/', newAccountPassword);
+
+const wordType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const formsPath = '/api/form-templates';
+
+// A plan is only approved with an official form in force. Without one in the development entity it
+// registers the base one, and answers how to annul it: the data stays as it was.
+export async function withOfficialPlanForm(head: Page) {
+  const versionId = await head.evaluate(
+    async ([root, type]) => {
+      const { formTemplates } = (await (await fetch(root)).json()) as {
+        formTemplates: { code: string; versions: { status: string }[] }[];
+      };
+      const plan = formTemplates.find(({ code }) => code === 'FO-EM-03');
+      if (plan?.versions.some(({ status }) => status === 'effective')) return null;
+      const query = new URLSearchParams({
+        code: 'FO-EM-03',
+        title: 'Plan de auditoría',
+        formVersion: 'e2e',
+        effectiveFrom: '2020-01-01',
+        fileName: 'base.docx',
+      });
+      const registered = await fetch(`${root}?${query.toString()}`, {
+        method: 'POST',
+        headers: { 'content-type': type, 'idempotency-key': crypto.randomUUID() },
+        body: await (await fetch(`${root}/base/FO-EM-03`)).arrayBuffer(),
+      });
+      if (!registered.ok) throw new Error(`The form was refused: ${await registered.text()}`);
+      return ((await registered.json()) as { versionId: string }).versionId;
+    },
+    [formsPath, wordType] as const,
+  );
+  return async () => {
+    if (versionId === null) return;
+    const annulled = await head.evaluate(async (path) => {
+      const response = await fetch(path, {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ note: 'Prueba de extremo a extremo' }),
+      });
+      return response.ok;
+    }, `${formsPath}/versions/${versionId}/annulment`);
+    expect(annulled).toBe(true);
+  };
+}

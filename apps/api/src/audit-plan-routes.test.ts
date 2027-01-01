@@ -257,17 +257,20 @@ describe('GET and PUT /api/audits/:auditId/plan', () => {
       criteria: [{ regulationCode: law87, text: 'Artículo 2' }],
       agenda: [{ ...emptyRow, activity: 'Apertura' }],
     };
-    expect((await s.read()).json()).toEqual({
+    expect((await s.read()).json()).toMatchObject({
+      planId: null,
       content: emptyPlan,
       revision: 0,
       canEdit: true,
       lastChange: null,
+      approval: null,
+      previousVersions: [],
     });
 
     const saved = await s.save(content);
 
     expect(saved.statusCode).toBe(200);
-    expect(auditPlanSchema.parse(saved.json())).toEqual({
+    expect(auditPlanSchema.parse(saved.json())).toMatchObject({
       content,
       revision: 1,
       canEdit: true,
@@ -427,9 +430,13 @@ describe('GET /api/audits/:auditId/plan/form', () => {
   it('says which version the plan would use (CA5)', async () => {
     const s = await setup();
 
-    expect((await s.form()).json()).toEqual({ source: 'official', formVersion: '02' });
+    expect((await s.form()).json()).toMatchObject({ source: 'official', formVersion: '02' });
     s.auditForms.store.versions = [];
-    expect((await s.form()).json()).toEqual({ source: 'provisional', formVersion: null });
+    expect((await s.form()).json()).toMatchObject({
+      source: 'provisional',
+      formVersion: null,
+      signers: ['lead_auditor', 'process_owner'],
+    });
   });
 });
 

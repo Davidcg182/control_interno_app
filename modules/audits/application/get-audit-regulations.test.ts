@@ -4,6 +4,7 @@ import { addAuditParticipant } from './add-audit-participant.ts';
 import { changeAuditRegulations } from './change-audit-regulations.ts';
 import { getAuditRegulations } from './get-audit-regulations.ts';
 import { saveAuditPlan } from './save-audit-plan.ts';
+import { plantPlanToApprove } from './testing/plan-approval-fixture.ts';
 import {
   createInMemoryAudits,
   plantAssistant,
@@ -45,7 +46,17 @@ describe('getAuditRegulations', () => {
           { code: 'LEY-87-1993', title: 'Ley 87 de 1993' },
         ],
         canEdit: true,
+        planApproved: false,
       },
+    });
+  });
+
+  it('offers no change while the plan is approved, and says why (F1-08, CA5)', async () => {
+    const { audits, auditId, head, approve } = await plantPlanToApprove();
+    await approve();
+
+    expect(await getAuditRegulations(audits, { actor: head, auditId })).toMatchObject({
+      value: { canEdit: false, planApproved: true, selected: [{ canRemove: false }] },
     });
   });
 

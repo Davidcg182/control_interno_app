@@ -105,6 +105,7 @@ export type {
   FormDesignStore,
   FormTemplateRepository,
   FormTemplateVersionView,
+  FormSignatures,
   FormValues,
   PdfConverter,
   IdempotencyKeyStore,

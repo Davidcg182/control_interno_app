@@ -11,7 +11,7 @@ import { userEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import { App, createApp } from '@/app';
-import { emptyPlan, newAuditSteps, server } from '@/test/setup';
+import { emptyPlan, newAuditSteps, server, unwrittenPlan } from '@/test/setup';
 
 const auditId = '0193a5d0-0000-7000-8000-000000000010';
 const planPath = `/api/audits/${auditId}/plan`;
@@ -69,9 +69,10 @@ function open({
   answer = () => HttpResponse.json(viewOf()),
 }: Opened = {}) {
   let plan: AuditPlanDto = {
+    ...unwrittenPlan,
     revision: 1,
     canEdit,
-    lastChange: null,
+    canManage: canEdit,
     content: { ...emptyPlan, ...content },
   };
   let waiting = pending;
@@ -106,6 +107,7 @@ function open({
         selected: norms.map((norm) => ({ ...norm, canRemove: true, usedInCriteria: [] })),
         available: [law87, decree1083],
         canEdit: true,
+        planApproved: false,
       }),
     ),
     http.get(planPath, () => HttpResponse.json(plan)),

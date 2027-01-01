@@ -1,12 +1,7 @@
 import { type Database, withEntityContext } from '@app/database/client';
 import { err, ok } from '@app/kernel/result';
 import { and, desc, eq, inArray, isNotNull, ne, sql, type SQL } from 'drizzle-orm';
-import {
-  type AuditPlanRecord,
-  type AuditRepository,
-  codesInCriteria,
-  completeAuditPlan,
-} from '../application/index.ts';
+import { type AuditRepository, codesInCriteria } from '../application/index.ts';
 import {
   auditFormVersions,
   auditParticipants,
@@ -15,6 +10,8 @@ import {
   audits,
   auditPlanSuggestionDecisions,
 } from './audits.schema.ts';
+import { choice, lastPlanOf, planColumns, planRecordOf, selectionOf } from './audit-plan-rows.ts';
+import { createPlanVersionMethods } from './audit-plan-versions.ts';
 import { latestProposalOf } from './drizzle-audit-plan-proposals.ts';
 import { lockAudit, type Transaction } from './lock-audit.ts';
 
@@ -56,44 +53,9 @@ const viewsOf = (
 const participation = (entityId: string, auditId: string) =>
   and(eq(auditParticipants.entityId, entityId), eq(auditParticipants.auditId, auditId));
 
-const choice = (entityId: string, auditId: string) =>
-  and(eq(auditRegulations.entityId, entityId), eq(auditRegulations.auditId, auditId));
-
-const selectionOf = (tx: Transaction, entityId: string, auditId: string) =>
-  tx
-    .select({ code: auditRegulations.code, addedBy: auditRegulations.addedBy })
-    .from(auditRegulations)
-    .where(choice(entityId, auditId))
-    .orderBy(auditRegulations.code);
-
-const planColumns = {
-  id: auditPlans.id,
-  version: auditPlans.version,
-  revision: auditPlans.revision,
-  content: auditPlans.content,
-  updatedBy: auditPlans.updatedBy,
-  updatedAt: auditPlans.updatedAt,
-  lastChangeId: auditPlans.lastChangeId,
-};
-
-const planRecordOf = (
-  row:
-    | (Omit<AuditPlanRecord, 'content'> & { content: Partial<AuditPlanRecord['content']> })
-    | undefined,
-): AuditPlanRecord | null => (row ? { ...row, content: completeAuditPlan(row.content) } : null);
-
-const lastPlanOf = async (tx: Transaction, entityId: string, auditId: string) => {
-  const [row] = await tx
-    .select(planColumns)
-    .from(auditPlans)
-    .where(and(eq(auditPlans.entityId, entityId), eq(auditPlans.auditId, auditId)))
-    .orderBy(desc(auditPlans.version))
-    .limit(1);
-  return planRecordOf(row);
-};
-
 export function createDrizzleAuditRepository(db: Database): AuditRepository {
   return {
+    ...createPlanVersionMethods(db),
     create: (audit, lead) =>
       withEntityContext(db, audit.entityId, async (tx) => {
         const { id, entityId, title, type } = audit;
@@ -187,11 +149,13 @@ export function createDrizzleAuditRepository(db: Database): AuditRepository {
       withEntityContext(db, entityId, (tx) => selectionOf(tx, entityId, auditId)),
     updateSelection: (entityId, auditId, decide) =>
       withEntityContext(db, entityId, async (tx) => {
-        if (!(await lockAudit(tx, entityId, auditId))) return err('not_found');
+        const locked = await lockAudit(tx, entityId, auditId);
+        if (!locked) return err('not_found');
         const plan = await lastPlanOf(tx, entityId, auditId);
         const decided = decide(
           await selectionOf(tx, entityId, auditId),
           plan ? codesInCriteria(plan.content) : [],
+          locked.completedSteps,
         );
         if (!decided.ok) return decided;
         const { added, removed } = decided.value;

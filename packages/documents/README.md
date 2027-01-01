@@ -2,7 +2,7 @@
 
 Motor técnico de documentos, sin datos de negocio. **Inspecciona** plantillas `.docx` (F0-08), las
 **llena** y las convierte a PDF con Gotenberg (F1-05), y **lee la maqueta** de un PDF con texto (F0-13).
-Las fotos por XML crudo llegan con F1-08. El porqué: `docs/diseno/030-F1-05-llenado-descarga-formatos.md`, `docs/diseno/008-S0-02-plantilla-docx-pdf.md`,
+Inserta imágenes que arma la app, como las firmas (F1-08). El porqué: `docs/diseno/033-F1-08-aprobacion-firma.md`, `docs/diseno/030-F1-05-llenado-descarga-formatos.md`, `docs/diseno/008-S0-02-plantilla-docx-pdf.md`,
 `docs/diseno/010-F0-08-plantillas-versionadas.md`, `docs/diseno/016-F0-13-documentos-entidad-normas.md` y
 `docs/diseno/023-F0-21-formatos-documentos-entidad.md`.
 
@@ -11,7 +11,8 @@ Las fotos por XML crudo llegan con F1-08. El porqué: `docs/diseno/030-F1-05-lle
 | Entrada | Qué es |
 |---|---|
 | `@app/documents/docx-template-inspector` | `inspectDocxTemplate(bytes)` (asíncrono) → árbol neutro de marcadores (`InspectedTag`: `value`, `section`, `inverted_section`, `raw_xml`), SHA-256 y tamaño; o `not_a_docx`, `macro_enabled`, `external_content`, `too_large`, `invalid_template_syntax` (con `issues: [{ id, tag }]`), `busy`, `timeout`, `unreadable`. `inspectionLimits` |
-| `@app/documents/docx-renderer` | `fillDocxTemplate(bytes, data)` → el `.docx` lleno, o `invalid_template`, `too_large`, `busy`, `timeout`, `unreadable`. Quien llama entrega **todos** los campos: uno ausente dentro de una lista toma el valor del nivel superior. `fillLimits` (1 MB de datos, 20 MB de resultado) |
+| `@app/documents/docx-renderer` | `fillDocxTemplate(bytes, data, images?)` → el `.docx` lleno, o `invalid_template`, `too_large`, `busy`, `timeout`, `unreadable`. Quien llama entrega **todos** los campos: uno ausente dentro de una lista toma el valor del nivel superior. `fillLimits` (1 MB de datos, 20 MB de resultado) |
+| `@app/documents/stroke-image` | `drawStrokes(strokes)` → un PNG gris con transparencia, de trazos en un lienzo `strokeCanvas` (600 × 200). Sin dependencias |
 | `@app/documents/gotenberg` | `createGotenbergPdfConverter({ url, timeoutMs }).convert(docx)` → el PDF o `unavailable`, sea cual sea la falla: el cuerpo de un error puede citar el documento |
 | `@app/documents/pdf-layout-reader` | `readPdfLayout(bytes, limits?, { tables? })` → páginas con líneas (`PdfLine`: `top`, `x0`, texto, `boldPrefix`, `fontSize`) y sus tramos (`PdfRun`: `x0`, `x1`, texto, `bold`, `size`), SHA-256 y tamaño; o `not_a_pdf`, `too_large`, `encrypted`, `too_many_pages`, `no_text`, `busy`, `timeout`, `unreadable`. Con `tables`, en un PDF etiquetado cada fila de tabla es una línea (celdas unidas por `' | '`, `table: { header }`, en el orden de las etiquetas, también si la tabla está rotada) y los artefactos (cabeceras, números de página) quedan fuera; sin etiquetas, lee igual que sin la opción. `pdfReadLimits` |
 | `@app/documents/testing`, `…/testing/pdf` | `.docx` mínimos en memoria; PDF sintéticos con `pdf-lib` (posición, tamaño y negrita por tramo; tablas etiquetadas, celdas rotadas y artefactos) |
@@ -54,7 +55,10 @@ el contexto llevan XML del documento.
 ## Llenado
 
 Todo valor sale como texto: el motor lo escapa, quita los caracteres que XML no admite y deja `{@x}` siempre
-vacío, porque su contenido entraría como XML sin escapar. F1-08 lo abrirá para las firmas con XML armado aquí.
+vacío, porque su contenido entraría como XML sin escapar.
+
+La excepción es `images` (campo de primer nivel → PNG y tamaño en mm): el XML se arma aquí y `data` sigue sin poder
+llevarlo. La imagen flota sobre un renglón de 1 punto: en la línea, hasta 2 mm de alto pasaban el FO-EM-03 oficial a otra hoja.
 
 Un campo sin valor no debe borrar lo que el formato trae para escribir a mano: `{x}{^x}____{/x}` deja el renglón.
 

@@ -1,6 +1,7 @@
 import { type AuditPlanContentDto, auditPlanLimits } from '@app/audits/contracts';
 import { FormField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
+import { planControlId } from '@/lib/plan-controls';
 
 type AgendaRow = AuditPlanContentDto['agenda'][number];
 
@@ -44,6 +45,7 @@ export function AuditPlanAgenda({ agenda, readOnly, errorOf, onChange }: AuditPl
             {cells.map(({ name, label, type }) => (
               <div key={name} className={name === 'activity' ? 'sm:col-span-2' : undefined}>
                 <FormField
+                  id={planControlId(`agenda.${String(index)}.${name}`)}
                   label={label}
                   optional
                   readOnly={readOnly}
@@ -75,6 +77,7 @@ export function AuditPlanAgenda({ agenda, readOnly, errorOf, onChange }: AuditPl
       ))}
       {!readOnly && (
         <Button
+          id={planControlId('agenda')}
           type="button"
           variant="outline"
           size="sm"

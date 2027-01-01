@@ -4,6 +4,7 @@ import { emptyAuditPlan } from '../domain/audit-plan.ts';
 import { addAuditParticipant } from './add-audit-participant.ts';
 import { changeAuditRegulations } from './change-audit-regulations.ts';
 import { saveAuditPlan } from './save-audit-plan.ts';
+import { plantPlanToApprove } from './testing/plan-approval-fixture.ts';
 import {
   createInMemoryAudits,
   plantAssistant,
@@ -145,6 +146,25 @@ describe('changeAuditRegulations', () => {
     await write(1, law1474);
     expect((await change(ana, { remove: [law87] })).ok).toBe(true);
     expect((await chosen()).map((r) => r.code)).toEqual([law1474]);
+  });
+
+  it('changes none while the plan is approved, not even the head (F1-08, CA5)', async () => {
+    const plan = await plantPlanToApprove();
+    await plan.approve();
+
+    for (const actor of [plan.head, plan.lead, plan.companion]) {
+      for (const [add, remove] of [
+        [[decree1083], []],
+        [[], [law87]],
+      ] as const) {
+        expect(await plan.changeNorms(actor, [...add], [...remove])).toEqual({
+          ok: false,
+          error: 'plan_approved',
+        });
+      }
+    }
+    await plan.startVersion();
+    expect((await plan.changeNorms(plan.companion, [decree1083])).ok).toBe(true);
   });
 
   it('never leaves an audit without norms once it has some (CA5)', async () => {

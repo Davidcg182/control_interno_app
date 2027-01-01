@@ -7,6 +7,8 @@ export interface RegulationSummary {
   code: string;
   title: string;
   kind: CorpusSourceKind;
+  // The text in force on the date.
+  versionId: string;
 }
 
 // The national norms an audit may choose on a date: effective, not retired, by code.
@@ -18,7 +20,7 @@ export async function listAvailableRegulations(
   const sources = await deps.corpus.listEffectiveSources({ asOf: input.asOf });
   return ok(
     sources
-      .map(({ code, title, kind }) => ({ code, title, kind }))
+      .map(({ code, title, kind, versionId }) => ({ code, title, kind, versionId }))
       .sort((a, b) => a.code.localeCompare(b.code)),
   );
 }

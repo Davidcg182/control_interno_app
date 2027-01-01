@@ -1,9 +1,10 @@
 import { GenericContainer, type StartedTestContainer, Wait } from 'testcontainers';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { externalRels, makeDocx } from '../test/make-docx.ts';
-import { fillDocxTemplate } from './docx-renderer.ts';
+import { externalRels, makeDocx, tableXml } from '../test/make-docx.ts';
+import { fillDocxTemplate, type FillImages } from './docx-renderer.ts';
 import { createGotenbergPdfConverter } from './gotenberg-pdf-converter.ts';
 import { readPdfLayout } from './pdf-layout-reader.ts';
+import { drawStrokes } from './stroke-image.ts';
 
 let container: StartedTestContainer;
 
@@ -55,6 +56,47 @@ describe('createGotenbergPdfConverter with a real Gotenberg', { timeout: 90_000 
     expect(layout.value.pages.flatMap((page) => page.lines.map((line) => line.text))).toEqual([
       'Auditor líder: Ana Ruiz & Cía.',
     ]);
+  });
+
+  it('shows the signatures without pushing down what comes after them (F1-08, CA4)', async () => {
+    const design = makeDocx([], {
+      bodyXml: tableXml([
+        ['{@lead}', '{@owner}'],
+        ['AUDITOR', 'PROCESO'],
+      ]),
+    });
+    const convert = async (images: FillImages) => {
+      const filled = await fillDocxTemplate(design, {}, images);
+      if (!filled.ok) throw new Error(filled.error);
+      const pdf = await converter().convert(filled.value);
+      if (!pdf.ok) throw new Error(pdf.error);
+      const layout = await readPdfLayout(pdf.value);
+      if (!layout.ok) throw new Error(layout.error);
+      return {
+        pictures:
+          Buffer.from(pdf.value)
+            .toString('latin1')
+            .match(/\/Subtype\s*\/Image/g)?.length ?? 0,
+        namesAt: layout.value.pages[0]?.lines[0]?.top ?? Infinity,
+      };
+    };
+    const signature = (x: number) => ({
+      png: drawStrokes([
+        [
+          [x, 20],
+          [500, 180],
+        ],
+      ]),
+      widthMm: 30,
+      heightMm: 10,
+    });
+
+    const unsigned = await convert({});
+    const signed = await convert({ lead: signature(20), owner: signature(90) });
+
+    expect(unsigned.pictures).toBe(0);
+    expect(signed.pictures).toBeGreaterThanOrEqual(2);
+    expect(signed.namesAt).toBeLessThanOrEqual(unsigned.namesAt);
   });
 
   it('does not visit an image that a document links (CA9)', async () => {

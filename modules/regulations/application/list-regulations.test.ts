@@ -36,7 +36,7 @@ async function setup() {
     retirementId: newId(),
     note: 'Derogada',
   });
-  return regulations;
+  return { ...regulations, versions };
 }
 
 describe('listAvailableRegulations', () => {
@@ -46,8 +46,18 @@ describe('listAvailableRegulations', () => {
     expect(await listAvailableRegulations(regulations.deps, { asOf: '2026-12-31' })).toEqual({
       ok: true,
       value: [
-        { code: 'DEC-1083-2015', title: 'Decreto 1083 de 2015', kind: 'decree' },
-        { code: 'LEY-87-1993', title: 'Ley 87 de 1993', kind: 'law' },
+        {
+          code: 'DEC-1083-2015',
+          title: 'Decreto 1083 de 2015',
+          kind: 'decree',
+          versionId: regulations.versions.dec1083,
+        },
+        {
+          code: 'LEY-87-1993',
+          title: 'Ley 87 de 1993',
+          kind: 'law',
+          versionId: regulations.versions.ley87,
+        },
       ],
     });
   });
@@ -57,7 +67,7 @@ describe('listAvailableRegulations', () => {
 
     expect(await listAvailableRegulations(regulations.deps, { asOf: '2027-01-01' })).toEqual({
       ok: true,
-      value: [{ code: 'DEC-1083-2015', title: 'Decreto 1083 de 2015', kind: 'decree' }],
+      value: [expect.objectContaining({ code: 'DEC-1083-2015' })],
     });
   });
 

@@ -95,6 +95,7 @@ const messages: Record<string, string> = {
   regulations_required: 'La auditoría ya no tiene normas. Elige al menos una e intenta de nuevo.',
   reader_busy: 'El sistema está preparando otro documento. Intenta de nuevo en un minuto.',
   rate_limited: 'Demasiadas descargas seguidas. Espera un minuto.',
+  plan_approved: 'El plan ya se aprobó. Recarga la página para descargar el documento aprobado.',
   not_found: 'Ya no tienes acceso a esta auditoría.',
 };
 

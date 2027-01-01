@@ -362,6 +362,7 @@ export function createInMemoryRegulations(
             {
               ...source,
               articlePrefixes,
+              versionId: version.id,
               effectiveFrom,
               ...(officialVersion ? { officialVersion } : {}),
             },

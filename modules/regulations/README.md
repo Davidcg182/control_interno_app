@@ -26,7 +26,8 @@ búsqueda: `docs/diseno/011-S0-03-rag-citas.md`.
 ## Reglas
 
 - **Nada se busca sin aprobación.** Ingerir crea una versión candidata; solo `approveCorpusVersion` la vuelve
-  vigente desde su fecha. La versión vigente en `asOf` es la de la aprobación de mayor fecha `<= asOf`.
+  vigente desde su fecha. La versión vigente en `asOf` es la de la aprobación de mayor fecha `<= asOf`. Las listas de normas
+  vigentes traen su `versionId`: la aprobación de un plan guarda con qué texto se hizo.
 - **Quién decide sobre las normas.** Solo el operador, con su cuenta: cada alta, carga, aprobación, descarte y retiro guarda su
   id y su nombre y deja una entrada en la bitácora de "Plataforma". Las capacidades reservadas
   (`operatorOnly`) guardadas en otra entidad no conceden nada.

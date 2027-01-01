@@ -56,7 +56,13 @@ function regulationsRespond(...answers: Partial<AuditRegulationsDto>[]) {
     http.get('/api/audits/:auditId/regulations', () => {
       reads();
       const answer = answers[Math.min(reads.mock.calls.length, answers.length) - 1];
-      return HttpResponse.json({ selected: [], available, canEdit: true, ...answer });
+      return HttpResponse.json({
+        selected: [],
+        available,
+        canEdit: true,
+        planApproved: false,
+        ...answer,
+      });
     }),
   );
   return reads;
@@ -91,7 +97,12 @@ describe('choosing the norms of an audit', () => {
     signedInWith(auditor);
     const reads = regulationsRespond({});
     const sent = changeResponds(() =>
-      HttpResponse.json({ selected: [mine(decree1083), mine(law87)], available, canEdit: true }),
+      HttpResponse.json({
+        selected: [mine(decree1083), mine(law87)],
+        available,
+        canEdit: true,
+        planApproved: false,
+      }),
     );
     const { router, user } = openNorms();
 
@@ -126,7 +137,12 @@ describe('choosing the norms of an audit', () => {
     signedInWith(auditor);
     regulationsRespond({ selected: [ofSomebodyElse(law1474), mine(law87)] });
     const sent = changeResponds(() =>
-      HttpResponse.json({ selected: [mine(decree1083)], available, canEdit: true }),
+      HttpResponse.json({
+        selected: [mine(decree1083)],
+        available,
+        canEdit: true,
+        planApproved: false,
+      }),
     );
     const { user } = openNorms();
 
@@ -186,7 +202,12 @@ describe('choosing the norms of an audit', () => {
       available: [decree1083],
     });
     const sent = changeResponds(() =>
-      HttpResponse.json({ selected: [mine(decree1083)], available: [decree1083], canEdit: true }),
+      HttpResponse.json({
+        selected: [mine(decree1083)],
+        available: [decree1083],
+        canEdit: true,
+        planApproved: false,
+      }),
     );
     const { user } = openNorms();
 
@@ -285,7 +306,7 @@ describe('choosing the norms of an audit', () => {
 
   it('shows the assistant the norms without controls (CA8)', async () => {
     signedInWith(['audits:access', 'audits:audit:read']);
-    regulationsRespond({ selected: [ofSomebodyElse(law87)], canEdit: false });
+    regulationsRespond({ selected: [ofSomebodyElse(law87)], canEdit: false, planApproved: false });
     openNorms();
 
     const list = await screen.findByRole('list', { name: 'Normas de la auditoría' });
@@ -315,7 +336,7 @@ describe('choosing the norms of an audit', () => {
 describe('the norms in the audit detail', () => {
   it('offers the assistant only to see them (CA8)', async () => {
     signedInWith(['audits:access', 'audits:audit:read']);
-    regulationsRespond({ selected: [ofSomebodyElse(law87)], canEdit: false });
+    regulationsRespond({ selected: [ofSomebodyElse(law87)], canEdit: false, planApproved: false });
     renderApp(`/audits/${auditId}`);
 
     expect(await screen.findByText(law87.title)).toBeTruthy();

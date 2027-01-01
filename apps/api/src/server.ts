@@ -87,6 +87,7 @@ const app = buildApp({
     platform,
     planRegulations,
     auditFormsOf(formTemplates),
+    objectStorage,
     planAdvisorOf(assistantConfig, onAssistantFailure),
     assistantConfig.backup && planAdvisorOf(assistantConfig.backup, onAssistantFailure),
   ),
