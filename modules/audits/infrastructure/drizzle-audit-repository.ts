@@ -1,6 +1,6 @@
 import { type Database, withEntityContext } from '@app/database/client';
 import { err, ok } from '@app/kernel/result';
-import { and, desc, eq, inArray, isNotNull, ne, sql, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import { type AuditRepository, codesInCriteria } from '../application/index.ts';
 import {
   auditFormVersions,
@@ -10,45 +10,12 @@ import {
   audits,
   auditPlanSuggestionDecisions,
 } from './audits.schema.ts';
+import { listOverviewOf } from './audit-overview-rows.ts';
 import { choice, lastPlanOf, planColumns, planRecordOf, selectionOf } from './audit-plan-rows.ts';
 import { createPlanVersionMethods } from './audit-plan-versions.ts';
+import { recentViewsOf, viewsOf } from './audit-views.ts';
 import { latestProposalOf } from './drizzle-audit-plan-proposals.ts';
-import { lockAudit, type Transaction } from './lock-audit.ts';
-
-// The join brings the part of the user in each audit. Without includeAll it is also the filter: an
-// audit they do not take part in is never read.
-const viewsOf = (
-  tx: Transaction,
-  entityId: string,
-  userId: string,
-  includeAll: boolean,
-  ...extra: SQL[]
-) =>
-  tx
-    .select({
-      id: audits.id,
-      title: audits.title,
-      type: audits.type,
-      role: auditParticipants.role,
-      createdAt: audits.createdAt,
-      completedSteps: audits.completedSteps,
-    })
-    .from(audits)
-    .leftJoin(
-      auditParticipants,
-      and(
-        eq(auditParticipants.entityId, audits.entityId),
-        eq(auditParticipants.auditId, audits.id),
-        eq(auditParticipants.userId, userId),
-      ),
-    )
-    .where(
-      and(
-        eq(audits.entityId, entityId),
-        includeAll ? undefined : isNotNull(auditParticipants.userId),
-        ...extra,
-      ),
-    );
+import { lockAudit } from './lock-audit.ts';
 
 const participation = (entityId: string, auditId: string) =>
   and(eq(auditParticipants.entityId, entityId), eq(auditParticipants.auditId, auditId));
@@ -76,9 +43,11 @@ export function createDrizzleAuditRepository(db: Database): AuditRepository {
     },
     listVisible: (entityId, userId, includeAll, limit) =>
       withEntityContext(db, entityId, (tx) =>
-        viewsOf(tx, entityId, userId, includeAll)
-          .orderBy(desc(audits.createdAt), desc(audits.id))
-          .limit(limit),
+        recentViewsOf(tx, entityId, userId, includeAll, limit),
+      ),
+    listOverview: (entityId, userId, includeAll, limit) =>
+      withEntityContext(db, entityId, (tx) =>
+        listOverviewOf(tx, entityId, userId, includeAll, limit),
       ),
     listParticipants: (entityId, auditId) =>
       withEntityContext(db, entityId, (tx) =>

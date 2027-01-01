@@ -137,6 +137,25 @@ describe('audits list', () => {
     expect(screen.getByText('Auditor acompañante')).toBeTruthy();
   });
 
+  it('shows the step each audit is in, or that it is completed (CA16)', async () => {
+    signedInWith(auditor);
+    const stepsAfter = (completed: number): AuditDto['steps'] =>
+      newAuditSteps.map(({ step }, i) => ({
+        step,
+        status: i < completed ? 'completed' : i === completed ? 'available' : 'locked',
+      }));
+    listResponds([
+      auditOf({ title: 'Tesorería', steps: stepsAfter(1) }),
+      auditOf({ id: auditOf().id.replace('10', '11'), title: 'Almacén', steps: stepsAfter(6) }),
+    ]);
+    renderApp('/audits');
+
+    expect((await screen.findByRole('link', { name: /Tesorería/ })).textContent).toContain(
+      'Paso 2 de 6 · Lista de verificación',
+    );
+    expect(screen.getByRole('link', { name: /Almacén/ }).textContent).toContain('Completada');
+  });
+
   it('shows no audits content to a user without the module', async () => {
     signedInWith([], []);
     renderApp('/audits/new');

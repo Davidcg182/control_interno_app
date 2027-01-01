@@ -11,7 +11,7 @@ import type {
   AuditView,
 } from './ports.ts';
 
-const readsEveryAudit = (policy: AuditAccessPolicy, actor: AuditActor) =>
+export const readsEveryAudit = (policy: AuditAccessPolicy, actor: AuditActor) =>
   policy.can(actor, 'audits:audit:read_all');
 
 export const viewFor = (

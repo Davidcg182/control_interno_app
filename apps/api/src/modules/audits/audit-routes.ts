@@ -1,9 +1,11 @@
 import { createHash } from 'node:crypto';
 import type {
   assignAuditLead,
+  AuditOverview,
   AuditView,
   createAudit,
   getAudit,
+  getAuditOverview,
   listAudits,
   listLeadCandidates,
 } from '@app/audits/application';
@@ -11,6 +13,8 @@ import {
   assignAuditLeadRequestSchema,
   type AuditDto,
   auditListSchema,
+  type AuditOverviewDto,
+  auditOverviewSchema,
   auditSchema,
   createAuditRequestSchema,
   leadCandidatesSchema,
@@ -29,6 +33,7 @@ export interface AuditRouteUseCases {
   createAudit: UseCase<typeof createAudit>;
   getAudit: UseCase<typeof getAudit>;
   listAudits: UseCase<typeof listAudits>;
+  getAuditOverview: UseCase<typeof getAuditOverview>;
   assignAuditLead: UseCase<typeof assignAuditLead>;
   listLeadCandidates: UseCase<typeof listLeadCandidates>;
 }
@@ -36,6 +41,14 @@ export interface AuditRouteUseCases {
 const toDto = (audit: AuditView): AuditDto => ({
   ...audit,
   createdAt: audit.createdAt.toISOString(),
+});
+
+const overviewDto = ({ audits, truncated }: AuditOverview): AuditOverviewDto => ({
+  audits: audits.map(({ plan, ...audit }) => ({
+    ...audit,
+    plan: { ...plan, pendingSignatures: [...plan.pendingSignatures] },
+  })),
+  truncated,
 });
 
 const forbidden = () => new ProblemError(403, 'forbidden', 'You are not allowed to do this');
@@ -101,6 +114,19 @@ export const auditRoutes: FastifyPluginAsyncZod<{ audits: AuditRouteUseCases }> 
       const listed = await audits.listAudits({ actor: actorOf(request) });
       if (!listed.ok) throw forbidden();
       return { audits: listed.value.map(toDto) };
+    },
+  );
+
+  app.get(
+    '/api/audit-overview',
+    {
+      preValidation: app.requireCapability('audits:audit:read'),
+      schema: { response: { 200: auditOverviewSchema } },
+    },
+    async (request) => {
+      const found = await audits.getAuditOverview({ actor: actorOf(request) });
+      if (!found.ok) throw forbidden();
+      return overviewDto(found.value);
     },
   );
 

@@ -20,6 +20,7 @@ import {
   getAuditPlanForm,
   getAuditRegulations,
   listAuditParticipants,
+  getAuditOverview,
   listAudits,
   listLeadCandidates,
   removeAuditParticipant,
@@ -499,6 +500,7 @@ export function composeAudits(db: Database, platform: Platform, regulations: Aud
     createAudit: (input: InputOf<typeof createAudit>) => createAudit(deps, input),
     getAudit: (input: InputOf<typeof getAudit>) => getAudit(deps, input),
     listAudits: (input: InputOf<typeof listAudits>) => listAudits(deps, input),
+    getAuditOverview: (input: InputOf<typeof getAuditOverview>) => getAuditOverview(deps, input),
     assignAuditLead: (input: InputOf<typeof assignAuditLead>) => assignAuditLead(deps, input),
     listLeadCandidates: (input: InputOf<typeof listLeadCandidates>) =>
       listLeadCandidates(deps, input),

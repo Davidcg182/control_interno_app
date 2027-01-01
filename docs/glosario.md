@@ -211,6 +211,8 @@ Identificadores técnicos de `packages/database`. Por qué y cómo se usan: `pac
 | Anulación de un plan aprobado | `AuditPlanAnnulment` (tabla `audit_plan_annulments`) | Motivo, quién y cuándo. El plan anulado queda de solo lectura y descargable |
 | Firmas pendientes | `pendingSignatures` | Las que no se dibujaron al aprobar; ninguna desde que se sube un documento firmado |
 | Lo que falta para aprobar | `missingForApproval` | Rutas de los campos vacíos, como `agenda.0.place` |
+| Lo pendiente de un plan | `PlanAttention`, `planAttentionOf`, `byUrgency` | `status` (`pending`, `to_reapprove`, `approved`), si faltan normas, cuántas casillas, el aviso de inicio (`soon`, `overdue`) y las firmas. Se calcula, no se guarda |
+| Resumen de auditorías | `AuditOverview`, `getAuditOverview`, `AuditRepository.listOverview` | Una fila por auditoría visible, con su paso actual, su líder y lo pendiente de su plan. `truncated`: hay más de 200 |
 | Aprobar el plan / crear una versión nueva | `approveAuditPlan`, `startPlanVersion` | Los mismos que lo editan (`canEditPlan`) |
 | Subir el documento firmado / descargar un documento | `addSignedPlanDocument`, `downloadPlanDocument` | Sube quien edita el plan; descarga quien ve la auditoría |
 | Almacén de los documentos del plan | `AuditPlanDocuments` (`put`, `get`) | Puerto; adaptador sobre `ObjectStorage`. Falla si el *hash* no coincide |
@@ -388,7 +390,9 @@ Identificadores técnicos de `apps/web`. Cómo se usan: `apps/web/README.md`.
 | Español | Código | Nota |
 |---|---|---|
 | Página de inicio (sin sesión) | ruta `/` | Botón "Iniciar sesión" y mensaje de `login_error` |
-| Inicio con sesión | ruta `/home` | Bienvenida con los módulos visibles |
+| Inicio con sesión | ruta `/home` | Lo pendiente, cómo va todo y los módulos visibles |
+| Por hacer / Cómo va | `HomeTasks`, `HomeProgress` | Bloques de Inicio: pendientes con enlace a donde se resuelven; avance de auditorías, invitaciones y solicitudes |
+| Consultas de Inicio | `useHomeSummary` | Una por bloque, en paralelo y solo con su capacidad |
 | Página del módulo Auditorías | ruta `/audits` | La ruta de cada módulo es su clave; lista las auditorías del actor |
 | Nueva auditoría | ruta `/audits/new` | Formulario con el título y el auditor líder |
 | Detalle de una auditoría | ruta `/audits/$auditId` | Título, tipo y papel del actor |

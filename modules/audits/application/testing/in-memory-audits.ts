@@ -2,7 +2,7 @@ import { newId } from '@app/kernel/id';
 import { err, ok } from '@app/kernel/result';
 import type { AuditProps } from '../../domain/audit.ts';
 import type { AuditParticipant } from '../../domain/audit-participant.ts';
-import { codesInCriteria } from '../../domain/audit-plan.ts';
+import { codesInCriteria, isPlanApproved } from '../../domain/audit-plan.ts';
 import type { PlanDraft } from '../../domain/plan-suggestions.ts';
 import type { AuditRegulationSelection } from '../../domain/audit-regulations.ts';
 import type { AuditActor } from '../actor.ts';
@@ -326,6 +326,11 @@ export function createInMemoryAudits(
     },
   };
 
+  const listVisible = (entityId: string, userId: string, includeAll: boolean, limit: number) =>
+    visibleTo(entityId, userId, includeAll)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .slice(0, limit);
+
   const audits: AuditRepository = {
     create: (audit, lead) => {
       if (!store.audits.some((a) => a.entityId === audit.entityId && a.id === audit.id)) {
@@ -346,11 +351,26 @@ export function createInMemoryAudits(
       Promise.resolve(
         visibleTo(entityId, userId, includeAll).find((v) => v.id === auditId) ?? null,
       ),
-    listVisible: (entityId, userId, includeAll, limit) =>
+    listVisible: (...args) => Promise.resolve(listVisible(...args)),
+    listOverview: (entityId, ...args) =>
       Promise.resolve(
-        visibleTo(entityId, userId, includeAll)
-          .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-          .slice(0, limit),
+        listVisible(entityId, ...args).map((audit) => {
+          const approved = isPlanApproved(audit.completedSteps);
+          const plan = planOf(entityId, audit.id);
+          const documents = planVersionsOf(entityId, audit.id)[0]?.documents ?? [];
+          const lead = store.participants.find(
+            (p) => p.auditId === audit.id && p.role === 'lead_auditor',
+          );
+          if (!lead) throw new Error('Audit without a lead');
+          return {
+            ...audit,
+            leadUserId: lead.userId,
+            plan: !approved && plan ? { version: plan.version, content: plan.content } : null,
+            chosenCodes: approved ? [] : selectionOf(entityId, audit.id).map((r) => r.code),
+            drawn: approved ? documents.flatMap((d) => d.signatures) : [],
+            hasSignedDocument: approved && documents.some((d) => d.kind === 'signed'),
+          };
+        }),
       ),
     listParticipants: (entityId, auditId) =>
       Promise.resolve(

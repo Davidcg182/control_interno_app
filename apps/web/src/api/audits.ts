@@ -2,6 +2,7 @@ import {
   type ApproveAuditPlanRequestDto,
   type AuditDto,
   auditListSchema,
+  auditOverviewSchema,
   auditParticipantsSchema,
   auditPlanFormSchema,
   type AuditPlanOutputDto,
@@ -25,6 +26,12 @@ import { withKey, withType } from './uploads';
 export const auditsQueryOptions = queryOptions({
   queryKey: ['audits'],
   queryFn: () => getJson('/api/audits', auditListSchema),
+  refetchOnWindowFocus: false,
+});
+
+export const auditOverviewQueryOptions = queryOptions({
+  queryKey: ['audit-overview'],
+  queryFn: () => getJson('/api/audit-overview', auditOverviewSchema),
   refetchOnWindowFocus: false,
 });
 
@@ -189,6 +196,16 @@ export const auditStepLabels: Record<AuditStepDto['step'], { name: string; form:
   final_report: { name: 'Informe definitivo', form: 'FO-EM-05' },
   improvement_plan: { name: 'Plan de mejoramiento', form: 'FO-EM-15' },
 };
+
+export const auditStepsInOrder = Object.keys(auditStepLabels) as AuditStepDto['step'][];
+
+export const stepLabel = (step: AuditStepDto['step']): string =>
+  `Paso ${String(auditStepsInOrder.indexOf(step) + 1)} de ${String(auditStepsInOrder.length)} · ${auditStepLabels[step].name}`;
+
+export function currentStepLabel(steps: AuditStepDto[]): string {
+  const current = steps.find(({ status }) => status === 'available');
+  return current ? stepLabel(current.step) : 'Completada';
+}
 
 export const auditStepStatusLabels: Record<AuditStepDto['status'], string> = {
   completed: 'Completado',

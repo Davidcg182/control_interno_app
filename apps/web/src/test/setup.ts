@@ -85,10 +85,15 @@ export const unwrittenPlan: AuditPlanDto = {
   previousVersions: [],
 };
 
-// The shell asks for reminder notices on every page, and the audit and its plan for the
-// participants, the norms and the form; a test that cares overrides these.
+// The shell asks for reminder notices on every page, the home for its summary, and the audit and
+// its plan for the participants, the norms and the form; a test that cares overrides these.
 export const server = setupServer(
   http.get('/api/reminders', () => HttpResponse.json({ notices: [] })),
+  http.get('/api/audit-overview', () => HttpResponse.json({ audits: [], truncated: false })),
+  http.get('/api/team', () => HttpResponse.json({ members: [], roles: [] })),
+  http.get('/api/form-templates', () => HttpResponse.json({ formTemplates: [], baseForms: [] })),
+  http.get('/api/regulations/requests', () => HttpResponse.json({ requests: [] })),
+  http.get('/api/operator/regulations/requests', () => HttpResponse.json({ requests: [] })),
   http.get('/api/audits/:auditId/participants', () =>
     HttpResponse.json({ participants: [], canManage: false, candidates: [] }),
   ),

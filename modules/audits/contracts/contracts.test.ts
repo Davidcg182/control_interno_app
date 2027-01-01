@@ -12,9 +12,11 @@ import { maxRegulationsPerAudit } from '../domain/audit-regulations.ts';
 import { maxSignedDocumentBytes } from '../application/add-signed-plan-document.ts';
 import { planSigners, signatureCanvas } from '../domain/drawn-signature.ts';
 import { reasonLimits } from '../domain/plan-approval.ts';
+import { planAttentionStatuses, startAlerts } from '../domain/plan-attention.ts';
 import {
   approveAuditPlanRequestSchema,
   assignAuditLeadRequestSchema,
+  auditOverviewSchema,
   auditParticipantRoleSchema,
   auditPlanContentSchema,
   auditPlanLimits,
@@ -129,6 +131,13 @@ describe('audits contracts', () => {
     expect(at(0, signatureCanvas.height + 1)).toBe(false);
     expect(planReasonLimits).toEqual(reasonLimits);
     expect(maxSignedPlanDocumentBytes).toBe(maxSignedDocumentBytes);
+  });
+
+  it('answers what is pending in a plan as the domain says it', () => {
+    const { plan } = auditOverviewSchema.shape.audits.element.shape;
+
+    expect(plan.shape.status.options).toEqual([...planAttentionStatuses]);
+    expect(plan.shape.start.unwrap().shape.alert.options).toEqual([...startAlerts]);
   });
 
   describe('the content of a plan', () => {

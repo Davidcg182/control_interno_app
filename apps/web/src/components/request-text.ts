@@ -1,5 +1,12 @@
 import type { EntityRegulationRequestDto } from '@app/regulations/contracts';
 
+export const requestStatusNames: Record<EntityRegulationRequestDto['status'], string> = {
+  pending: 'Pendiente',
+  fulfilled: 'Atendida',
+  rejected: 'Rechazada',
+  cancelled: 'Anulada',
+};
+
 type Requested = Pick<EntityRegulationRequestDto, 'kind' | 'articlePrefixes'>;
 
 const kindNames: Record<Requested['kind'], string> = {

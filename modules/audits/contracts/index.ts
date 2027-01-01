@@ -227,6 +227,37 @@ export const auditPlanSchema = z.object({
   ),
 });
 
+// What the home page says of each audit: never the content of its plan.
+export const auditOverviewSchema = z.object({
+  // The most urgent first, and then the most recent.
+  audits: z.array(
+    z.object({
+      id: z.uuid(),
+      title: z.string(),
+      // null: the actor reads the audit without taking part in it.
+      role: auditParticipantRoleSchema.nullable(),
+      // null: the lead is disabled.
+      leadName: z.string().nullable(),
+      // null: every step is completed.
+      currentStep: auditStepSchema.nullable(),
+      // The actor is who approves the plan and gets it signed.
+      canAct: z.boolean(),
+      plan: z.object({
+        // to_reapprove: a new version of a plan that was approved.
+        status: z.enum(['pending', 'to_reapprove', 'approved']),
+        regulationsMissing: z.boolean(),
+        // Without the norms, and with the agenda as one.
+        missingBoxes: z.int().min(0),
+        // Only while it is not approved, from five days before the date.
+        start: z.object({ date: z.iso.date(), alert: z.enum(['soon', 'overdue']) }).nullable(),
+        pendingSignatures: z.array(planSignerSchema),
+      }),
+    }),
+  ),
+  // There are older ones, left out.
+  truncated: z.boolean(),
+});
+
 export const signatureLimits = { width: 600, height: 200, strokes: 100, points: 3000 } as const;
 
 // Points and never a picture: the server draws them, so nobody passes an image as a signature.
@@ -323,5 +354,6 @@ export type ChangeAuditRegulationsRequestDto = z.infer<typeof changeAuditRegulat
 export type AuditRegulationsDto = z.infer<typeof auditRegulationsSchema>;
 export type LeadCandidatesDto = z.infer<typeof leadCandidatesSchema>;
 export type CreateAuditRequestDto = z.infer<typeof createAuditRequestSchema>;
+export type AuditOverviewDto = z.infer<typeof auditOverviewSchema>;
 export type AuditDto = z.infer<typeof auditSchema>;
 export type AuditListDto = z.infer<typeof auditListSchema>;

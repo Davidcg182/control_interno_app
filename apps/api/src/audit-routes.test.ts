@@ -1,4 +1,10 @@
-import { auditListSchema, auditSchema, leadCandidatesSchema } from '@app/audits/contracts';
+import {
+  auditListSchema,
+  auditOverviewSchema,
+  auditSchema,
+  leadCandidatesSchema,
+} from '@app/audits/contracts';
+import { completePlan } from '@app/audits/application/testing';
 import { newId } from '@app/kernel/id';
 import { createRole, registerUser, startSession } from '@app/platform/application';
 import {
@@ -274,6 +280,75 @@ describe('GET /api/audits', () => {
     const cookie = await signInWithout(s, ['audits:access']);
 
     expect((await get(s, '/api/audits', cookie)).json()).toMatchObject({ code: 'forbidden' });
+  });
+});
+
+describe('GET /api/audit-overview', () => {
+  const url = '/api/audit-overview';
+
+  it('tells the head and the lead what is pending, without the content of the plan', async () => {
+    const s = await setup();
+    const { id, title } = auditSchema.parse((await post(s)).json());
+    s.auditStore.plans.push({
+      id: newId(),
+      entityId: s.ana.entityId,
+      auditId: id,
+      version: 1,
+      revision: 1,
+      content: { ...completePlan, scope: '' },
+      updatedBy: s.ana.userId,
+      updatedAt: new Date(),
+      lastChangeId: newId(),
+    });
+
+    const response = await get(s, url);
+
+    expect(response.statusCode).toBe(200);
+    const audit = {
+      id,
+      title,
+      role: null,
+      leadName: 'sub-ana',
+      currentStep: 'plan',
+      canAct: true,
+      plan: {
+        status: 'pending',
+        regulationsMissing: true,
+        missingBoxes: 1,
+        start: { date: completePlan.startDate, alert: 'overdue' },
+        pendingSignatures: [],
+      },
+    };
+    expect(response.json()).toEqual({ audits: [audit], truncated: false });
+    expect(response.body).not.toContain(completePlan.objective);
+    expect(auditOverviewSchema.parse((await get(s, url, s.anaCookie)).json())).toEqual({
+      audits: [{ ...audit, role: 'lead_auditor' }],
+      truncated: false,
+    });
+  });
+
+  it('shows nothing of another entity nor of an audit without a part in it (CA14)', async () => {
+    const s = await setup();
+    await post(s);
+    const other = await plantActiveUser(s.platform, 'B', 'sub-otra');
+    await plantHeadUser(s.platform, other.entityId, 'sub-otro-jefe');
+    const outsider = await signInWithout(s, ['audits:access', 'audits:audit:read']);
+
+    for (const cookie of [await s.signIn('sub-otro-jefe'), outsider]) {
+      const response = await get(s, url, cookie);
+      expect([response.statusCode, response.json()]).toEqual([
+        200,
+        { audits: [], truncated: false },
+      ]);
+    }
+  });
+
+  it('answers 401 without a session and 403 without audits:audit:read', async () => {
+    const s = await setup();
+    const cookie = await signInWithout(s, ['audits:access']);
+
+    expect(problemOf(await get(s, url, ''))).toEqual([401, 'unauthenticated']);
+    expect(problemOf(await get(s, url, cookie))).toEqual([403, 'forbidden']);
   });
 });
 

@@ -56,6 +56,7 @@ El orden importa: el 404 de `problem-details` usa el limitador que registra `sec
 | `PUT /api/audits/:auditId/lead` (`{ userId }`) | `audits:participant:assign_all` | 204 (repetirlo no cambia nada); el anterior queda como acompañante; 403; 404; 422 `lead_not_assignable` |
 | `GET /api/audit-lead-candidates` | `audits:audit:read`, y `audits:audit:create` o `audits:participant:assign_all` | 200 `{ candidates: [{ userId, displayName }] }`: usuarios activos que pueden editar auditorías |
 | `GET /api/audits` | `audits:audit:read` | 200 `{ audits: AuditDto[] }`: las 200 más recientes en las que el actor participa (con `audits:audit:read_all`, todas las de la entidad) |
+| `GET /api/audit-overview` | `audits:audit:read` | 200 `{ audits: [{ id, title, role, leadName \| null, currentStep \| null, canAct, plan: { status, regulationsMissing, missingBoxes, start \| null, pendingSignatures } }], truncated }`: las mismas 200, las más urgentes primero, sin el contenido del plan; `truncated` si hay más |
 | `GET /api/audits/:auditId` | `audits:audit:read` | 200 `AuditDto`; 404 `not_found` si no existe, es de otra entidad o el actor no la ve (sin distinguir) |
 | `GET /api/audits/:auditId/participants` | `audits:audit:read` | 200 `{ participants, canManage, candidates }` (candidatos solo para quien puede compartir); 404 como arriba |
 | `PUT` y `DELETE /api/audits/:auditId/participants/:userId` | `audits:audit:read` y ser el líder, o `audits:participant:assign_all` | 204 (repetirlo no falla); 403; 404 (auditoría o persona); 409 `lead_cannot_be_removed` |

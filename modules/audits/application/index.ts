@@ -4,6 +4,7 @@ export {
   type AuditPlanContent,
   codesInCriteria,
   completeAuditPlan,
+  isPlanApproved,
   type PlanChange,
   type PlanRefusal,
 } from '../domain/audit-plan.ts';
@@ -59,6 +60,7 @@ export { createAudit, type CreateAuditInput } from './create-audit.ts';
 export { assignAuditLead } from './assign-audit-lead.ts';
 export { type LeadCandidate, listLeadCandidates } from './list-lead-candidates.ts';
 export { getAudit } from './get-audit.ts';
+export { type AuditOverview, getAuditOverview } from './get-audit-overview.ts';
 export {
   approveAuditPlan,
   type ApproveAuditPlanInput,
@@ -102,6 +104,7 @@ export type {
   AuditFormRequest,
   AuditForms,
   AuditFormValues,
+  AuditOverviewRecord,
   AuditPlanDocuments,
   AuditPlanProposals,
   AuditPlanRecord,

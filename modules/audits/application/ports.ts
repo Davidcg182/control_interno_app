@@ -5,6 +5,7 @@ import type { AuditPlanContent, PlanChange, PlanInForce } from '../domain/audit-
 import type { ChosenRegulation, SelectionChange } from '../domain/audit-regulations.ts';
 import type { AuditStepState } from '../domain/audit-steps.ts';
 import type { DrawnSignature, PlanSigner } from '../domain/drawn-signature.ts';
+import type { PlanToAttend } from '../domain/plan-attention.ts';
 import type { FindingProposal } from '../domain/finding-proposal.ts';
 import type {
   PlanDraft,
@@ -22,6 +23,11 @@ export interface AuditRecord {
   role: AuditParticipantRole | null;
   createdAt: Date;
   completedSteps: number;
+}
+
+// The audit and what tells how its plan is going, read together for many audits at once.
+export interface AuditOverviewRecord extends AuditRecord, Omit<PlanToAttend, 'completedSteps'> {
+  leadUserId: string;
 }
 
 export interface AuditView extends Omit<AuditRecord, 'completedSteps'> {
@@ -130,6 +136,14 @@ export interface AuditRepository {
     includeAll: boolean,
     limit: number,
   ): Promise<AuditRecord[]>;
+  // Like listVisible. The plan and the norms come only while it is not approved; the signatures,
+  // once it is.
+  listOverview(
+    entityId: string,
+    userId: string,
+    includeAll: boolean,
+    limit: number,
+  ): Promise<AuditOverviewRecord[]>;
   listParticipants(
     entityId: string,
     auditId: string,

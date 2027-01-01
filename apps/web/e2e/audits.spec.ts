@@ -306,9 +306,25 @@ test('the lead approves and signs the plan, uploads it signed and starts a new v
   await expect(chosenNorms(head)).toHaveText([law87]);
   const auditPath = new URL(head.url()).pathname;
   const restoreForm = await withOfficialPlanForm(head);
+  // The home has five by group: the rest has to be asked for.
+  const home = await lead.context().newPage();
+  const taskInHome = async () => {
+    await home.goto('/home');
+    const tasks = home.getByRole('region', { name: 'Por hacer' });
+    await expect(tasks).toBeVisible();
+    await expect(tasks.getByText('Cargando…')).toHaveCount(0);
+    for (const more of await tasks.getByRole('button', { name: /^Mostrar/ }).all()) {
+      await more.click();
+    }
+    return tasks.getByRole('listitem').filter({ hasText: title });
+  };
 
   try {
     await test.step('the lead is told what is missing and completes the plan', async () => {
+      const task = await taskInHome();
+      await expect(task).toContainText('Plan sin aprobar');
+      await task.getByRole('link', { name: title }).click();
+      await expect(home).toHaveURL(`${auditPath}/plan`);
       await lead.goto(`${auditPath}/plan`);
       await expect(approve(lead)).toBeDisabled();
       const missing = lead.getByRole('list', { name: 'Falta para aprobar' });
@@ -375,6 +391,7 @@ test('the lead approves and signs the plan, uploads it signed and starts a new v
       });
       await expect(lead.getByText('Falta la firma del líder del proceso.')).toBeVisible();
       await expect(lead.getByLabel('Objetivo')).not.toBeEditable();
+      await expect(await taskInHome()).toContainText('Falta la firma del líder del proceso');
     });
 
     await test.step('the next step is available and the norms are locked, also for the head', async () => {
@@ -400,6 +417,7 @@ test('the lead approves and signs the plan, uploads it signed and starts a new v
       await lead.getByRole('button', { name: 'Subir documento firmado' }).click();
       await expect(downloads(lead)).toHaveCount(2);
       await expect(lead.getByText(/Falta la firma/)).toHaveCount(0);
+      await expect(await taskInHome()).toHaveCount(0);
     });
 
     await test.step('a new version reopens the step and keeps the annulled one', async () => {
@@ -414,6 +432,7 @@ test('the lead approves and signs the plan, uploads it signed and starts a new v
       await expect(lead.getByText('Plan guardado.')).toBeVisible();
       await head.goto(auditPath);
       await expect(auditSteps(head).nth(1)).toContainText('Bloqueado');
+      await expect(await taskInHome()).toContainText('Plan por aprobar de nuevo');
     });
 
     await test.step('on a phone it is signed with the finger, without moving the page', async () => {

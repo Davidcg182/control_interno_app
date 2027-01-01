@@ -9,6 +9,8 @@ const webOrigin = 'http://localhost:5173';
 export default defineConfig({
   testDir: 'e2e',
   forbidOnly: true,
+  // In parallel the suite goes over the requests the API takes from one address in a minute.
+  workers: 1,
   reporter: 'list',
   use: { baseURL: webOrigin, trace: 'retain-on-failure' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],

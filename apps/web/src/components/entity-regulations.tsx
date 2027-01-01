@@ -1,8 +1,4 @@
-import type {
-  CreateRegulationRequestDto,
-  EntityRegulationRequestDto,
-  RegulationInForceDto,
-} from '@app/regulations/contracts';
+import type { CreateRegulationRequestDto, RegulationInForceDto } from '@app/regulations/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type SubmitEvent, useId, useState } from 'react';
 import {
@@ -17,7 +13,7 @@ import { useAttemptKey } from '@/api/use-attempt-key';
 import { EntityDocuments } from '@/components/entity-documents';
 import { FormField } from '@/components/form-field';
 import { RegulationProblem, RegulationsLoadProblem } from '@/components/regulation-problem';
-import { requestText } from '@/components/request-text';
+import { requestStatusNames, requestText } from '@/components/request-text';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { articlesText, parseArticles } from '@/lib/articles';
@@ -198,13 +194,6 @@ function RequestForm({ regulations }: { regulations: RegulationInForceDto[] }) {
   );
 }
 
-const statusNames: Record<EntityRegulationRequestDto['status'], string> = {
-  pending: 'Pendiente',
-  fulfilled: 'Atendida',
-  rejected: 'Rechazada',
-  cancelled: 'Anulada',
-};
-
 function MyRequests() {
   const { capabilities } = useActor();
   const queryClient = useQueryClient();
@@ -240,7 +229,7 @@ function MyRequests() {
               <div className="flex min-w-0 flex-col gap-1">
                 <span className="font-medium">{request.norm}</span>
                 <span className="text-sm">
-                  {statusNames[request.status]} · {requestText(request)}
+                  {requestStatusNames[request.status]} · {requestText(request)}
                 </span>
                 <span className="text-sm text-muted-foreground">
                   Enviada el {formatMoment(request.requestedAt)}: {request.reason}
