@@ -13,6 +13,8 @@ const auditSteps = (page: Page) =>
 test('the head creates an audit and starts its plan, and its lead finishes and downloads it', async ({
   browser,
 }) => {
+  // The whole life of a plan with two people: close to the 30 s a test gets by default.
+  test.setTimeout(60_000);
   const title = `Auditoría e2e ${String(Date.now())}`;
   const head = await (await browser.newContext()).newPage();
   const auditor = await (await browser.newContext()).newPage();
@@ -108,7 +110,11 @@ test('the head creates an audit and starts its plan, and its lead finishes and d
       .getByRole('link', { name: /Plan de auditoría/ })
       .click();
     await expect(head.getByRole('heading', { name: 'Plan de auditoría' })).toBeVisible();
+    // Only what it lacks: asking would spend the daily quota of the model in every run.
+    await expect(head.getByText('Primero completa el objetivo y el alcance.')).toBeVisible();
+    await expect(head.getByRole('button', { name: 'Sugerir con IA' })).toBeDisabled();
     await head.getByLabel('Objetivo').fill('Verificar el proceso');
+    await expect(head.getByText('Primero completa el alcance.')).toBeVisible();
     await head.getByRole('button', { name: 'Agregar criterio' }).click();
     const criterion = head.getByRole('group', { name: 'Criterio 1' });
     await criterion.getByLabel('Norma').selectOption(law87);

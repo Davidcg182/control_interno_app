@@ -196,6 +196,34 @@ export const auditPlanSchema = z.object({
 export const saveAuditPlanRequestSchema = z.object({
   revision,
   content: auditPlanContentSchema,
+  // The suggestions taken into the content. Whether they were edited is told from the content.
+  acceptedSuggestionIds: z.array(z.uuid()).max(100).default([]),
+});
+
+const suggestion = { id: z.uuid(), text: z.string() };
+
+// What the assistant proposes for the plan and nobody has decided yet.
+export const planSuggestionSchema = z.discriminatedUnion('field', [
+  z.object({ ...suggestion, field: z.literal('resources') }),
+  z.object({ ...suggestion, field: z.literal('risksAndOpportunities') }),
+  z.object({
+    ...suggestion,
+    field: z.literal('criteria'),
+    regulationCode: z.string(),
+    // Both are literal text of the norm; leadIn opens the list the quote is an item of.
+    citation: z.object({ label: z.string(), quote: z.string(), leadIn: z.string().optional() }),
+  }),
+]);
+
+// useBackup follows a 503 assistant_backup_available.
+export const suggestAuditPlanRequestSchema = z.object({ useBackup: z.boolean().default(false) });
+
+export const planSuggestionsSchema = z.object({
+  suggestions: z.array(planSuggestionSchema),
+  // The norms of the audit without an applicable article.
+  uncoveredCodes: z.array(z.string()),
+  // How many were left out because they could not be traced to a source.
+  discarded: z.int().min(0),
 });
 
 // Which design the plan comes out with; formVersion is null for the provisional one of the app.
@@ -209,7 +237,9 @@ export const downloadAuditPlanRequestSchema = z.object({ output: auditPlanOutput
 
 export type AuditPlanContentDto = z.infer<typeof auditPlanContentSchema>;
 export type AuditPlanDto = z.infer<typeof auditPlanSchema>;
-export type SaveAuditPlanRequestDto = z.infer<typeof saveAuditPlanRequestSchema>;
+export type PlanSuggestionDto = z.infer<typeof planSuggestionSchema>;
+export type PlanSuggestionsDto = z.infer<typeof planSuggestionsSchema>;
+export type SaveAuditPlanRequestDto = z.input<typeof saveAuditPlanRequestSchema>;
 export type AuditPlanFormDto = z.infer<typeof auditPlanFormSchema>;
 export type AuditPlanOutputDto = z.infer<typeof auditPlanOutputSchema>;
 export type ChangeAuditRegulationsRequestDto = z.infer<typeof changeAuditRegulationsRequestSchema>;

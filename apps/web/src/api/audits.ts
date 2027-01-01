@@ -10,6 +10,7 @@ import {
   type ChangeAuditRegulationsRequestDto,
   type CreateAuditRequestDto,
   leadCandidatesSchema,
+  planSuggestionsSchema,
   type SaveAuditPlanRequestDto,
 } from '@app/audits/contracts';
 import { idempotencyKeyHeader } from '@app/platform/contracts';
@@ -96,6 +97,28 @@ export const auditPlanQueryOptions = (auditId: string) =>
 
 export const saveAuditPlan = (auditId: string, body: SaveAuditPlanRequestDto) =>
   putJson(planPath(auditId), auditPlanSchema, { body });
+
+const suggestionsPath = (auditId: string) => `${planPath(auditId)}/suggestions`;
+
+// Under its own key: a saving reads the plan again, not this.
+export const planSuggestionsQueryOptions = (auditId: string) =>
+  queryOptions({
+    queryKey: ['audits', auditId, 'plan-suggestions'],
+    queryFn: () => getJson(suggestionsPath(auditId), planSuggestionsSchema),
+    refetchOnWindowFocus: false,
+  });
+
+export const suggestAuditPlan = (auditId: string, idempotencyKey: string, useBackup = false) =>
+  postJson(suggestionsPath(auditId), planSuggestionsSchema, {
+    headers: { [idempotencyKeyHeader]: idempotencyKey },
+    body: { useBackup },
+  });
+
+export const rejectPlanSuggestion = (auditId: string, suggestionId: string) =>
+  postJson(
+    `${suggestionsPath(auditId)}/${encodeURIComponent(suggestionId)}/rejection`,
+    z.undefined(),
+  );
 
 export const auditPlanFormQueryOptions = (auditId: string) =>
   queryOptions({

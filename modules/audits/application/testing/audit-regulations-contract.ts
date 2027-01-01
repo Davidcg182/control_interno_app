@@ -112,5 +112,35 @@ export function describeAuditRegulationsContract(
         value: { outcome: 'no_source', reason: 'outside_selection' },
       });
     });
+
+    it('finds passages of each norm given, and of nothing else, with what a citation needs', async () => {
+      const { regulations, fixture } = await setup();
+      const { chosen, notChosen, query, asOf } = fixture;
+
+      const passagesOf = async (codes: string[]) => {
+        const found = await regulations.findPassages({ query, asOf, codes, perNorm: 1 });
+        if (!found.ok) throw new Error(found.error);
+        return found.value;
+      };
+
+      const both = await passagesOf([chosen.code, notChosen.code]);
+      expect(both.map((p) => p.documentCode)).toEqual([chosen.code, notChosen.code]);
+      for (const passage of both) {
+        expect(passage).toEqual({
+          passageId: expect.any(String) as unknown,
+          versionId: expect.any(String) as unknown,
+          documentCode: expect.any(String) as unknown,
+          location: expect.stringMatching(/\S/) as unknown,
+          citation: expect.stringContaining(passage.location) as unknown,
+          heading: expect.stringMatching(/\S/) as unknown,
+          // Only the items of a list have one.
+          ...('leadIn' in passage ? { leadIn: expect.stringMatching(/\S/) as unknown } : {}),
+          text: expect.stringMatching(/\S/) as unknown,
+        });
+      }
+      expect(both[0]?.citation).toContain(chosen.title);
+      expect(await passagesOf([fixture.entityDocumentCode])).toEqual([]);
+      expect(await passagesOf([])).toEqual([]);
+    });
   });
 }

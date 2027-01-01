@@ -1,3 +1,4 @@
+import { createFakePlanAdvisor } from '@app/audits/application/testing';
 import { auditListSchema, auditSchema } from '@app/audits/contracts';
 import { ownerPool, runtimeDatabase } from '@app/database/testing';
 import { newId } from '@app/kernel/id';
@@ -67,7 +68,13 @@ const app = buildApp({
   documents: composeEntityDocuments(db, platform, { objectStorage, embedder: noEmbeddingModel }),
   regulations: { ...corpus.administration, ...regulationRequests },
   audits,
-  auditPlan: composeAuditPlan(db, platform, auditRegulations, auditFormsOf(formTemplates)),
+  auditPlan: composeAuditPlan(
+    db,
+    platform,
+    auditRegulations,
+    auditFormsOf(formTemplates),
+    createFakePlanAdvisor(),
+  ),
   reminders: composeReminders(db, audits, noMail),
 });
 

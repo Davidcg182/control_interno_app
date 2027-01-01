@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  loadAssistantConfig,
   loadConfig,
   loadIdentityAdminConfig,
   loadMailConfig,
@@ -188,6 +189,56 @@ describe('loadRegulationsConfig', () => {
         message: expect.not.stringContaining('gemini-secret-value') as string,
       }),
     );
+  });
+});
+
+describe('loadAssistantConfig', () => {
+  const keys = { GEMINI_API_KEY: 'gemini-secret-value', CLAUDE_API_KEY: 'claude-secret-value' };
+
+  it('drafts on the free model within 90 s unless told otherwise', () => {
+    expect(loadAssistantConfig({ GEMINI_API_KEY: keys.GEMINI_API_KEY })).toEqual({
+      model: 'gemini-4-hydrogen',
+      apiKey: 'gemini-secret-value',
+      timeoutMs: 90_000,
+    });
+    expect(loadAssistantConfig({ ...keys, DRAFTING_TIMEOUT_MS: '5' }).timeoutMs).toBe(5);
+  });
+
+  it('gives each model the key of its provider', () => {
+    expect(loadAssistantConfig({ ...keys, DRAFTING_MODEL: 'claude-sonnet-5-6' })).toMatchObject({
+      model: 'claude-sonnet-5-6',
+      apiKey: 'claude-secret-value',
+    });
+  });
+
+  it('backs the paid model with the free one, when its key is there', () => {
+    const paid = { CLAUDE_API_KEY: keys.CLAUDE_API_KEY, DRAFTING_MODEL: 'claude-sonnet-5-6' };
+
+    expect(loadAssistantConfig({ ...keys, ...paid }).backup).toEqual({
+      model: 'gemini-4-hydrogen',
+      apiKey: 'gemini-secret-value',
+      timeoutMs: 90_000,
+    });
+    expect(loadAssistantConfig(paid)).not.toHaveProperty('backup');
+  });
+
+  it.each([
+    ['GEMINI_API_KEY is required', {}],
+    [
+      'CLAUDE_API_KEY is required',
+      { GEMINI_API_KEY: keys.GEMINI_API_KEY, DRAFTING_MODEL: 'claude-sonnet-5-6' },
+    ],
+    ['DRAFTING_MODEL must be one of', { ...keys, DRAFTING_MODEL: 'another' }],
+    ['DRAFTING_TIMEOUT_MS must be a number', { ...keys, DRAFTING_TIMEOUT_MS: '0' }],
+  ])('says %s without echoing a key', (problem, env) => {
+    let message = '';
+    try {
+      loadAssistantConfig(env);
+    } catch (error) {
+      message = String(error);
+    }
+    expect(message).toContain(problem);
+    expect(message).not.toContain('secret-value');
   });
 });
 

@@ -3,6 +3,7 @@ import { err, ok } from '@app/kernel/result';
 import type { AuditProps } from '../../domain/audit.ts';
 import type { AuditParticipant } from '../../domain/audit-participant.ts';
 import { codesInCriteria } from '../../domain/audit-plan.ts';
+import type { PlanDraft } from '../../domain/plan-suggestions.ts';
 import type { AuditRegulationSelection } from '../../domain/audit-regulations.ts';
 import type { AuditActor } from '../actor.ts';
 import { createAudit } from '../create-audit.ts';
@@ -11,14 +12,23 @@ import type {
   AuditActivity,
   AuditActivityLog,
   AuditForms,
+  AuditPlanProposals,
   AuditPlanRecord,
   AuditRegulations,
   AuditRecord,
   AuditRepository,
   AuditTeamDirectory,
   AvailableRegulation,
+  NewPlanProposal,
+  PlanAdviceFailure,
+  PlanAdviceRequest,
+  PlanAdvisor,
+  PlanProposalRecord,
+  RegulationPassagesRequest,
   RegulationSearchRequest,
+  SuggestionDecision,
 } from '../ports.ts';
+import { testPlanDraft } from './test-plan-draft.ts';
 import { createInMemoryAuditForms, type InMemoryAuditForms } from './in-memory-audit-forms.ts';
 import type { AuditRegulationsFixture } from './audit-regulations-contract.ts';
 
@@ -48,6 +58,8 @@ export interface InMemoryAuditRegulations {
     // Codes no longer in force.
     retired: Set<string>;
     down: boolean;
+    passageRequests: RegulationPassagesRequest[];
+    passagesFail: 'unavailable' | 'quota_exhausted' | undefined;
   };
 }
 
@@ -59,6 +71,8 @@ export function createInMemoryAuditRegulations(): InMemoryAuditRegulations {
     availableAsOf: [],
     retired: new Set(),
     down: false,
+    passageRequests: [],
+    passagesFail: undefined,
   };
   const fixture = inMemoryRegulationsFixture;
   const regulations: AuditRegulations = {
@@ -90,8 +104,55 @@ export function createInMemoryAuditRegulations(): InMemoryAuditRegulations {
       }));
       return Promise.resolve(ok({ outcome: 'source' as const, sources }));
     },
+    findPassages: (request) => {
+      store.passageRequests.push(request);
+      if (store.passagesFail) return Promise.resolve(err(store.passagesFail));
+      return Promise.resolve(
+        ok(
+          request.codes.flatMap((code) =>
+            availableRegulations
+              .filter((r) => r.code === code && !store.retired.has(code))
+              .map(({ title }) => ({
+                passageId: `passage-${code}`,
+                versionId: `version-${code}`,
+                documentCode: code,
+                location: 'art. 12, lit. e)',
+                citation: `${title}, art. 12, lit. e)`,
+                heading: `${title} — Artículo 12. Funciones`,
+                leadIn: 'Serán funciones del auditor interno las siguientes:',
+                text: 'e) Velar por el cumplimiento de las leyes, normas y políticas de la organización;',
+              })),
+          ),
+        ),
+      );
+    },
   };
   return { regulations, store };
+}
+
+export type FakePlanAdvisor = PlanAdvisor & {
+  requests: PlanAdviceRequest[];
+  draft: PlanDraft;
+  failure: PlanAdviceFailure | undefined;
+  model: string;
+};
+
+export function createFakePlanAdvisor(): FakePlanAdvisor {
+  const advisor: FakePlanAdvisor = {
+    requests: [],
+    draft: testPlanDraft,
+    failure: undefined,
+    model: 'fake-model',
+    suggest: (request) => {
+      advisor.requests.push(request);
+      return Promise.resolve(
+        advisor.failure
+          ? err(advisor.failure)
+          : ok({ draft: advisor.draft, model: advisor.model, promptVersion: 'fake-prompt-v1' }),
+      );
+    },
+  };
+  return advisor;
 }
 
 export interface InMemoryAudits {
@@ -111,7 +172,13 @@ export interface InMemoryAudits {
     selections: (AuditRegulationSelection & { entityId: string })[];
     plans: (AuditPlanRecord & { entityId: string; auditId: string })[];
     formVersions: { entityId: string; auditId: string; formCode: string; versionId: string }[];
+    proposals: (NewPlanProposal & { createdAt: Date })[];
+    decisions: (SuggestionDecision & { entityId: string; proposalId: string })[];
   };
+  proposals: AuditPlanProposals;
+  advisor: FakePlanAdvisor;
+  backupAdvisor?: FakePlanAdvisor;
+  dayStart: () => Date;
   forms: AuditForms;
   formsFake: InMemoryAuditForms;
   dayOf: (instant: Date) => string;
@@ -139,6 +206,8 @@ export function createInMemoryAudits(
     selections: [],
     plans: [],
     formVersions: [],
+    proposals: [],
+    decisions: [],
   };
 
   const partOf = (entityId: string, auditId: string, userId: string) =>
@@ -167,6 +236,58 @@ export function createInMemoryAudits(
     if (!plan) return null;
     const { id, version, revision, content, updatedBy, updatedAt, lastChangeId } = plan;
     return { id, version, revision, content, updatedBy, updatedAt, lastChangeId };
+  };
+
+  const proposalsOf = (entityId: string, auditId: string) =>
+    store.proposals.filter((p) => p.entityId === entityId && p.auditId === auditId);
+  const proposalRecordOf = (proposal: NewPlanProposal | undefined): PlanProposalRecord | null => {
+    if (!proposal) return null;
+    const { id, requestedBy, suggestions, uncoveredCodes, discarded } = proposal;
+    const decisions = store.decisions
+      .filter((d) => d.proposalId === id)
+      .map(({ suggestionId, decision, entryId, decidedBy }) => ({
+        suggestionId,
+        decision,
+        entryId,
+        decidedBy,
+      }));
+    return { id, requestedBy, suggestions, uncoveredCodes, discarded, decisions };
+  };
+  const latestProposal = (entityId: string, auditId: string) =>
+    proposalRecordOf(proposalsOf(entityId, auditId).at(-1));
+
+  const proposals: AuditPlanProposals = {
+    save: (proposal) => {
+      if (!store.proposals.some((p) => p.id === proposal.id)) {
+        store.proposals.push({ ...proposal, createdAt: options.now() });
+      }
+      return Promise.resolve();
+    },
+    find: (entityId, auditId, proposalId) =>
+      Promise.resolve(
+        proposalRecordOf(proposalsOf(entityId, auditId).find((p) => p.id === proposalId)),
+      ),
+    latest: (entityId, auditId) => Promise.resolve(latestProposal(entityId, auditId)),
+    countSince: (entityId, auditId, since) =>
+      Promise.resolve(proposalsOf(entityId, auditId).filter((p) => p.createdAt >= since).length),
+    reject: (entityId, auditId, { suggestionId, entryId, userId }) => {
+      const proposal = latestProposal(entityId, auditId);
+      if (!proposal?.suggestions.some((s) => s.id === suggestionId)) {
+        return Promise.resolve(err('not_found'));
+      }
+      const proposalId = proposal.id;
+      const decided = proposal.decisions.find((d) => d.suggestionId === suggestionId);
+      if (decided) {
+        return Promise.resolve(
+          decided.decision === 'rejected'
+            ? ok({ proposalId, rejection: decided })
+            : err('suggestion_decided'),
+        );
+      }
+      const rejection = { suggestionId, decision: 'rejected', entryId, decidedBy: userId } as const;
+      store.decisions.push({ ...rejection, entityId, proposalId });
+      return Promise.resolve(ok({ proposalId, rejection }));
+    },
   };
 
   const audits: AuditRepository = {
@@ -257,14 +378,30 @@ export function createInMemoryAudits(
       const audit = store.audits.find((a) => a.entityId === entityId && a.id === auditId);
       if (!audit) return Promise.resolve(err('not_found'));
       const current = planOf(entityId, auditId);
+      const proposal = latestProposal(entityId, auditId);
       const decided = decide({
         plan: recordOf(current),
         chosenCodes: selectionOf(entityId, auditId).map((r) => r.code),
         completedSteps: audit.completedSteps,
+        proposal,
       });
       if (!decided.ok) return Promise.resolve(decided);
-      const { changed, revision, content } = decided.value;
-      if (!changed) return Promise.resolve(ok({ changed, plan: recordOf(current) }));
+      const { changed, revision, content, decisions } = decided.value;
+      if (proposal) {
+        store.decisions.push(
+          ...decisions.map((d) => ({
+            ...d,
+            entityId,
+            proposalId: proposal.id,
+            decidedBy: userId,
+          })),
+        );
+      }
+      const answer = (plan: typeof current) =>
+        Promise.resolve(
+          ok({ changed, plan: recordOf(plan), proposal: latestProposal(entityId, auditId) }),
+        );
+      if (!changed) return answer(current);
       const saved = {
         entityId,
         auditId,
@@ -277,7 +414,7 @@ export function createInMemoryAudits(
         lastChangeId: changeId,
       };
       store.plans = [...store.plans.filter((p) => p !== current), saved];
-      return Promise.resolve(ok({ changed, plan: recordOf(saved) }));
+      return answer(saved);
     },
     findFormVersion: (entityId, auditId, formCode) =>
       Promise.resolve(
@@ -330,6 +467,14 @@ export function createInMemoryAudits(
     store,
     regulationsStore: regulations.store,
     audits,
+    proposals,
+    advisor: createFakePlanAdvisor(),
+    // Midnight in Colombia, five hours behind UTC.
+    dayStart: () => {
+      const offset = 5 * 3_600_000;
+      const day = 24 * 3_600_000;
+      return new Date(Math.floor((options.now().getTime() - offset) / day) * day + offset);
+    },
     activityLog,
     policy,
     regulations: regulations.regulations,

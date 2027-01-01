@@ -13,9 +13,10 @@ import {
   auditPlans,
   auditRegulations,
   audits,
+  auditPlanSuggestionDecisions,
 } from './audits.schema.ts';
-
-type Transaction = Parameters<Parameters<typeof withEntityContext>[2]>[0];
+import { latestProposalOf } from './drizzle-audit-plan-proposals.ts';
+import { lockAudit, type Transaction } from './lock-audit.ts';
 
 // The join brings the part of the user in each audit. Without includeAll it is also the filter: an
 // audit they do not take part in is never read.
@@ -89,17 +90,6 @@ const lastPlanOf = async (tx: Transaction, entityId: string, auditId: string) =>
     .orderBy(desc(auditPlans.version))
     .limit(1);
   return planRecordOf(row);
-};
-
-// Simultaneous changes queue on the audit row, so each one sees what the last left. Undefined
-// when the entity has no such audit.
-const lockAudit = async (tx: Transaction, entityId: string, auditId: string) => {
-  const [locked] = await tx
-    .select({ completedSteps: audits.completedSteps })
-    .from(audits)
-    .where(and(eq(audits.entityId, entityId), eq(audits.id, auditId)))
-    .for('update');
-  return locked;
 };
 
 export function createDrizzleAuditRepository(db: Database): AuditRepository {
@@ -237,14 +227,23 @@ export function createDrizzleAuditRepository(db: Database): AuditRepository {
         if (!locked) return err('not_found');
         const plan = await lastPlanOf(tx, entityId, auditId);
         const chosen = await selectionOf(tx, entityId, auditId);
+        const proposal = await latestProposalOf(tx, entityId, auditId);
         const decided = decide({
           plan,
           chosenCodes: chosen.map((r) => r.code),
           completedSteps: locked.completedSteps,
+          proposal,
         });
         if (!decided.ok) return decided;
-        const { changed, revision, content } = decided.value;
-        if (!changed) return ok({ changed, plan });
+        const { changed, revision, content, decisions } = decided.value;
+        const used = decisions.map((d) => ({ ...d, decidedBy: userId }));
+        if (proposal && used.length > 0) {
+          await tx
+            .insert(auditPlanSuggestionDecisions)
+            .values(used.map((d) => ({ ...d, entityId, proposalId: proposal.id })));
+        }
+        const after = proposal && { ...proposal, decisions: [...proposal.decisions, ...used] };
+        if (!changed) return ok({ changed, plan, proposal: after });
         const written = { revision, content, updatedBy: userId, lastChangeId: changeId };
         const [row] = plan
           ? await tx
@@ -256,7 +255,7 @@ export function createDrizzleAuditRepository(db: Database): AuditRepository {
               .insert(auditPlans)
               .values({ ...written, id: planId, entityId, auditId, version: 1 })
               .returning(planColumns);
-        return ok({ changed, plan: planRecordOf(row) });
+        return ok({ changed, plan: planRecordOf(row), proposal: after });
       }),
     findFormVersion: async (entityId, auditId, formCode) => {
       const [found] = await withEntityContext(db, entityId, (tx) =>

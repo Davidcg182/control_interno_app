@@ -4,6 +4,8 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 
 interface FormFieldProps {
+  // For who needs to take the focus there.
+  id?: string;
   label: string;
   hint?: string;
   error?: string | undefined;
@@ -18,6 +20,7 @@ interface FormFieldProps {
 }
 
 export function FormField({
+  id: givenId,
   label,
   hint,
   error,
@@ -26,7 +29,8 @@ export function FormField({
   onChange,
   ...input
 }: FormFieldProps) {
-  const id = useId();
+  const ownId = useId();
+  const id = givenId ?? ownId;
   const Control = multiline ? Textarea : Input;
   return (
     <div className="flex flex-col gap-2">

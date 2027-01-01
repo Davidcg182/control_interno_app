@@ -88,6 +88,10 @@ búsqueda: `docs/diseno/011-S0-03-rag-citas.md`.
 - **Doble barrera.** Toda consulta a `entity_document*` pasa por `withEntityContext` **y** filtra
   `entity_id`; la búsqueda nacional nunca toca esas tablas, y la de una entidad las une a las nacionales en
   una sola transacción.
+- **Fragmentos para redactar.** `findPassages` trae los más cercanos de **cada** norma pedida, sin el umbral de
+  similitud: se calibró con preguntas, y aquí la consulta es el objetivo y el alcance. Quien los usa comprueba la cita.
+  Un numeral o literal trae además `leadIn`, la introducción de su lista, sin las notas del editor: se resuelve al buscar,
+  no al partir la norma.
 - **Selección por auditoría.** `searchCorpus` recibe `documentCodes` (las normas nacionales elegidas) y
   `entity` (sus documentos). Sin ninguna, `none_selected` sin llamar al modelo; una referencia a una norma
   no elegida, `outside_selection`. Quién elige y dónde se guarda es de `audits`.

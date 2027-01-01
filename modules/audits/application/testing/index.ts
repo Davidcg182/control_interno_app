@@ -14,8 +14,10 @@ export { createInMemoryAuditForms, type InMemoryAuditForms } from './in-memory-a
 export { describeAuditActivityLogContract } from './audit-activity-log-contract.ts';
 export {
   auditorCapabilities,
+  createFakePlanAdvisor,
   createInMemoryAuditRegulations,
   createInMemoryAudits,
+  type FakePlanAdvisor,
   type InMemoryAuditRegulations,
   type InMemoryAudits,
   inMemoryRegulationsFixture,

@@ -62,7 +62,10 @@ El orden importa: el 404 de `problem-details` usa el limitador que registra `sec
 | `GET /api/audits/:auditId/regulations` | `audits:audit:read` | 200 `{ selected: [{ code, title \| null, canRemove, usedInCriteria }], available: [{ code, title }], canEdit }`: las normas nacionales elegidas (`title` nulo = ya no vigente) y las vigentes hoy; 404 como arriba |
 | `PATCH /api/audits/:auditId/regulations` (`{ add, remove }`, ≤ 50 cada una, sin repetir ni cruzarse) | `audits:audit:update` y participar como líder o acompañante, o `audits:audit:update_all` | 200 como el `GET`; 403 `regulation_not_removable`; 409 `regulation_in_use` o `regulations_required`; 400 `unknown_regulation_codes` con la extensión `codes` (los rechazados: no existen o no están vigentes); 400 `validation_failed`; 403; 404 como arriba |
 | `GET /api/audits/:auditId/plan` | `audits:audit:read` | 200 `{ content, revision, canEdit, lastChange: { displayName \| null, at } \| null }`; `revision` 0 si nadie lo ha escrito; 404 como arriba |
-| `PUT /api/audits/:auditId/plan` (`{ revision, content }`, hasta 512 KB) | `audits:audit:update` y ser el líder, o `audits:audit:update_all` | 200 como el `GET`; 409 `plan_changed` (otra persona guardó antes), `plan_approved` o `criterion_regulation_not_chosen`; 400 `plan_dates_out_of_order` con la extensión `fields`; 400 `validation_failed`; 403; 404. Repetirlo no cambia nada |
+| `PUT /api/audits/:auditId/plan` (`{ revision, content, acceptedSuggestionIds? }`, hasta 512 KB) | `audits:audit:update` y ser el líder, o `audits:audit:update_all` | 200 como el `GET`; 409 `plan_changed` (otra persona guardó antes), `plan_approved` o `criterion_regulation_not_chosen`; 400 `plan_dates_out_of_order` con la extensión `fields`; 400 `validation_failed`; 403; 404. Repetirlo no cambia nada |
+| `POST /api/audits/:auditId/plan/suggestions` (`Idempotency-Key`; 5/min) | Como el `PUT` del plan | 200 `{ suggestions, uncoveredCodes, discarded }`, hasta 100 s; 409 `suggestions_need_plan_data` (con `missing`), `plan_approved`; 429 `suggestions_daily_limit`; 503 `assistant_backup_available` (el modelo principal agotó su cupo: se repite con `{ useBackup: true }` y la misma clave), `assistant_busy` (se puede reintentar), `service_limit_reached` (cuota agotada). La causa va al log |
+| `GET /api/audits/:auditId/plan/suggestions` | Como el `PUT` del plan | 200 las que nadie ha decidido de la última propuesta; 409 `plan_approved` |
+| `POST /api/audits/:auditId/plan/suggestions/:suggestionId/rejection` | Como el `PUT` del plan | 204, también si ya estaba rechazada; 404; 409 `suggestion_decided`, `plan_approved` |
 | `GET /api/audits/:auditId/plan/form` | `audits:audit:read` | 200 `{ source: 'official' \| 'provisional', formVersion \| null }`: con qué formato saldría el plan; 404 como arriba |
 | `POST /api/audits/:auditId/plan/downloads` (`{ output: 'docx' \| 'pdf' }`; 20/min) | `audits:audit:read` | 200 el archivo (`FO-EM-03.docx` o `.pdf`); 409 `regulations_required`; 503 `reader_busy`; 503 `pdf_unavailable` (el Word sigue funcionando); 400; 404 como arriba. Es `POST` porque fija la versión del formato y escribe la bitácora |
 
@@ -188,7 +191,10 @@ versión, la oficial ("Versión: 09").
 
 Una carga corre dentro del proceso de la API y la pantalla consulta su estado: tope de 10 minutos, y a los 15
 sin terminar cuenta como interrumpida. Al detener la API, las que estaban en curso quedan `interrupted`. Por
-eso el servidor exige las `OBJECT_STORAGE_*` y `GEMINI_API_KEY` al arrancar.
+eso el servidor exige las `OBJECT_STORAGE_*` y `GEMINI_API_KEY` al arrancar. Las sugerencias del plan las
+redacta `DRAFTING_MODEL`: `gemini-4-hydrogen` (por defecto, misma clave) o `claude-sonnet-5-6` (de pago, exige
+`CLAUDE_API_KEY`); con el segundo, Gemini queda de respaldo para cuando se agoten los
+créditos; `DRAFTING_TIMEOUT_MS` (90 s) es cuánto esperan.
 
 Por comando (`apps/api/scripts/regulations.ts`) queda lo que no tiene pantalla. Necesita las mismas variables
 (opcionales `GEMINI_TIMEOUT_MS`, 20 s, y `CORPUS_SOURCE_HOSTS`). Nunca imprime la clave.

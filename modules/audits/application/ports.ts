@@ -5,6 +5,12 @@ import type { AuditPlanContent, PlanChange, PlanInForce } from '../domain/audit-
 import type { ChosenRegulation, SelectionChange } from '../domain/audit-regulations.ts';
 import type { AuditStepState } from '../domain/audit-steps.ts';
 import type { FindingProposal } from '../domain/finding-proposal.ts';
+import type {
+  PlanDraft,
+  PlanSuggestion,
+  ProposalDecision,
+  UsedSuggestion,
+} from '../domain/plan-suggestions.ts';
 import type { AuditActor } from './actor.ts';
 
 export interface AuditRecord {
@@ -33,11 +39,34 @@ export interface AuditPlanRecord extends PlanInForce {
   lastChangeId: string;
 }
 
+export interface SuggestionDecision {
+  suggestionId: string;
+  decision: ProposalDecision;
+  // The id of its activity entry: recording it again leaves one.
+  entryId: string;
+  decidedBy: string;
+}
+
+export interface PlanProposalRecord {
+  id: string;
+  requestedBy: string;
+  suggestions: readonly PlanSuggestion[];
+  uncoveredCodes: readonly string[];
+  discarded: number;
+  decisions: readonly SuggestionDecision[];
+}
+
 export interface AuditPlanState {
   plan: AuditPlanRecord | null;
   chosenCodes: readonly string[];
   completedSteps: number;
+  // The last one: the earlier ones can no longer be decided.
+  proposal: PlanProposalRecord | null;
 }
+
+export type PlanChangeWithDecisions = PlanChange & {
+  decisions: readonly (UsedSuggestion & { entryId: string })[];
+};
 
 // Reads are limited to the audits the user takes part in, or to every audit of the entity with
 // includeAll. Either way another entity's audit and a missing one look the same.
@@ -87,14 +116,22 @@ export interface AuditRepository {
   // The last version of the plan; null until somebody writes it.
   findPlan(entityId: string, auditId: string): Promise<AuditPlanRecord | null>;
   // Waits for the changes to the norms and the steps of the audit, and they for it: decide sees
-  // what the last one left. Answers the plan as it stays, written only when it changed.
+  // what the last one left. Answers the plan as it stays, written only when it changed, and the
+  // last proposal with the decisions, all of it in one transaction.
   updatePlan<R extends { ok: false }>(
     entityId: string,
     auditId: string,
     change: { planId: string; changeId: string; userId: string },
-    decide: (state: AuditPlanState) => { ok: true; value: PlanChange } | R,
+    decide: (state: AuditPlanState) => { ok: true; value: PlanChangeWithDecisions } | R,
   ): Promise<
-    | { ok: true; value: { changed: boolean; plan: AuditPlanRecord | null } }
+    | {
+        ok: true;
+        value: {
+          changed: boolean;
+          plan: AuditPlanRecord | null;
+          proposal: PlanProposalRecord | null;
+        };
+      }
     | { ok: false; error: 'not_found' }
     | R
   >;
@@ -109,17 +146,71 @@ export interface AuditRepository {
   ): Promise<void>;
 }
 
+export interface NewPlanProposal extends Omit<PlanProposalRecord, 'decisions'> {
+  entityId: string;
+  auditId: string;
+  planId: string;
+  // The one the model read.
+  planRevision: number;
+  model: string;
+  promptVersion: string;
+}
+
+// Append-only: neither a proposal nor a decision ever changes.
+export interface AuditPlanProposals {
+  // Idempotent by id: a repeat keeps the first one.
+  save(proposal: NewPlanProposal): Promise<void>;
+  find(entityId: string, auditId: string, proposalId: string): Promise<PlanProposalRecord | null>;
+  latest(entityId: string, auditId: string): Promise<PlanProposalRecord | null>;
+  countSince(entityId: string, auditId: string, since: Date): Promise<number>;
+  // Of the last proposal, and waiting for who is saving the plan. Rejecting twice answers the
+  // first rejection.
+  reject(
+    entityId: string,
+    auditId: string,
+    rejection: { suggestionId: string; entryId: string; userId: string },
+  ): Promise<
+    Result<
+      { proposalId: string; rejection: SuggestionDecision },
+      'not_found' | 'suggestion_decided'
+    >
+  >;
+}
+
+export interface PlanAdviceRequest {
+  title: string;
+  objective: string;
+  scope: string;
+  auditedArea: string;
+  auditedProcess: string;
+  // How many, never who.
+  team: { leadAuditors: number; auditors: number; assistants: number };
+  // Opaque refs: the model can only cite what it was given.
+  passages: { ref: string; heading: string; leadIn?: string; text: string }[];
+}
+
+export type PlanAdviceFailure = 'quota_exhausted' | 'unavailable' | 'invalid_output';
+
+// Writes a draft nobody has checked yet: reviewDraft decides what of it can be shown.
+export interface PlanAdvisor {
+  suggest(
+    request: PlanAdviceRequest,
+  ): Promise<Result<{ draft: PlanDraft; model: string; promptVersion: string }, PlanAdviceFailure>>;
+}
+
 export interface AuditActivity {
   id: string;
   entityId: string;
   recordedBy: string;
-  origin: 'user';
+  origin: 'user' | 'ai';
   action:
     | 'audits:audit:created'
     | 'audits:audit:lead_changed'
     | 'audits:audit:regulations_updated'
     | 'audits:audit:plan_updated'
     | 'audits:audit:plan_downloaded'
+    | 'audits:plan_proposal:created'
+    | `audits:plan_suggestion:${ProposalDecision}`
     | 'audits:participant:added'
     | 'audits:participant:removed';
   subject: { type: 'audit'; id: string };
@@ -197,11 +288,36 @@ export interface RegulationSearchRequest {
   codes: readonly string[];
 }
 
+export interface RegulationPassage {
+  passageId: string;
+  versionId: string;
+  documentCode: string;
+  // Where it sits inside the norm; citation also names the norm.
+  location: string;
+  citation: string;
+  // The title of its article or section, which its text does not repeat.
+  heading: string;
+  // Only for the item of a list: what opens it, where the obligation often is.
+  leadIn?: string;
+  text: string;
+}
+
+export interface RegulationPassagesRequest {
+  query: string;
+  asOf: string;
+  codes: readonly string[];
+  perNorm: number;
+}
+
 // Consumer port of the regulations module, as if it crossed the network: plain DTO, few calls.
-// The search covers the codes given and every document of the entity.
+// The search covers the codes given and every document of the entity; the passages, only the codes.
 export interface AuditRegulations {
   listAvailable(filters: { asOf: string }): Promise<AvailableRegulation[]>;
   search(request: RegulationSearchRequest): Promise<Result<RegulationSearchAnswer, 'unavailable'>>;
+  // The closest to the query of each norm, in the order of the codes.
+  findPassages(
+    request: RegulationPassagesRequest,
+  ): Promise<Result<RegulationPassage[], 'unavailable' | 'quota_exhausted'>>;
 }
 
 export type AuditFormOutput = 'docx' | 'pdf';

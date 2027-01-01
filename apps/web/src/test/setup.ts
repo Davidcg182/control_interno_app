@@ -80,6 +80,9 @@ export const server = setupServer(
   http.get('/api/audits/:auditId/plan', () =>
     HttpResponse.json({ content: emptyPlan, revision: 0, canEdit: false, lastChange: null }),
   ),
+  http.get('/api/audits/:auditId/plan/suggestions', () =>
+    HttpResponse.json({ suggestions: [], uncoveredCodes: [], discarded: 0 }),
+  ),
   http.get('/api/audits/:auditId/plan/form', () =>
     HttpResponse.json({ source: 'official', formVersion: '02' }),
   ),

@@ -6,6 +6,7 @@
   "exports": {
     "./retrieval": "./src/retrieval/index.ts",
     "./findings": "./src/findings/index.ts",
+    "./plan-suggestions": "./src/plan-suggestions/index.ts",
     "./report": "./src/report.ts"
   },
   "dependencies": {

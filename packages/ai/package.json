@@ -4,9 +4,13 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./gemini-embedder": "./src/gemini-embedder.ts"
+    "./claude-generator": "./src/claude-generator.ts",
+    "./gemini-embedder": "./src/gemini-embedder.ts",
+    "./gemini-generator": "./src/gemini-generator.ts",
+    "./json-generator": "./src/json-generator.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
     "@google/genai": "3.9.0"
   }
 }

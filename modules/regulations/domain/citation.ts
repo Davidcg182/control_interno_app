@@ -67,6 +67,19 @@ function pagesText(pages: readonly number[]): string {
 
 const sectionNames = { preamble: 'preámbulo', closing: 'cierre' } as const;
 
+// Where a citation points to inside its document: "art. 12, lit. e)".
+export function formatLocation({ locator }: Pick<CorpusCitation, 'locator'>): string {
+  if (locator.kind === 'document_section') return `${locator.path}, ${pagesText(locator.pages)}`;
+  if (locator.kind === 'section') return sectionNames[locator.section];
+  let where = `art. ${locator.article}`;
+  if (locator.compiledArticle && locator.compiledIn) {
+    where += ` (art. ${locator.compiledArticle} del ${documentName(locator.compiledIn)})`;
+  }
+  if (locator.numeral) where += `, num. ${locator.numeral}`;
+  if (locator.literal) where += `, lit. ${locator.literal})`;
+  return where;
+}
+
 // A national guide (it has a URL) is cited by its title, an entity document by its code.
 export function formatCitation(
   citation: Pick<
@@ -74,19 +87,9 @@ export function formatCitation(
     'documentCode' | 'documentTitle' | 'locator' | 'officialVersion' | 'sourceUrl'
   >,
 ): string {
-  const { locator } = citation;
-  if (locator.kind === 'document_section') {
-    const name = citation.sourceUrl ? citation.documentTitle : citation.documentCode;
-    const version = citation.officialVersion ? ` v${citation.officialVersion}` : '';
-    return `${name}${version}, ${locator.path}, ${pagesText(locator.pages)}`;
-  }
-  if (locator.kind === 'section')
-    return `${citation.documentTitle}, ${sectionNames[locator.section]}`;
-  let where = `art. ${locator.article}`;
-  if (locator.compiledArticle && locator.compiledIn) {
-    where += ` (art. ${locator.compiledArticle} del ${documentName(locator.compiledIn)})`;
-  }
-  if (locator.numeral) where += `, num. ${locator.numeral}`;
-  if (locator.literal) where += `, lit. ${locator.literal})`;
-  return `${citation.documentTitle}, ${where}`;
+  const location = formatLocation(citation);
+  if (citation.locator.kind !== 'document_section') return `${citation.documentTitle}, ${location}`;
+  const name = citation.sourceUrl ? citation.documentTitle : citation.documentCode;
+  const version = citation.officialVersion ? ` v${citation.officialVersion}` : '';
+  return `${name}${version}, ${location}`;
 }

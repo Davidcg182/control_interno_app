@@ -1,9 +1,15 @@
 import { newId } from '@app/kernel/id';
-import { err, ok, type Result } from '@app/kernel/result';
-import { canEditPlan } from '../domain/audit-participant.ts';
-import { type AuditPlanContent, changeAuditPlan, type PlanRefusal } from '../domain/audit-plan.ts';
+import { ok, type Result } from '@app/kernel/result';
+import {
+  type AuditPlanContent,
+  changeAuditPlan,
+  type PlanChangeResult,
+  type PlanRefusal,
+} from '../domain/audit-plan.ts';
+import { decideSuggestions } from '../domain/plan-suggestions.ts';
 import type { AuditActor } from './actor.ts';
-import { findVisibleAudit } from './audit-access.ts';
+import { findAuditToPlan } from './audit-access.ts';
+import { recordDecision } from './record-decision.ts';
 import type { AuditAccessPolicy, AuditActivityLog, AuditRepository } from './ports.ts';
 
 export interface SaveAuditPlanInput {
@@ -12,6 +18,8 @@ export interface SaveAuditPlanInput {
   // The one that was read before writing.
   revision: number;
   content: AuditPlanContent;
+  // The ones taken into the content; whether they were edited is told here, not by who sends them.
+  acceptedSuggestionIds?: readonly string[];
   correlationId?: string;
 }
 
@@ -24,21 +32,28 @@ export async function saveAuditPlan(
   deps: { audits: AuditRepository; activityLog: AuditActivityLog; policy: AuditAccessPolicy },
   input: SaveAuditPlanInput,
 ): Promise<SaveAuditPlanResult> {
-  const { actor, auditId, revision, content, correlationId } = input;
+  const { actor, auditId, revision, content, acceptedSuggestionIds = [], correlationId } = input;
   const { entityId, userId } = actor;
-  if (!deps.policy.can(actor, 'audits:audit:update')) return err('forbidden');
-  const audit = await findVisibleAudit(deps, actor, auditId);
-  if (!audit) return err('not_found');
-  const editAny = deps.policy.can(actor, 'audits:audit:update_all');
-  if (!canEditPlan(audit.role, { editAny })) return err('forbidden');
-  const saved = await deps.audits.updatePlan(
+  const audit = await findAuditToPlan(deps, actor, auditId);
+  if (!audit.ok) return audit;
+  const saved = await deps.audits.updatePlan<Exclude<PlanChangeResult, { ok: true }>>(
     entityId,
     auditId,
     { planId: newId(), changeId: newId(), userId },
-    ({ plan, ...state }) => changeAuditPlan(plan, { revision, content }, state),
+    ({ plan, proposal, ...state }) => {
+      const change = changeAuditPlan(plan, { revision, content }, state);
+      if (!change.ok) return change;
+      const decisions = decideSuggestions(
+        proposal?.suggestions ?? [],
+        proposal?.decisions.map((d) => d.suggestionId) ?? [],
+        change.value.content,
+        acceptedSuggestionIds,
+      ).map((used) => ({ ...used, entryId: newId() }));
+      return ok({ ...change.value, decisions });
+    },
   );
   if (!saved.ok) return saved;
-  const { changed, plan } = saved.value;
+  const { changed, plan, proposal } = saved.value;
   // Also without a change: if the log failed the last time, this is the retry that completes it.
   if (plan) {
     await deps.activityLog.record({
@@ -51,6 +66,13 @@ export async function saveAuditPlan(
       details: { planId: plan.id },
       ...(correlationId === undefined ? {} : { correlationId }),
     });
+  }
+  if (proposal) {
+    const used = proposal.decisions.filter(
+      (d) => d.decision !== 'rejected' && acceptedSuggestionIds.includes(d.suggestionId),
+    );
+    const where = { entityId, auditId, proposalId: proposal.id, correlationId };
+    for (const decided of used) await recordDecision(deps, decided, where);
   }
   return ok({ changed });
 }

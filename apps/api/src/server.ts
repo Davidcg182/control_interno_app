@@ -16,12 +16,15 @@ import {
   composeRegulationSearch,
   composeReminders,
   identityAccountsOf,
+  interactiveEmbeddingModel,
   noEmbeddingModel,
   pdfConverterOf,
   pendingEntityRequestsOf,
+  planAdvisorOf,
   smtpMail,
 } from './composition-root.ts';
 import {
+  loadAssistantConfig,
   loadConfig,
   loadIdentityAdminConfig,
   loadMailConfig,
@@ -33,6 +36,7 @@ import { createOpenIdIdentityProvider } from './identity/openid-identity-provide
 const config = loadConfig(process.env);
 const mail = smtpMail(loadMailConfig(process.env));
 const regulationsConfig = loadRegulationsConfig(process.env);
+const assistantConfig = loadAssistantConfig(process.env);
 const { db, close } = createDatabase(config.databaseUrl);
 const accounts = identityAccountsOf(loadIdentityAdminConfig(process.env));
 const platform = composePlatform(db, mail, accounts);
@@ -46,6 +50,16 @@ const outbound = { objectStorage, ...composeCorpusOutbound(regulationsConfig) };
 const corpus = composeCorpusAdministration(db, platform, outbound, (error, { ingestionId }) => {
   app.log.error({ err: error, ingestionId }, 'Ingestion failed');
 });
+// The cause stays here: whoever asked only learns whether to try again.
+const onAssistantFailure = (error: unknown) => {
+  app.log.warn({ err: error }, 'The assistant failed');
+};
+const planRegulations = auditRegulationsOf(
+  composeRegulationSearch(
+    db,
+    interactiveEmbeddingModel(regulationsConfig.gemini.apiKey, onAssistantFailure),
+  ),
+);
 const app = buildApp({
   config,
   identityProvider: createOpenIdIdentityProvider({
@@ -68,7 +82,14 @@ const app = buildApp({
   documents: composeEntityDocuments(db, platform, outbound),
   regulations: { ...corpus, ...regulationRequests },
   audits,
-  auditPlan: composeAuditPlan(db, platform, auditRegulations, auditFormsOf(formTemplates)),
+  auditPlan: composeAuditPlan(
+    db,
+    platform,
+    planRegulations,
+    auditFormsOf(formTemplates),
+    planAdvisorOf(assistantConfig, onAssistantFailure),
+    assistantConfig.backup && planAdvisorOf(assistantConfig.backup, onAssistantFailure),
+  ),
   reminders: composeReminders(db, audits, mail),
 });
 

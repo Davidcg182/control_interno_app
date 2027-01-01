@@ -13,6 +13,8 @@ type Norms = Pick<AuditRegulationsDto['selected'][number], 'code' | 'title'>[];
 
 const withoutNorm = 'Sin norma';
 
+export const criterionTextId = (index: number) => `plan-criterion-${String(index)}`;
+
 interface AuditPlanCriteriaProps {
   criteria: Criterion[];
   // The norms of the audit: the only ones a criterion may refer to.
@@ -105,6 +107,7 @@ function CriterionFields({
         </div>
       )}
       <FormField
+        id={criterionTextId(number - 1)}
         label="Texto"
         optional
         multiline

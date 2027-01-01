@@ -10,6 +10,7 @@
     "./infrastructure": "./infrastructure/index.ts"
   },
   "dependencies": {
+    "@app/ai": "workspace:*",
     "@app/database": "workspace:*",
     "@app/kernel": "workspace:*",
     "drizzle-orm": "1.0.0-rc.6",

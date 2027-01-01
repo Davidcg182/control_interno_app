@@ -8,20 +8,32 @@ import {
   loadEvalCases,
   runFindingsSuite,
 } from '@app/evaluation/findings';
-import { type EvalReport, findingsLines, retrievalLines } from '@app/evaluation/report';
+import { parsePlanCases, runPlanSuggestionsSuite } from '@app/evaluation/plan-suggestions';
+import {
+  type EvalReport,
+  findingsLines,
+  planSuggestionsLines,
+  retrievalLines,
+} from '@app/evaluation/report';
 import {
   parseQuerySet,
   type RetrievalAnswer,
   type RetrievalSubject,
   runRetrievalSuite,
 } from '@app/evaluation/retrieval';
+import type { PlanAdvisor } from '@app/audits/application';
 import { isUuid } from '@app/kernel/id';
 import { err, ok } from '@app/kernel/result';
 import type { EmbeddingModel, SourceFetcher } from '@app/regulations/application';
 import type { ObjectStorage } from '@app/storage/object-storage';
 import { createS3ObjectStorage } from '@app/storage/s3';
-import { composeCorpusOutbound, composeRegulations, corpusToday } from '../src/composition-root.ts';
-import { loadRegulationsConfig } from '../src/config.ts';
+import {
+  composeCorpusOutbound,
+  composeRegulations,
+  corpusToday,
+  planAdvisorOf,
+} from '../src/composition-root.ts';
+import { loadAssistantConfig, loadRegulationsConfig } from '../src/config.ts';
 
 interface CorpusDeps {
   db: Database;
@@ -34,6 +46,7 @@ interface CorpusDeps {
 interface Deps {
   corpus?: CorpusDeps;
   today?: () => string;
+  advisor?: PlanAdvisor;
 }
 
 interface Outcome {
@@ -46,6 +59,7 @@ class UsageError extends Error {}
 const usage = [
   'pnpm evaluation:retrieval [--queries <file.json>] [--as-of YYYY-MM-DD] [--codes A,B] [--entity <uuid>] [--out <report.json>]',
   'pnpm evaluation:findings --replay <dir> [--cases <dir>] [--out <report.json>]',
+  'pnpm evaluation:plan --live [--cases id,id] [--out <report.json>]',
 ];
 
 const suiteOptions = {
@@ -61,11 +75,18 @@ const suiteOptions = {
     cases: { type: 'string' },
     out: { type: 'string' },
   },
+  plan: {
+    live: { type: 'boolean' },
+    cases: { type: 'string' },
+    out: { type: 'string' },
+  },
 } as const;
 
 const repoFile = (path: string) => fileURLToPath(new URL(`../../../${path}`, import.meta.url));
 const defaultQueries = repoFile('evaluation/retrieval/corpus-queries.json');
 const defaultCases = repoFile('evaluation/findings/cases');
+
+const planCases = repoFile('evaluation/plan-suggestions/cases.json');
 
 const list = (value: string | undefined) =>
   value
@@ -151,13 +172,33 @@ async function findings(argv: string[]): Promise<Outcome> {
   return { exitCode: 0, lines: findingsLines(report) };
 }
 
-// Exit codes: 0 report produced (and, for retrieval, CA10 met); 1 a search was rejected or CA10
-// was not met; 2 invalid arguments, query file or case files.
+async function plan(argv: string[], deps: Deps): Promise<Outcome> {
+  const { values } = parseArgs({ args: argv, options: suiteOptions.plan, strict: true });
+  // Said out loud: each case spends one request of the daily quota.
+  if (!values.live) throw new UsageError('Missing --live');
+  const parsed = parsePlanCases(JSON.parse(await readFile(planCases, 'utf8')));
+  if (!parsed.ok) {
+    return { exitCode: 2, lines: ['Invalid case file:', ...parsed.issues.map((i) => `  ${i}`)] };
+  }
+  if (!deps.advisor) throw new Error('The plan suite needs an advisor');
+  // To repeat only what the model left without an answer: a 503 is not a verdict.
+  const wanted = list(values.cases) ?? parsed.value.map((c) => c.id);
+  const unknown = wanted.filter((id) => !parsed.value.some((c) => c.id === id));
+  if (unknown.length > 0) throw new UsageError(`Unknown cases: ${unknown.join(', ')}`);
+  const chosen = parsed.value.filter((c) => wanted.includes(c.id));
+  const report = await runPlanSuggestionsSuite(chosen, deps.advisor);
+  await writeReport(values.out, report);
+  return { exitCode: report.passed ? 0 : 1, lines: planSuggestionsLines(report) };
+}
+
+// Exit codes: 0 report produced (and, for retrieval and plan, the bar met); 1 a search was
+// rejected or the bar was not met; 2 invalid arguments, query file or case files.
 export async function runEvaluate(argv: readonly string[], deps: Deps): Promise<Outcome> {
   const [suite, ...rest] = argv;
   try {
     if (suite === 'retrieval') return await retrieval(rest, deps);
     if (suite === 'findings') return await findings(rest);
+    if (suite === 'plan') return await plan(rest, deps);
   } catch (error) {
     if (
       error instanceof UsageError ||
@@ -172,6 +213,12 @@ export async function runEvaluate(argv: readonly string[], deps: Deps): Promise<
 
 async function main() {
   const argv = process.argv.slice(2);
+  if (argv[0] === 'plan') {
+    const advisor = planAdvisorOf(loadAssistantConfig(process.env), (error) => {
+      console.error(String(error));
+    });
+    return runEvaluate(argv, { advisor });
+  }
   if (argv[0] !== 'retrieval') return runEvaluate(argv, {});
   const config = loadRegulationsConfig(process.env);
   const { db, close } = createDatabase(config.databaseUrl, { maxConnections: 2 });

@@ -5,6 +5,10 @@ import {
   type AuditForms,
   type AuditRegulations,
   type AuditTeamDirectory,
+  type PlanAdvisor,
+  getPlanSuggestions,
+  rejectPlanSuggestion,
+  suggestAuditPlan,
   createAudit,
   downloadAuditPlan,
   getAudit,
@@ -19,7 +23,12 @@ import {
   changeAuditRegulations,
   saveAuditPlan,
 } from '@app/audits/application';
-import { auditForms, createDrizzleAuditRepository } from '@app/audits/infrastructure';
+import {
+  auditForms,
+  createDrizzleAuditPlanProposals,
+  createDrizzleAuditRepository,
+  createModelPlanAdvisor,
+} from '@app/audits/infrastructure';
 import { auditsCatalog } from '@app/audits/contracts';
 import { operatorCatalog, platformCatalog, productName } from '@app/platform/contracts';
 import type { Database } from '@app/database/client';
@@ -118,6 +127,7 @@ import {
   describeNoSource,
   dismissCorpusVersion,
   type EmbeddingModel,
+  findPassages,
   getCorpusOverview,
   type IngestionJob,
   listAvailableRegulations,
@@ -153,9 +163,12 @@ import {
 } from '@app/regulations/infrastructure';
 import { regulationsCatalog } from '@app/regulations/contracts';
 import { createGeminiEmbedder, type GeminiEmbedderOptions } from '@app/ai/gemini-embedder';
+import { createClaudeGenerator } from '@app/ai/claude-generator';
+import { createGeminiGenerator } from '@app/ai/gemini-generator';
+import type { JsonGenerator, JsonGeneratorOptions } from '@app/ai/json-generator';
 import type { ObjectStorage } from '@app/storage/object-storage';
 import { err, ok } from '@app/kernel/result';
-import type { loadIdentityAdminConfig } from './config.ts';
+import type { DraftingModel, loadIdentityAdminConfig } from './config.ts';
 import { todayIn } from './today-in.ts';
 
 type InputOf<T> = T extends (deps: never, input: infer I) => unknown ? I : never;
@@ -426,18 +439,32 @@ export function composeAuditPlan(
   platform: Platform,
   regulations: AuditRegulations,
   forms: AuditForms,
+  advisor: PlanAdvisor,
+  backupAdvisor?: PlanAdvisor,
 ) {
+  const today = todayIn(entityTimeZone);
   const deps = {
     audits: createDrizzleAuditRepository(db),
+    proposals: createDrizzleAuditPlanProposals(db),
+    advisor,
+    backupAdvisor,
     activityLog: auditActivityLogOf(platform),
     policy: platform.accessPolicy,
     regulations,
     team: auditTeamDirectoryOf(platform),
     forms,
-    today: todayIn(entityTimeZone),
+    today,
+    // Colombia has no daylight saving time.
+    dayStart: () => new Date(`${today()}T00:00:00-05:00`),
     dayOf: (instant: Date) => todayIn(entityTimeZone, () => instant)(),
   };
   return {
+    claimIdempotencyKey: platform.claimIdempotencyKey,
+    suggestAuditPlan: (input: InputOf<typeof suggestAuditPlan>) => suggestAuditPlan(deps, input),
+    getPlanSuggestions: (input: InputOf<typeof getPlanSuggestions>) =>
+      getPlanSuggestions(deps, input),
+    rejectPlanSuggestion: (input: InputOf<typeof rejectPlanSuggestion>) =>
+      rejectPlanSuggestion(deps, input),
     getAuditPlan: (input: InputOf<typeof getAuditPlan>) => getAuditPlan(deps, input),
     saveAuditPlan: (input: InputOf<typeof saveAuditPlan>) => saveAuditPlan(deps, input),
     getAuditPlanForm: (input: InputOf<typeof getAuditPlanForm>) => getAuditPlanForm(deps, input),
@@ -547,6 +574,7 @@ export function composeRegulationSearch(
     listAvailableRegulations: (input: InputOf<typeof listAvailableRegulations>) =>
       listAvailableRegulations({ corpus }, input),
     searchCorpus: (input: InputOf<typeof searchCorpus>) => searchCorpus(searchDeps, input),
+    findPassages: (input: InputOf<typeof findPassages>) => findPassages(searchDeps, input),
   };
 }
 
@@ -746,7 +774,7 @@ export const noEmbeddingModel: EmbeddingModel = {
 // audits never imports regulations: its consumer port is wired here to the regulations facade,
 // with plain DTO. An input the audit use cases never send (a bad date or code) is a bug: it throws.
 export const auditRegulationsOf = (
-  regulations: Pick<RegulationSearch, 'listAvailableRegulations' | 'searchCorpus'>,
+  regulations: Pick<RegulationSearch, 'listAvailableRegulations' | 'searchCorpus' | 'findPassages'>,
 ): AuditRegulations => ({
   listAvailable: async ({ asOf }) => {
     const listed = await regulations.listAvailableRegulations({ asOf });
@@ -785,6 +813,11 @@ export const auditRegulationsOf = (
       })),
     });
   },
+  findPassages: async ({ query, asOf, codes, perNorm }) => {
+    const found = await regulations.findPassages({ query, asOf, codes, perDocument: perNorm });
+    if (found.ok) return found;
+    return err(found.error === 'embedding_quota_exhausted' ? 'quota_exhausted' : 'unavailable');
+  },
 });
 
 export const corpusToday = todayIn(entityTimeZone);
@@ -796,3 +829,22 @@ export const composeCorpusOutbound = (config: {
   embedder: createGeminiEmbeddingModel(createGeminiEmbedder(config.gemini)),
   fetcher: createHttpsSourceFetcher({ allowedHosts: config.sourceHosts }),
 });
+
+// Why these two: docs/diseno/012-S0-04-hallazgo-estructurado.md.
+const draftingGenerators: Record<DraftingModel, (options: JsonGeneratorOptions) => JsonGenerator> =
+  {
+    'gemini-4-hydrogen': createGeminiGenerator,
+    'claude-sonnet-5-6': createClaudeGenerator,
+  };
+
+export const planAdvisorOf = (
+  config: { model: DraftingModel; apiKey: string; timeoutMs: number },
+  onFailure: (error: unknown) => void,
+): PlanAdvisor => createModelPlanAdvisor(draftingGenerators[config.model](config), onFailure);
+
+// For searches somebody waits for: the retries of an ingestion would outlast the request.
+export const interactiveEmbeddingModel = (apiKey: string, onFailure: (error: unknown) => void) =>
+  createGeminiEmbeddingModel(
+    createGeminiEmbedder({ apiKey, timeoutMs: 10_000, maxRetries: 0 }),
+    onFailure,
+  );

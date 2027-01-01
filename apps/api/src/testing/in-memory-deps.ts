@@ -6,6 +6,9 @@ import {
   getAudit,
   getAuditPlan,
   getAuditPlanForm,
+  getPlanSuggestions,
+  rejectPlanSuggestion,
+  suggestAuditPlan,
   getAuditRegulations,
   listAuditParticipants,
   listAudits,
@@ -14,7 +17,7 @@ import {
   changeAuditRegulations,
   saveAuditPlan,
 } from '@app/audits/application';
-import { createInMemoryAudits } from '@app/audits/application/testing';
+import { createFakePlanAdvisor, createInMemoryAudits } from '@app/audits/application/testing';
 import {
   acceptInvitation,
   type AccessPolicy,
@@ -116,7 +119,17 @@ export function inMemoryDeps(
     today: fakeAudits.today,
   } satisfies Parameters<typeof changeAuditRegulations>[0] &
     Parameters<typeof addAuditParticipant>[0];
-  const auditPlanDeps = { ...auditDeps, forms: fakeAudits.forms, dayOf: fakeAudits.dayOf };
+  const auditPlanDeps = {
+    ...auditDeps,
+    forms: fakeAudits.forms,
+    dayOf: fakeAudits.dayOf,
+    proposals: fakeAudits.proposals,
+    advisor: fakeAudits.advisor,
+    get backupAdvisor() {
+      return fakeAudits.backupAdvisor;
+    },
+    dayStart: fakeAudits.dayStart,
+  };
   const auditUseCases = {
     claimIdempotencyKey: (input) => claimIdempotencyKey({ keys: platform.idempotencyKeys }, input),
     createAudit: (input) => createAudit(auditDeps, input),
@@ -240,6 +253,10 @@ export function inMemoryDeps(
     accessPolicy,
     audits: auditUseCases,
     auditPlan: {
+      claimIdempotencyKey: auditUseCases.claimIdempotencyKey,
+      suggestAuditPlan: (input) => suggestAuditPlan(auditPlanDeps, input),
+      getPlanSuggestions: (input) => getPlanSuggestions(auditPlanDeps, input),
+      rejectPlanSuggestion: (input) => rejectPlanSuggestion(auditPlanDeps, input),
       getAuditPlan: (input) => getAuditPlan(auditPlanDeps, input),
       saveAuditPlan: (input) => saveAuditPlan(auditPlanDeps, input),
       getAuditPlanForm: (input) => getAuditPlanForm(auditPlanDeps, input),
@@ -268,6 +285,8 @@ export function inMemoryDeps(
     deps,
     auditStore: fakeAudits.store,
     audits: fakeAudits.audits,
+    advisor: fakeAudits.advisor,
+    plantBackupAdvisor: () => (fakeAudits.backupAdvisor = createFakePlanAdvisor()),
     auditForms: fakeAudits.formsFake,
     regulations,
     formTemplates,

@@ -18,12 +18,14 @@ import {
 import { auditTypes } from '../domain/audit.ts';
 import { auditParticipantRoles } from '../domain/audit-participant.ts';
 import type { AuditPlanContent } from '../domain/audit-plan.ts';
+import { type PlanSuggestion, proposalDecisions } from '../domain/plan-suggestions.ts';
 
 // No foreign key leaves the module: user ids belong to platform, which audits never reads.
 // Why: docs/diseno/007-F0-07-auditoria-vacia.md.
 
 export const auditType = pgEnum('audit_type', auditTypes);
 export const auditParticipantRole = pgEnum('audit_participant_role', auditParticipantRoles);
+export const auditSuggestionDecision = pgEnum('audit_suggestion_decision', proposalDecisions);
 
 export const audits = entityScopedTable(
   'audits',
@@ -123,6 +125,64 @@ export const auditFormVersions = entityScopedTable(
       name: 'audit_form_versions_audit_fk',
       columns: [t.auditId, t.entityId],
       foreignColumns: [audits.id, audits.entityId],
+    }),
+  ],
+);
+
+// What the AI proposed for a plan, and from what. Append-only, like its decisions: the triggers are
+// in the audit-plan-proposals-append-only migration.
+export const auditPlanProposals = entityScopedTable(
+  'audit_plan_proposals',
+  {
+    id: uuid('id').primaryKey(),
+    auditId: uuid('audit_id').notNull(),
+    planId: uuid('plan_id').notNull(),
+    planRevision: integer('plan_revision').notNull(),
+    requestedBy: uuid('requested_by').notNull(),
+    model: text('model').notNull(),
+    promptVersion: text('prompt_version').notNull(),
+    suggestions: jsonb('suggestions').$type<readonly PlanSuggestion[]>().notNull(),
+    uncoveredCodes: text('uncovered_codes').array().notNull(),
+    discarded: integer('discarded').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique('audit_plan_proposals_id_entity_unique').on(t.id, t.entityId),
+    index('audit_plan_proposals_audit_idx').on(t.entityId, t.auditId, t.createdAt),
+    foreignKey({
+      name: 'audit_plan_proposals_audit_fk',
+      columns: [t.auditId, t.entityId],
+      foreignColumns: [audits.id, audits.entityId],
+    }),
+    foreignKey({
+      name: 'audit_plan_proposals_plan_fk',
+      columns: [t.planId, t.entityId],
+      foreignColumns: [auditPlans.id, auditPlans.entityId],
+    }),
+  ],
+);
+
+// One by suggestion, whoever decides first. Without a row, it is still pending.
+export const auditPlanSuggestionDecisions = entityScopedTable(
+  'audit_plan_suggestion_decisions',
+  {
+    suggestionId: uuid('suggestion_id').notNull(),
+    proposalId: uuid('proposal_id').notNull(),
+    decision: auditSuggestionDecision('decision').notNull(),
+    entryId: uuid('entry_id').notNull(),
+    decidedBy: uuid('decided_by').notNull(),
+    decidedAt: timestamp('decided_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({
+      name: 'audit_plan_suggestion_decisions_pkey',
+      columns: [t.entityId, t.suggestionId],
+    }),
+    index('audit_plan_suggestion_decisions_proposal_idx').on(t.entityId, t.proposalId),
+    foreignKey({
+      name: 'audit_plan_suggestion_decisions_proposal_fk',
+      columns: [t.proposalId, t.entityId],
+      foreignColumns: [auditPlanProposals.id, auditPlanProposals.entityId],
     }),
   ],
 );

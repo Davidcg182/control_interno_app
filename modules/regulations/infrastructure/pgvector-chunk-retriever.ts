@@ -20,6 +20,7 @@ interface ChunkRow extends Record<string, unknown> {
   sourceFile: string | null;
   effectiveFrom: string;
   heading: string;
+  leadIn: string | null;
   body: string;
   locatorKind: 'article' | 'section' | 'document_section';
   article: string | null;
@@ -73,6 +74,18 @@ function sectionFilter(targets: readonly SectionTarget[] | undefined): SQL {
   return sql`and (${sql.join(each, sql` or `)})`;
 }
 
+// The closest text above the item with fewer marks than it. A text in the middle of a list is not
+// what opens it, so it has to end in ':' or be the beginning of the article.
+const leadInOfItem = sql`(
+  select case when above.body ~ ':\\s*$' or above.body ~* '^art[íi]culo\\s' then above.body end
+    from corpus_chunks above
+   where above.version_id = c.version_id and above.article = c.article
+     and above.compiled_article is not distinct from c.compiled_article
+     and above.ordinal < c.ordinal
+     and num_nonnulls(above.literal, above.numeral) < num_nonnulls(c.literal, c.numeral)
+   order by above.ordinal desc
+   limit 1)`;
+
 // Ordered by the HNSW index (inner product on unit vectors); the effective-version and norm
 // filters apply after the index scan, which is why the scan must be iterative.
 export const similarChunksQuery = (vector: readonly number[], filters: ChunkFilters): SQL => {
@@ -83,7 +96,8 @@ export const similarChunksQuery = (vector: readonly number[], filters: ChunkFilt
            v.official_version as "officialVersion", v.source_file as "sourceFile",
            c.heading, c.body, c.locator_kind as "locatorKind", c.article, c.literal, c.numeral,
            c.compiled_article as "compiledArticle", c.compiled_in as "compiledIn", c.section,
-           c.path, c.pages, -(x.embedding <#> ${q}) as similarity
+           c.path, c.pages, ${leadInOfItem} as "leadIn",
+           -(x.embedding <#> ${q}) as similarity
       from corpus_chunk_embeddings x
       join corpus_chunks c on c.id = x.chunk_id
       join effective e on e.version_id = c.version_id
@@ -141,6 +155,7 @@ const corpusChunkOf = (row: ChunkRow): RetrievedChunk => ({
   ...(row.sourceFile ? { sourceFile: row.sourceFile } : {}),
   effectiveFrom: row.effectiveFrom,
   heading: row.heading,
+  ...(row.leadIn ? { leadIn: row.leadIn } : {}),
   body: row.body,
   locator: locatorOf(row),
   similarity: row.similarity,

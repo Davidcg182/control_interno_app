@@ -184,4 +184,5 @@ export {
   type SearchCorpusError,
   type SearchCorpusInput,
 } from './search-corpus.ts';
+export { findPassages, type FindPassagesInput, type RegulationPassage } from './find-passages.ts';
 export { watchCorpusSources, type WatchReport } from './watch-corpus-sources.ts';

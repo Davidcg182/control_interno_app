@@ -1,8 +1,9 @@
 import type { FindingsAggregate, FindingsSuiteReport } from './findings/run-findings.ts';
+import type { PlanSuggestionsSuiteReport } from './plan-suggestions/run-plan-suggestions.ts';
 import type { ValidationMetrics } from './retrieval/calibration.ts';
 import type { RetrievalSuiteReport } from './retrieval/run-retrieval.ts';
 
-export type EvalReport = RetrievalSuiteReport | FindingsSuiteReport;
+export type EvalReport = RetrievalSuiteReport | FindingsSuiteReport | PlanSuggestionsSuiteReport;
 
 const fixed = (n: number) => n.toFixed(3);
 
@@ -57,5 +58,22 @@ export function findingsLines(report: FindingsSuiteReport): string[] {
     totalsLine('Cases', byKind.case),
     totalsLine('Probes', byKind.probe),
     totalsLine('All', all),
+  ];
+}
+
+export function planSuggestionsLines(report: PlanSuggestionsSuiteReport): string[] {
+  const { cases, criteria, passed } = report;
+  const scored = cases.find((c) => c.status === 'scored');
+  return [
+    `Plan suggestions suite: ${String(cases.length)} cases` +
+      (scored ? `, model ${scored.model}, instructions ${scored.promptVersion}` : ''),
+    ...cases.map((c) => {
+      const problems = c.problems.length > 0 ? ` — ${c.problems.join(', ')}` : '';
+      if (c.status === 'no_answer') return `${c.caseId}: nothing${problems}`;
+      const uncovered = c.uncoveredCodes.join(' and ') || 'none';
+      return `${c.caseId}: ${String(c.suggestions.length)} suggestions, ${String(c.discarded)} discarded, uncovered ${uncovered}${problems}`;
+    }),
+    `Criteria discarded: ${of(criteria.discarded, criteria.written)}`,
+    passed ? 'Bar met' : 'Bar NOT met',
   ];
 }

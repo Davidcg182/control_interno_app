@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createFakePlanAdvisor } from '@app/audits/application/testing';
 import { newEntityId, ownerPool, runtimeDatabase } from '@app/database/testing';
 import { ok } from '@app/kernel/result';
 import type { SourceFetcher } from '@app/regulations/application';
@@ -260,5 +261,39 @@ describe('pnpm evaluation:findings', () => {
       'Invalid case files:',
       expect.stringMatching(/^ {2}c1-late\.json: kind/),
     ]);
+  });
+});
+
+describe('pnpm evaluation:plan', () => {
+  it('asks nothing without --live, because each case spends the daily quota', async () => {
+    const advisor = createFakePlanAdvisor();
+
+    expect((await runEvaluate(['plan'], { advisor })).exitCode).toBe(2);
+    expect(advisor.requests).toEqual([]);
+  });
+
+  it('repeats only the cases named', async () => {
+    const advisor = createFakePlanAdvisor();
+    const named = (cases: string) => runEvaluate(['plan', '--live', '--cases', cases], { advisor });
+
+    expect((await named('control-interno,otro')).exitCode).toBe(2);
+    expect(advisor.requests).toEqual([]);
+    await named('control-interno');
+    expect(advisor.requests.map((r) => r.title)).toEqual(['Sistema de control interno']);
+  });
+
+  it('asks once for each case, keeps the report and exits with 1 below the bar', async () => {
+    const advisor = createFakePlanAdvisor();
+    const out = join(await tempDir('evaluation-plan-'), 'report.json');
+
+    const outcome = await runEvaluate(['plan', '--live', '--out', out], { advisor });
+
+    expect(outcome.exitCode).toBe(1);
+    expect(outcome.lines.at(-1)).toBe('Bar NOT met');
+    expect(advisor.requests).toHaveLength(4);
+    expect(JSON.parse(await readFile(out, 'utf8'))).toMatchObject({
+      suite: 'plan-suggestions',
+      cases: [{ status: 'scored' }, {}, {}, {}],
+    });
   });
 });

@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { ApiError, GoogleGenAI } from '@google/genai';
+import { isDailyQuota, unansweredMessage } from './gemini-errors.ts';
 
 export interface GeminiEmbedderOptions {
   apiKey: string;
@@ -32,11 +33,6 @@ export class GeminiEmbeddingError extends Error {
 export class GeminiDailyQuotaError extends GeminiEmbeddingError {
   override readonly name = 'GeminiDailyQuotaError';
 }
-
-// The SDK leaves the provider's body in the message. Gemini names each quota in its quotaId, as
-// in EmbedContentRequestsPerDayPerUserPerProjectPerModel-FreeTier.
-const isDailyQuota = ({ status, message }: ApiError) =>
-  status === 429 && /"quotaId":"[^"]*PerDay/.test(message);
 
 const cancelled = () => new GeminiEmbeddingError('The embedding was cancelled');
 
@@ -96,11 +92,7 @@ export function createGeminiEmbedder(options: GeminiEmbedderOptions): GeminiEmbe
           }
           throw new GeminiEmbeddingError(`Gemini answered ${String(error.status)}`);
         }
-        throw new GeminiEmbeddingError(
-          error instanceof Error && /abort|timeout/i.test(`${error.name} ${error.message}`)
-            ? `Gemini did not answer within ${String(timeoutMs)} ms`
-            : 'Gemini could not be reached',
-        );
+        throw new GeminiEmbeddingError(unansweredMessage(error, timeoutMs));
       }
     }
   }

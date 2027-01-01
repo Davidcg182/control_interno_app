@@ -30,6 +30,16 @@ export {
   type ProposalCitation,
   type ProposalSection,
 } from '../domain/finding-proposal.ts';
+export {
+  type MissingPlanData,
+  type PlanDraft,
+  type PlanSuggestion,
+  type ProposalDecision,
+  proposalDecisions,
+  reviewDraft,
+  type ReviewedDraft,
+  type SuggestionCitation,
+} from '../domain/plan-suggestions.ts';
 export type { AuditActor } from './actor.ts';
 export { addAuditParticipant } from './add-audit-participant.ts';
 export {
@@ -49,6 +59,15 @@ export {
   type SaveAuditPlanInput,
   type SaveAuditPlanResult,
 } from './save-audit-plan.ts';
+export { getPlanSuggestions, type PlanSuggestionsView } from './get-plan-suggestions.ts';
+export { rejectPlanSuggestion } from './reject-plan-suggestion.ts';
+export {
+  planTextsOf,
+  readablePassages,
+  suggestAuditPlan,
+  type SuggestAuditPlanInput,
+  type SuggestAuditPlanResult,
+} from './suggest-audit-plan.ts';
 export { type AuditPlanFormView, getAuditPlanForm } from './get-audit-plan-form.ts';
 export { type AuditRegulationsView, getAuditRegulations } from './get-audit-regulations.ts';
 export { searchAuditSources } from './search-audit-sources.ts';
@@ -68,6 +87,7 @@ export type {
   AuditFormRequest,
   AuditForms,
   AuditFormValues,
+  AuditPlanProposals,
   AuditPlanRecord,
   AuditPlanState,
   AuditRecord,
@@ -81,7 +101,14 @@ export type {
   FindingDraftFailure,
   FindingDrafter,
   FindingDraftRequest,
+  NewPlanProposal,
+  PlanAdviceFailure,
+  PlanAdviceRequest,
+  PlanAdvisor,
+  PlanProposalRecord,
+  RegulationPassage,
   RegulationSearchAnswer,
   RegulationSearchRequest,
   RegulationSource,
+  SuggestionDecision,
 } from './ports.ts';

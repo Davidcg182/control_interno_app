@@ -531,6 +531,26 @@ export function createInMemoryRegulations(
       ),
   };
 
+  const marksOf = ({ locator }: StoredChunk) =>
+    locator.kind === 'article'
+      ? [locator.literal, locator.numeral].filter((mark) => mark !== undefined).length
+      : 0;
+  const leadInOf = (item: StoredChunk): string | undefined => {
+    const above = store.chunks
+      .filter(
+        (c) =>
+          c.versionId === item.versionId &&
+          c.ordinal < item.ordinal &&
+          c.locator.kind === 'article' &&
+          item.locator.kind === 'article' &&
+          c.locator.article === item.locator.article &&
+          c.locator.compiledArticle === item.locator.compiledArticle &&
+          marksOf(c) < marksOf(item),
+      )
+      .sort((a, b) => b.ordinal - a.ordinal)[0]?.body;
+    return above && /:\s*$|^art[íi]culo\s/i.test(above) ? above : undefined;
+  };
+
   const nationalChunks = (vector: readonly number[], filters: ChunkFilters): RetrievedChunk[] =>
     effectiveVersions(filters.asOf, filters.documentCodes).flatMap(({ source, approval }) => {
       const version = store.versions.find((v) => v.id === approval.versionId);
@@ -539,7 +559,8 @@ export function createInMemoryRegulations(
         .filter(
           (c) => !filters.targets || filters.targets.some((t) => matchesTarget(c, source.code, t)),
         )
-        .map((c) => ({
+        .map((c) => ({ ...c, leadIn: leadInOf(c) }))
+        .map(({ leadIn, ...c }) => ({
           chunkId: c.id,
           versionId: c.versionId,
           documentCode: source.code,
@@ -549,6 +570,7 @@ export function createInMemoryRegulations(
           ...(version?.sourceFile ? { sourceFile: version.sourceFile } : {}),
           effectiveFrom: approval.effectiveFrom,
           heading: c.heading,
+          ...(leadIn ? { leadIn } : {}),
           body: c.body,
           locator: c.locator,
           similarity: dot(vector, c.embedding ?? []),

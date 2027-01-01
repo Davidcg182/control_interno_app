@@ -267,6 +267,16 @@ Identificadores técnicos de `packages/database`. Por qué y cómo se usan: `pac
 | Sección citada de una propuesta | `ProposalSection`: `text`, `citations` | Condición y criterio |
 | Tipo de fragmento de la solicitud | `FindingDraftChunkKind`: `evidence`, `regulation`, `procedure` |  |
 | Redactor de reproducción | `ReplayFindingDrafter` | Implementa `FindingDrafter` con salidas guardadas (JSON) |
+| Asesor del plan (modelo) | `PlanAdvisor` | Puerto de `audits`; adaptador de Claude o Gemini. El de respaldo (`backupAdvisor`) solo responde cuando el principal agotó su cupo. Devuelve un `PlanDraft` o `quota_exhausted`, `unavailable`, `invalid_output` |
+| Borrador del asesor | `PlanDraft` | Lo que redacta el modelo, antes del validador (`reviewDraft`) |
+| Propuesta para el plan | `PlanProposal` (tabla `audit_plan_proposals`) | Una por solicitud, con la revisión del plan que leyó, el modelo y la versión de las instrucciones. De solo escritura |
+| Sugerencia para el plan | `PlanSuggestion` | De `resources`, `risksAndOpportunities` o `criteria`; las de criterios llevan `citation` |
+| Decisión sobre una sugerencia | `SuggestionDecision` (tabla `audit_plan_suggestion_decisions`) | Un `ProposalDecision` por sugerencia, una sola vez: `applied` y `edited` las calcula el servidor al guardar el plan; `rejected`, al rechazar. De solo escritura |
+| Fragmento de una norma elegida | `RegulationPassage`, `findPassages` | Los más cercanos de cada norma, sin corte de similitud. El modelo lo ve con un id opaco (`ref`: `F-01`) |
+| Normas sin artículo aplicable | `uncoveredCodes` (columna `uncovered_codes`) | Normas elegidas sin ningún criterio sugerido |
+| Sugerencias descartadas | `discarded` | Cuántas no pasaron el validador |
+| Pedir / ver / rechazar sugerencias | `suggestAuditPlan`, `getPlanSuggestions`, `rejectPlanSuggestion` | Solo quien edita el plan (`canEditPlan`) |
+| Sugerencias en la bitácora | `audits:plan_proposal:created` (origen `ai`), `audits:plan_suggestion:applied`, `audits:plan_suggestion:edited`, `audits:plan_suggestion:rejected` | Sujeto `audit` + id; `details.proposalId` y `details.suggestionId` |
 
 ## Corpus normativo (módulo `regulations`)
 
@@ -306,6 +316,7 @@ Por qué y cómo se usan: `modules/regulations/README.md`.
 | Quién actúa, bitácora y política vistas por Normas | `RegulationsActor`, `RegulationsActivityLog`, `RegulationsAccessPolicy` | Puertos del módulo; la raíz los conecta a `platform` |
 | Fecha de la consulta | `asOf` | `YYYY-MM-DD`; por defecto, hoy en Colombia |
 | Texto analizado de una norma | `RegulationText` | Preámbulo, artículos con segmentos y párrafos (`literal`, `numeral`), cierre |
+| Introducción de la lista | `leadIn` | Texto que abre la lista a la que pertenece un numeral o literal; ahí suele estar la obligación. Sale de la norma, nunca del modelo |
 | Fragmento del corpus | `CorpusChunk` (tabla `corpus_chunks`) | Por literal y por numeral; `indexable` = tiene vector y sale en la búsqueda vectorial |
 | Vector de un fragmento | tabla `corpus_chunk_embeddings` | `model` y `vector(768)` |
 | Ubicación citable | `Locator` | `article` con `article`, `literal`, `numeral`, `compiledArticle` y `compiledIn`; `section` para el preámbulo y el cierre; `document_section` para los documentos de la entidad |

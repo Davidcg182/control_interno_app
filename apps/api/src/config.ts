@@ -154,6 +154,45 @@ export function loadRegulationsConfig(env: Record<string, string | undefined>) {
   };
 }
 
+const draftingKeys = {
+  'gemini-4-hydrogen': 'GEMINI_API_KEY',
+  'claude-sonnet-5-6': 'CLAUDE_API_KEY',
+} as const;
+export type DraftingModel = keyof typeof draftingKeys;
+const freeModel = 'gemini-4-hydrogen' as const satisfies DraftingModel;
+const draftingModels = Object.keys(draftingKeys) as [DraftingModel, ...DraftingModel[]];
+
+const assistantEnvironmentSchema = z.object({
+  DRAFTING_MODEL: z
+    .enum(draftingModels, { error: `must be one of ${draftingModels.join(', ')}` })
+    .default(freeModel),
+  // With the 10 s of the search, below the 125 s Cloudflare waits for an answer.
+  DRAFTING_TIMEOUT_MS: z.coerce
+    .number({ error: 'must be a number of milliseconds' })
+    .int('must be a number of milliseconds')
+    .positive('must be a number of milliseconds')
+    .default(90_000),
+});
+
+// Read by what asks the model to write: the server and the evaluation of the suggestions.
+export function loadAssistantConfig(env: Record<string, string | undefined>) {
+  const { DRAFTING_MODEL: model, DRAFTING_TIMEOUT_MS: timeoutMs } = parseEnvironment(
+    assistantEnvironmentSchema,
+    env,
+  );
+  const keyName = draftingKeys[model];
+  const keys = parseEnvironment(z.object({ [keyName]: required }), env);
+  const backupKey = env[draftingKeys[freeModel]];
+  return {
+    model,
+    apiKey: keys[keyName] ?? '',
+    timeoutMs,
+    ...(model !== freeModel && backupKey
+      ? { backup: { model: freeModel, apiKey: backupKey, timeoutMs } }
+      : {}),
+  };
+}
+
 const mailEnvironmentSchema = z
   .object({
     PUBLIC_ORIGIN: origin,

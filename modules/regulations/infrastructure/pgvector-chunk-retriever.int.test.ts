@@ -110,6 +110,53 @@ describe('pgvector chunk retriever', () => {
     expect(best?.locator).toEqual(article('1'));
   });
 
+  it('gives each item the text that opens its list, and no other', async () => {
+    const source = newSource();
+    await corpus.saveSource(source);
+    const version = newVersion(source, 'a'.repeat(64));
+    const written: [Partial<Parameters<typeof article>[1]> & { n: string }, string, boolean][] = [
+      [{ n: '1' }, 'ARTÍCULO 1. Son funciones:', false],
+      [{ n: '1', numeral: '1' }, '1. Las del jefe:', false],
+      [{ n: '1', numeral: '1', literal: 'a' }, 'a) Velar', true],
+      [{ n: '1', numeral: '2' }, '2. Las demás', true],
+      [{ n: '1' }, 'Lo anterior no aplica al Congreso.', true],
+      [{ n: '1', numeral: '3' }, '3. Otra', true],
+      [{ n: '2' }, 'ARTÍCULO 2. Se implementan los siguientes aspectos.', true],
+      [{ n: '2', literal: 'a' }, 'a) Objetivos', true],
+      [{ n: '3', literal: 'a' }, 'a) Sin apertura', true],
+      [{ n: '3', literal: 'b', compiledArticle: '9' }, 'b) De otro artículo', true],
+    ];
+    const chunks = written.map(([{ n, ...marks }, body, indexable], ordinal) => ({
+      ...newChunk(version, ordinal, article(n, marks), indexable ? axis(0) : null),
+      body,
+    }));
+    await corpus.saveVersion(version, chunks, 'gemini-embedding-2');
+    await corpus.saveApproval({
+      versionId: version.id,
+      sourceId: source.id,
+      effectiveFrom: '2026-12-09',
+      approvedBy: 'Operador',
+      note: 'Carga',
+    });
+
+    const found = await retriever.searchSimilar(query, {
+      asOf,
+      k: 20,
+      documentCodes: [source.code],
+    });
+
+    expect(Object.fromEntries(found.map((r) => [r.body, r.leadIn]))).toEqual({
+      'a) Velar': '1. Las del jefe:',
+      '2. Las demás': 'ARTÍCULO 1. Son funciones:',
+      'Lo anterior no aplica al Congreso.': undefined,
+      '3. Otra': undefined,
+      'ARTÍCULO 2. Se implementan los siguientes aspectos.': undefined,
+      'a) Objetivos': 'ARTÍCULO 2. Se implementan los siguientes aspectos.',
+      'a) Sin apertura': undefined,
+      'b) De otro artículo': undefined,
+    });
+  });
+
   it('searches only the version effective on asOf: never candidates nor superseded ones', async () => {
     const { source, versionIds } = await plantSource(
       { effectiveFrom: '2026-12-09', vectors: [axis(0)] },

@@ -513,8 +513,14 @@ describe('the plan of an audit', () => {
       entityId,
       id,
       { planId: newId(), changeId: newId(), userId },
-      ({ plan, ...state }) =>
-        changeAuditPlan(plan, { revision, content: { ...emptyAuditPlan, ...content } }, state),
+      ({ plan, ...state }) => {
+        const change = changeAuditPlan(
+          plan,
+          { revision, content: { ...emptyAuditPlan, ...content } },
+          state,
+        );
+        return change.ok ? ok({ ...change.value, decisions: [] }) : change;
+      },
     );
 
   const storedPlans = async (auditId: string) =>
@@ -546,7 +552,7 @@ describe('the plan of an audit', () => {
       updatedAt: expect.any(Date) as Date,
       lastChangeId: expect.any(String) as string,
     });
-    expect(written).toEqual({ ok: true, value: { changed: true, plan: found } });
+    expect(written).toEqual({ ok: true, value: { changed: true, plan: found, proposal: null } });
   });
 
   it('keeps one row when it changes, and who changed it last', async () => {

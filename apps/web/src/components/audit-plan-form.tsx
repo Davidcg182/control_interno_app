@@ -2,11 +2,13 @@ import {
   type AuditPlanContentDto,
   type AuditPlanDto,
   auditPlanLimits,
+  type PlanSuggestionDto,
   type SaveAuditPlanRequestDto,
 } from '@app/audits/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useBlocker } from '@tanstack/react-router';
 import { type ReactNode, type SubmitEvent, useId, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { z } from 'zod';
 import {
   auditParticipantsQueryOptions,
@@ -17,15 +19,19 @@ import {
   saveAuditPlan,
 } from '@/api/audits';
 import { ApiProblem } from '@/api/client';
+import { usePlanSuggestions } from '@/api/use-plan-suggestions';
 import { AuditPlanAgenda } from '@/components/audit-plan-agenda';
-import { AuditPlanCriteria } from '@/components/audit-plan-criteria';
+import { AuditPlanCriteria, criterionTextId } from '@/components/audit-plan-criteria';
 import { AuditPlanDownload } from '@/components/audit-plan-download';
+import { AuditPlanSuggest } from '@/components/audit-plan-suggest';
+import { PlanSuggestionCards } from '@/components/audit-plan-suggestions';
 import { ChosenRegulations, MissingRegulations } from '@/components/audit-regulations-summary';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FormField } from '@/components/form-field';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { planFieldName } from '@/lib/plan-field-names';
+import { fitsInPlan, withSuggestion } from '@/lib/plan-suggestions';
 
 type TextField = Exclude<keyof AuditPlanContentDto, 'criteria' | 'agenda'>;
 
@@ -33,10 +39,12 @@ type TextField = Exclude<keyof AuditPlanContentDto, 'criteria' | 'agenda'>;
 interface Draft {
   base: AuditPlanDto;
   content: AuditPlanContentDto;
+  // The suggestions taken into the content, until it is saved.
+  accepted: string[];
 }
 
 // A draft is a copy of what was read, so the keys keep their order.
-const isDirty = ({ base, content }: Draft) =>
+const isDirty = ({ base, content }: Omit<Draft, 'accepted'>) =>
   JSON.stringify(content) !== JSON.stringify(base.content);
 
 const messages: Record<string, string> = {
@@ -56,6 +64,8 @@ const dateErrors: Partial<Record<TextField, string>> = {
   closingDate: 'El cierre no puede ser antes de la apertura.',
   closingTime: 'El cierre no puede ser antes de la apertura.',
 };
+
+const textId = (name: TextField) => `plan-${name}`;
 
 const codeOf = (error: Error | null) => (error instanceof ApiProblem ? error.code : undefined);
 
@@ -83,11 +93,18 @@ export function AuditPlanForm({
 
   // A draft without changes gives way to a newer plan; one with changes never does by itself.
   const unsaved = draft !== null && isDirty(draft);
-  const { base, content }: Draft =
+  const { base, content } =
     draft && (unsaved || draft.base.revision >= plan.revision)
       ? draft
       : { base: plan, content: plan.content };
+  // Undone by hand, what was accepted is no longer in the plan.
+  const accepted = unsaved ? draft.accepted : [];
   const readOnly = !plan.canEdit && !unsaved;
+
+  const suggestions = usePlanSuggestions(auditId, {
+    enabled: plan.canEdit,
+    revision: base.revision,
+  });
 
   const save = useMutation({
     mutationFn: (body: SaveAuditPlanRequestDto) => saveAuditPlan(auditId, body),
@@ -97,7 +114,11 @@ export function AuditPlanForm({
       setDraft((current) => ({
         base: saved,
         content: current && current.content !== sent.content ? current.content : saved.content,
+        accepted: (current?.accepted ?? []).filter(
+          (id) => !sent.acceptedSuggestionIds?.includes(id),
+        ),
       }));
+      suggestions.saved(sent.acceptedSuggestionIds ?? []);
       await queryClient.invalidateQueries({ queryKey: normsKey });
     },
     onError: async (error) => {
@@ -123,11 +144,36 @@ export function AuditPlanForm({
   });
 
   const change = (changes: Partial<AuditPlanContentDto>) => {
-    setDraft({ base, content: { ...content, ...changes } });
+    setDraft({ base, content: { ...content, ...changes }, accepted });
+  };
+  const accept = (suggestion: PlanSuggestionDto) => {
+    setDraft({
+      base,
+      content: withSuggestion(content, suggestion),
+      accepted: [...accepted, suggestion.id],
+    });
+  };
+  const edit = (suggestion: PlanSuggestionDto) => {
+    // The field of a new criterion has to be on the page before it can take the focus.
+    flushSync(() => {
+      accept(suggestion);
+    });
+    const id =
+      suggestion.field === 'criteria'
+        ? criterionTextId(content.criteria.length)
+        : textId(suggestion.field);
+    const control = document.getElementById(id);
+    if (!(control instanceof HTMLTextAreaElement)) return;
+    control.focus();
+    control.setSelectionRange(control.value.length, control.value.length);
   };
   const onSubmit = (event: SubmitEvent) => {
     event.preventDefault();
-    save.mutate({ revision: base.revision, content });
+    save.mutate({
+      revision: base.revision,
+      content,
+      ...(accepted.length > 0 ? { acceptedSuggestionIds: accepted } : {}),
+    });
   };
 
   // A field stops being marked as soon as it changes, and a row keeps its mark if it moves.
@@ -138,6 +184,7 @@ export function AuditPlanForm({
     const marked = outOfOrder.includes(name) && sent?.[name] === content[name];
     return (
       <FormField
+        id={textId(name)}
         label={
           name === 'otherReferenceDocuments'
             ? 'Otros documentos de referencia'
@@ -160,6 +207,22 @@ export function AuditPlanForm({
   const long = (name: TextField) => text(name, { multiline: true });
   const day = (name: TextField) => text(name, { type: 'date' });
   const time = (name: TextField) => text(name, { type: 'time' });
+  const nameOfNorm = (code: string) =>
+    norms.data?.selected.find((norm) => norm.code === code)?.title ?? code;
+  const cards = (name: PlanSuggestionDto['field']) =>
+    !readOnly && (
+      <PlanSuggestionCards
+        suggestions={suggestions.pending.filter(
+          ({ id, field }) => field === name && !accepted.includes(id),
+        )}
+        fits={(suggestion) => fitsInPlan(content, suggestion)}
+        nameOfNorm={nameOfNorm}
+        disabled={suggestions.ask.isPending}
+        rejection={suggestions.reject}
+        onAccept={accept}
+        onEdit={edit}
+      />
+    );
 
   return (
     <>
@@ -181,8 +244,19 @@ export function AuditPlanForm({
         </Section>
         <Section title="Alcance, recursos y riesgos">
           {long('scope')}
+          {!readOnly && (
+            <AuditPlanSuggest
+              content={content}
+              hasNorms={norms.data && norms.data.selected.length > 0}
+              unsaved={unsaved}
+              suggestions={suggestions}
+              nameOfNorm={nameOfNorm}
+            />
+          )}
           {long('resources')}
+          {cards('resources')}
           {long('risksAndOpportunities')}
+          {cards('risksAndOpportunities')}
         </Section>
         <Section title="Criterios">
           <AuditPlanCriteria
@@ -193,6 +267,7 @@ export function AuditPlanForm({
               change({ criteria });
             }}
           />
+          {cards('criteria')}
         </Section>
         <Section title="Referencias y método">
           {norms.data &&

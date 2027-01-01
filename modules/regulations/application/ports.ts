@@ -325,6 +325,8 @@ export interface RetrievedChunk {
   readonly sourceFile?: string;
   readonly effectiveFrom: string;
   readonly heading: string;
+  // What opens the list this item belongs to: the obligation is often there and not in the item.
+  readonly leadIn?: string;
   readonly body: string;
   readonly locator: Locator;
   readonly similarity: number;
