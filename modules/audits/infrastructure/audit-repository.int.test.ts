@@ -5,9 +5,21 @@ import { err, ok } from '@app/kernel/result';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { Audit } from '../domain/audit.ts';
 import { leadOf } from '../domain/audit-participant.ts';
+import {
+  type AuditPlanContent,
+  changeAuditPlan,
+  emptyAgendaRow,
+  emptyAuditPlan,
+} from '../domain/audit-plan.ts';
 import { completeStep, reopenStep } from '../domain/audit-steps.ts';
 import { changeSelection } from '../domain/audit-regulations.ts';
-import { auditFormVersions, auditParticipants, auditRegulations, audits } from './audits.schema.ts';
+import {
+  auditFormVersions,
+  auditParticipants,
+  auditPlans,
+  auditRegulations,
+  audits,
+} from './audits.schema.ts';
 import { createDrizzleAuditRepository } from './drizzle-audit-repository.ts';
 
 const { db, close } = runtimeDatabase();
@@ -45,11 +57,12 @@ const addNorms = ({ entityId, id }: Audit, codes: string[], addedBy = newId()) =
   );
 
 const changeNorms = ({ entityId, id }: Audit, changes: { add?: string[]; remove?: string[] }) =>
-  repository.updateSelection(entityId, id, (current) =>
+  repository.updateSelection(entityId, id, (current, used) =>
     changeSelection(
       current,
       { add: [], remove: [], ...changes },
       { userId: newId(), editAny: true },
+      used,
     ),
   );
 
@@ -482,5 +495,215 @@ describe('the form version of an audit', () => {
     const seen = await withEntityContext(db, other, (tx) => tx.select().from(auditFormVersions));
     expect(seen).toEqual([]);
     expect(await countRows('audit_form_versions', audit.id)).toBe(1);
+  });
+});
+
+describe('the plan of an audit', () => {
+  const law87 = 'LEY-87-1993';
+  const decree1083 = 'DEC-1083-2015';
+  const onLaw87 = { criteria: [{ regulationCode: law87, text: 'Artículo 2' }] };
+
+  const write = (
+    { entityId, id }: Audit,
+    revision: number,
+    content: Partial<AuditPlanContent>,
+    userId = newId(),
+  ) =>
+    repository.updatePlan(
+      entityId,
+      id,
+      { planId: newId(), changeId: newId(), userId },
+      ({ plan, ...state }) =>
+        changeAuditPlan(plan, { revision, content: { ...emptyAuditPlan, ...content } }, state),
+    );
+
+  const storedPlans = async (auditId: string) =>
+    (await owner.query('select * from audit_plans where audit_id = $1', [auditId])).rows as {
+      content: object;
+    }[];
+
+  it('is none until written, and then reads back the same (CA1)', async () => {
+    const { audit, userId } = await plantAudit();
+    await addNorms(audit, [law87]);
+    const content = {
+      ...emptyAuditPlan,
+      objective: 'Verificar «el proceso»\n\ty su "gestión" 🙂',
+      startDate: '2026-12-10',
+      ...onLaw87,
+      agenda: [{ ...emptyAgendaRow, activity: 'Apertura', startTime: '08:00' }],
+    };
+    expect(await repository.findPlan(audit.entityId, audit.id)).toBeNull();
+
+    const written = await write(audit, 0, content, userId);
+
+    const found = await repository.findPlan(audit.entityId, audit.id);
+    expect(found).toEqual({
+      id: expect.any(String) as string,
+      version: 1,
+      revision: 1,
+      content,
+      updatedBy: userId,
+      updatedAt: expect.any(Date) as Date,
+      lastChangeId: expect.any(String) as string,
+    });
+    expect(written).toEqual({ ok: true, value: { changed: true, plan: found } });
+  });
+
+  it('keeps one row when it changes, and who changed it last', async () => {
+    const { audit, userId } = await plantAudit();
+    const first = await write(audit, 0, { scope: 'a' });
+    const second = await write(audit, 1, { scope: 'b' }, userId);
+
+    if (!first.ok || !second.ok) throw new Error('refused');
+    const [before, after] = [first.value.plan, second.value.plan];
+    expect(after).toMatchObject({ id: before?.id, revision: 2, updatedBy: userId });
+    expect(after?.lastChangeId).not.toBe(before?.lastChangeId);
+    expect(await storedPlans(audit.id)).toHaveLength(1);
+  });
+
+  it('writes nothing when the change is refused or says the same', async () => {
+    const { audit } = await plantAudit();
+    await write(audit, 0, { scope: 'a' });
+    const before = await storedPlans(audit.id);
+
+    const same = await write(audit, 0, { scope: 'a' });
+    const refused = await write(audit, 0, { scope: 'b' });
+
+    expect(same).toMatchObject({ ok: true, value: { changed: false, plan: { revision: 1 } } });
+    expect(refused).toEqual({ ok: false, error: 'plan_changed' });
+    expect(await storedPlans(audit.id)).toEqual(before);
+  });
+
+  it('reads as empty a field that was not kept', async () => {
+    const { audit } = await plantAudit();
+    await write(audit, 0, { scope: 'a' });
+    await owner.query(`update audit_plans set content = content - 'agenda' where audit_id = $1`, [
+      audit.id,
+    ]);
+
+    const found = await repository.findPlan(audit.entityId, audit.id);
+
+    expect(found?.content).toEqual({ ...emptyAuditPlan, scope: 'a' });
+  });
+
+  it('lets one of two simultaneous savings win (CA4)', async () => {
+    const { audit } = await plantAudit();
+
+    for (const revision of [0, 1]) {
+      const results = await Promise.all(
+        ['a', 'b', 'c'].map((scope) =>
+          write(audit, revision, { scope: `${scope}${String(revision)}` }),
+        ),
+      );
+
+      expect(results.filter((r) => r.ok)).toHaveLength(1);
+      expect(results.filter((r) => !r.ok)).toEqual([
+        { ok: false, error: 'plan_changed' },
+        { ok: false, error: 'plan_changed' },
+      ]);
+    }
+    expect(await storedPlans(audit.id)).toHaveLength(1);
+  });
+
+  // Holds the audit row, queues both changes in the order given and lets them go.
+  async function queued(
+    audit: Audit,
+    first: () => Promise<unknown>,
+    second: () => Promise<unknown>,
+  ) {
+    const holder = await owner.connect();
+    // The first one waits for the transaction that holds the row; the next, for its turn on the row.
+    const waiting = async (count: number) => {
+      await vi.waitFor(async () => {
+        const { rows } = await holder.query<{ n: number }>(
+          `select count(distinct pid)::int as n from pg_locks
+           where not granted
+             and (transactionid = pg_current_xact_id()::xid
+               or (locktype = 'tuple' and relation = 'audits'::regclass))`,
+        );
+        expect(rows[0]?.n).toBe(count);
+      });
+    };
+    try {
+      await holder.query('begin');
+      await holder.query('select 1 from audits where id = $1 for update', [audit.id]);
+      const one = first();
+      await waiting(1);
+      const two = second();
+      await waiting(2);
+      await holder.query('commit');
+      return await Promise.all([one, two]);
+    } finally {
+      await holder.query('rollback');
+      holder.release();
+    }
+  }
+
+  it('never ends up using a norm the audit no longer has, whoever comes first (CA7)', async () => {
+    const plant = async () => {
+      const { audit } = await plantAudit();
+      await addNorms(audit, [law87, decree1083]);
+      return {
+        audit,
+        use: () => write(audit, 0, onLaw87),
+        remove: () => changeNorms(audit, { remove: [law87] }),
+      };
+    };
+
+    const a = await plant();
+    expect(await queued(a.audit, a.use, a.remove)).toMatchObject([
+      { ok: true },
+      { ok: false, error: 'regulation_in_use' },
+    ]);
+    const b = await plant();
+    expect(await queued(b.audit, b.remove, b.use)).toMatchObject([
+      { ok: true },
+      { ok: false, error: 'criterion_regulation_not_chosen' },
+    ]);
+  });
+
+  it('is neither seen nor written from another entity, also without a filter (CA3)', async () => {
+    const { audit } = await plantAudit();
+    await write(audit, 0, { scope: 'a' });
+    const other = newEntityId();
+    const before = await storedPlans(audit.id);
+    const decide = vi.fn(() => err('refused'));
+
+    expect(await repository.findPlan(other, audit.id)).toBeNull();
+    expect(
+      await repository.updatePlan(
+        other,
+        audit.id,
+        { planId: newId(), changeId: newId(), userId: newId() },
+        decide,
+      ),
+    ).toEqual({ ok: false, error: 'not_found' });
+    expect(decide).not.toHaveBeenCalled();
+    const [seen, changed] = await withEntityContext(db, other, async (tx) => [
+      await tx.select().from(auditPlans),
+      await tx.update(auditPlans).set({ revision: 9 }).returning(),
+    ]);
+    expect([seen, changed]).toEqual([[], []]);
+    expect(await storedPlans(audit.id)).toEqual(before);
+  });
+
+  it('cannot belong to an audit of another entity', async () => {
+    const { audit } = await plantAudit();
+    const entityId = newEntityId();
+
+    await expect(
+      withEntityContext(db, entityId, (tx) =>
+        tx.insert(auditPlans).values({
+          id: newId(),
+          entityId,
+          auditId: audit.id,
+          version: 1,
+          revision: 1,
+          content: emptyAuditPlan,
+          updatedBy: newId(),
+          lastChangeId: newId(),
+        }),
+      ),
+    ).rejects.toMatchObject({ cause: { constraint: 'audit_plans_audit_fk' } });
   });
 });

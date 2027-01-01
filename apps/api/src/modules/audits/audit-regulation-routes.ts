@@ -26,6 +26,8 @@ const refusals = {
       'regulation_not_removable',
       'Only who added a norm, or who edits every audit, can remove it',
     ),
+  regulation_in_use: () =>
+    new ProblemError(409, 'regulation_in_use', 'A criterion of the plan refers to that norm'),
   regulations_required: () =>
     new ProblemError(409, 'regulations_required', 'An audit keeps at least one norm'),
 };

@@ -1,6 +1,7 @@
 import { newId } from '@app/kernel/id';
 import { err, ok, type Result } from '@app/kernel/result';
 import { auditPlanForm } from '../domain/audit-plan-form.ts';
+import { emptyAuditPlan } from '../domain/audit-plan.ts';
 import type { AuditActor } from './actor.ts';
 import { findVisibleAudit } from './audit-access.ts';
 import { type AuditFormRequestDeps, formRequestOf } from './audit-form-request.ts';
@@ -23,7 +24,8 @@ export interface DownloadAuditPlanInput {
 }
 
 // Whoever sees the audit may download its plan: it shows nothing they do not see on the screen.
-// Pinning the version and leaving the trace come before delivering: if either fails, so does this.
+// Without norms there is no plan to hand over. Pinning the version and leaving the trace come before
+// delivering: if either fails, so does this.
 export async function downloadAuditPlan(
   deps: AuditFormRequestDeps & {
     policy: AuditAccessPolicy;
@@ -34,19 +36,25 @@ export async function downloadAuditPlan(
     today: () => string;
   },
   input: DownloadAuditPlanInput,
-): Promise<Result<Uint8Array, 'forbidden' | 'not_found' | AuditFormFailure>> {
+): Promise<
+  Result<Uint8Array, 'forbidden' | 'not_found' | 'regulations_required' | AuditFormFailure>
+> {
   const { actor, auditId, output, correlationId } = input;
   const { entityId } = actor;
   if (!deps.policy.can(actor, 'audits:audit:read')) return err('forbidden');
   const audit = await findVisibleAudit(deps, actor, auditId);
   if (!audit) return err('not_found');
 
+  const chosen = await deps.audits.findSelection(entityId, auditId);
+  if (chosen.length === 0) return err('regulations_required');
+
   const request = await formRequestOf(deps, entityId, audit, auditPlanForm.code);
   const values = auditPlanValues({
     participants: await deps.audits.listParticipants(entityId, auditId),
     team: await deps.team.listActive(entityId),
-    chosen: await deps.audits.findSelection(entityId, auditId),
+    chosen,
     available: await deps.regulations.listAvailable({ asOf: deps.today() }),
+    content: (await deps.audits.findPlan(entityId, auditId))?.content ?? emptyAuditPlan,
   });
   const rendered = await deps.forms.render({ ...request, values, output });
   if (!rendered.ok) return rendered;

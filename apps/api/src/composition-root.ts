@@ -8,6 +8,7 @@ import {
   createAudit,
   downloadAuditPlan,
   getAudit,
+  getAuditPlan,
   getAuditPlanForm,
   getAuditRegulations,
   listAuditParticipants,
@@ -16,6 +17,7 @@ import {
   removeAuditParticipant,
   searchAuditSources,
   changeAuditRegulations,
+  saveAuditPlan,
 } from '@app/audits/application';
 import { auditForms, createDrizzleAuditRepository } from '@app/audits/infrastructure';
 import { auditsCatalog } from '@app/audits/contracts';
@@ -436,6 +438,8 @@ export function composeAuditPlan(
     dayOf: (instant: Date) => todayIn(entityTimeZone, () => instant)(),
   };
   return {
+    getAuditPlan: (input: InputOf<typeof getAuditPlan>) => getAuditPlan(deps, input),
+    saveAuditPlan: (input: InputOf<typeof saveAuditPlan>) => saveAuditPlan(deps, input),
     getAuditPlanForm: (input: InputOf<typeof getAuditPlanForm>) => getAuditPlanForm(deps, input),
     downloadAuditPlan: (input: InputOf<typeof downloadAuditPlan>) => downloadAuditPlan(deps, input),
   };

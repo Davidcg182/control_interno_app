@@ -1,5 +1,6 @@
 import type { AuditPlanFormDto, AuditPlanOutputDto } from '@app/audits/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { useId } from 'react';
 import { auditPlanFormQueryOptions, downloadAuditPlan } from '@/api/audits';
 import { ApiProblem } from '@/api/client';
@@ -12,8 +13,21 @@ const outputs: { output: AuditPlanOutputDto; name: string }[] = [
   { output: 'pdf', name: 'PDF' },
 ];
 
-/** The FO-EM-03 of the audit with what the app knows so far, for whoever sees the audit. */
-export function AuditPlanDownload({ auditId, title }: { auditId: string; title: string }) {
+interface AuditPlanDownloadProps {
+  auditId: string;
+  title: string;
+  missingNorms: boolean;
+  // The document has what is saved, which is not what is on the screen.
+  unsaved: boolean;
+}
+
+/** The FO-EM-03 of the audit with the plan as it is saved, for whoever sees the audit. */
+export function AuditPlanDownload({
+  auditId,
+  title,
+  missingNorms,
+  unsaved,
+}: AuditPlanDownloadProps) {
   const headingId = useId();
   const queryClient = useQueryClient();
   const form = useQuery(auditPlanFormQueryOptions(auditId));
@@ -30,17 +44,24 @@ export function AuditPlanDownload({ auditId, title }: { auditId: string; title: 
       <h2 id={headingId} className="text-lg font-semibold">
         Documento del plan
       </h2>
-      <p className="text-sm text-muted-foreground">
-        Por ahora sale con el auditor líder, los acompañantes y las normas; el resto queda en
-        blanco.
-      </p>
+      {missingNorms && (
+        <p className="text-sm">
+          Elige al menos una norma para descargar el plan.{' '}
+          <Link to="/audits/$auditId/regulations" params={{ auditId }} className="underline">
+            Elegir normas
+          </Link>
+        </p>
+      )}
+      {!missingNorms && unsaved && (
+        <p className="text-sm">Guarda los cambios para descargar el plan.</p>
+      )}
       {form.data && <FormInUse form={form.data} />}
       <div className="flex flex-wrap gap-2">
         {outputs.map(({ output, name }) => (
           <Button
             key={output}
             variant="outline"
-            disabled={download.isPending}
+            disabled={download.isPending || missingNorms || unsaved}
             onClick={() => {
               download.mutate(output);
             }}
@@ -71,6 +92,7 @@ function FormInUse({ form: { source, formVersion } }: { form: AuditPlanFormDto }
 const messages: Record<string, string> = {
   pdf_unavailable:
     'El PDF no está disponible en este momento. Descarga el Word o intenta más tarde.',
+  regulations_required: 'La auditoría ya no tiene normas. Elige al menos una e intenta de nuevo.',
   reader_busy: 'El sistema está preparando otro documento. Intenta de nuevo en un minuto.',
   rate_limited: 'Demasiadas descargas seguidas. Espera un minuto.',
   not_found: 'Ya no tienes acceso a esta auditoría.',

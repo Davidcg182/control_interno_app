@@ -13,8 +13,8 @@ const law87 = { code: 'LEY-87-1993', title: 'Ley 87 de 1993' };
 const law1474 = { code: 'LEY-1474-2011', title: 'Ley 1474 de 2011' };
 const decree1083 = { code: 'DEC-1083-2015', title: 'Decreto 1083 de 2015' };
 const available = [decree1083, law1474, law87];
-const mine = (norm: typeof law87) => ({ ...norm, canRemove: true });
-const ofSomebodyElse = (norm: typeof law87) => ({ ...norm, canRemove: false });
+const mine = (norm: typeof law87) => ({ ...norm, canRemove: true, usedInCriteria: [] });
+const ofSomebodyElse = (norm: typeof law87) => ({ ...mine(norm), canRemove: false });
 
 const auditor = ['audits:access', 'audits:audit:read', 'audits:audit:update'];
 const onlyWhoAdded = 'Solo quien la agregó o el Jefe puede quitarla';
@@ -159,10 +159,30 @@ describe('choosing the norms of an audit', () => {
     expect(saveButton().disabled).toBe(true);
   });
 
+  it('blocks a norm used in the criteria of the plan, and says in which (CA6)', async () => {
+    signedInWith(auditor);
+    regulationsRespond({
+      selected: [
+        { ...ofSomebodyElse(decree1083), usedInCriteria: [3] },
+        { ...mine(law1474), usedInCriteria: [1, 2, 4] },
+        { ...mine(law87), usedInCriteria: [2] },
+      ],
+    });
+    openNorms();
+
+    const blocked = await norm(law87.title);
+    expect([blocked.checked, blocked.disabled]).toEqual([true, true]);
+    expect(screen.getByText('Usada en el criterio 2 del plan')).toBeTruthy();
+    expect(screen.getByText('Usada en los criterios 1, 2 y 4 del plan')).toBeTruthy();
+    // One that somebody else added says both things.
+    expect(screen.getByText('Usada en el criterio 3 del plan')).toBeTruthy();
+    expect(screen.getAllByText(onlyWhoAdded)).toHaveLength(1);
+  });
+
   it('keeps a norm that is no longer in force without blocking other changes (CA7)', async () => {
     signedInWith(auditor);
     regulationsRespond({
-      selected: [{ code: law87.code, title: null, canRemove: true }],
+      selected: [{ code: law87.code, title: null, canRemove: true, usedInCriteria: [] }],
       available: [decree1083],
     });
     const sent = changeResponds(() =>
@@ -183,6 +203,7 @@ describe('choosing the norms of an audit', () => {
     [400, 'unknown_regulation_codes', 'Una de las normas ya no está vigente.'],
     [403, 'regulation_not_removable', 'No puedes quitar una norma que agregó otra persona.'],
     [409, 'regulations_required', 'La auditoría debe conservar al menos una norma.'],
+    [409, 'regulation_in_use', 'Una de las normas que quitaste se usa en un criterio del plan.'],
   ])('explains a %i %s and reads the list again', async (status, code, message) => {
     signedInWith(auditor);
     const reads = regulationsRespond(
@@ -304,7 +325,9 @@ describe('the norms in the audit detail', () => {
 
   it('marks a norm that is no longer in force (CA7)', async () => {
     signedInWith(auditor);
-    regulationsRespond({ selected: [{ code: law87.code, title: null, canRemove: true }] });
+    regulationsRespond({
+      selected: [{ code: law87.code, title: null, canRemove: true, usedInCriteria: [] }],
+    });
     renderApp(`/audits/${auditId}`);
 
     expect(await screen.findByText(law87.code)).toBeTruthy();

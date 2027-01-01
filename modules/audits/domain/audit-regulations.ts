@@ -25,7 +25,7 @@ export interface SelectionChange {
 }
 
 export type SelectionRefusal =
-  'regulation_not_removable' | 'regulations_required' | 'too_many_codes';
+  'regulation_not_removable' | 'regulation_in_use' | 'regulations_required' | 'too_many_codes';
 
 export const canRemoveRegulation = (
   { addedBy }: ChosenRegulation,
@@ -37,6 +37,8 @@ export function changeSelection(
   current: readonly ChosenRegulation[],
   { add, remove }: { add: readonly string[]; remove: readonly string[] },
   editor: RegulationEditor,
+  // The norms the criteria of the plan refer to.
+  inUse: readonly string[],
 ): Result<SelectionChange, SelectionRefusal> {
   const chosen = new Set(current.map((r) => r.code));
   const added = [...new Set(add)]
@@ -44,6 +46,7 @@ export function changeSelection(
     .map((code) => ({ code, addedBy: editor.userId }));
   const removed = current.filter((r) => remove.includes(r.code));
   if (!removed.every((r) => canRemoveRegulation(r, editor))) return err('regulation_not_removable');
+  if (removed.some((r) => inUse.includes(r.code))) return err('regulation_in_use');
   const left = current.length - removed.length + added.length;
   if (left > maxRegulationsPerAudit) return err('too_many_codes');
   if (current.length > 0 && left === 0) return err('regulations_required');

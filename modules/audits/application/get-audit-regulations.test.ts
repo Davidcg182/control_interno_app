@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { emptyAuditPlan } from '../domain/audit-plan.ts';
 import { addAuditParticipant } from './add-audit-participant.ts';
 import { changeAuditRegulations } from './change-audit-regulations.ts';
 import { getAuditRegulations } from './get-audit-regulations.ts';
+import { saveAuditPlan } from './save-audit-plan.ts';
 import {
   createInMemoryAudits,
   plantAssistant,
@@ -34,7 +36,9 @@ describe('getAuditRegulations', () => {
     expect(await getAuditRegulations(audits, { actor: ana, auditId })).toEqual({
       ok: true,
       value: {
-        selected: [{ code: 'LEY-87-1993', title: 'Ley 87 de 1993', canRemove: true }],
+        selected: [
+          { code: 'LEY-87-1993', title: 'Ley 87 de 1993', canRemove: true, usedInCriteria: [] },
+        ],
         available: [
           { code: 'DEC-1083-2015', title: 'Decreto 1083 de 2015' },
           { code: 'LEY-1474-2011', title: 'Ley 1474 de 2011' },
@@ -94,9 +98,36 @@ describe('getAuditRegulations', () => {
     const seen = await getAuditRegulations(audits, { actor: ana, auditId });
 
     expect(seen.ok && seen.value.selected).toEqual([
-      { code: 'LEY-87-1993', title: null, canRemove: true },
+      { code: 'LEY-87-1993', title: null, canRemove: true, usedInCriteria: [] },
     ]);
     expect(seen.ok && seen.value.available.map((r) => r.code)).not.toContain('LEY-87-1993');
+  });
+
+  it('says in which criteria of the plan each norm is used (CA6)', async () => {
+    const { audits, ana, auditId, add } = await setup();
+    await add(ana, 'LEY-87-1993');
+    await add(ana, 'LEY-1474-2011');
+    const regulationCode = 'LEY-87-1993';
+    await saveAuditPlan(audits, {
+      actor: ana,
+      auditId,
+      revision: 0,
+      content: {
+        ...emptyAuditPlan,
+        criteria: [
+          { regulationCode, text: 'Artículo 2' },
+          { regulationCode: null, text: 'Manual interno' },
+          { regulationCode, text: 'Artículo 4' },
+        ],
+      },
+    });
+
+    const seen = await getAuditRegulations(audits, { actor: ana, auditId });
+
+    expect(seen.ok && seen.value.selected).toMatchObject([
+      { code: 'LEY-1474-2011', canRemove: true, usedInCriteria: [] },
+      { code: 'LEY-87-1993', canRemove: true, usedInCriteria: [1, 3] },
+    ]);
   });
 
   it('forbids an actor without audits:audit:read, and hides the audit from a non-participant', async () => {

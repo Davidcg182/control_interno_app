@@ -1,6 +1,13 @@
 export type { AuditType } from '../domain/audit.ts';
 export type { AuditParticipantRole } from '../domain/audit-participant.ts';
 export {
+  type AuditPlanContent,
+  codesInCriteria,
+  completeAuditPlan,
+  type PlanChange,
+  type PlanRefusal,
+} from '../domain/audit-plan.ts';
+export {
   type AuditRegulationSelection,
   type ChosenRegulation,
   maxRegulationsPerAudit,
@@ -36,6 +43,12 @@ export { assignAuditLead } from './assign-audit-lead.ts';
 export { type LeadCandidate, listLeadCandidates } from './list-lead-candidates.ts';
 export { getAudit } from './get-audit.ts';
 export { downloadAuditPlan, type DownloadAuditPlanInput } from './download-audit-plan.ts';
+export { type AuditPlanView, getAuditPlan } from './get-audit-plan.ts';
+export {
+  saveAuditPlan,
+  type SaveAuditPlanInput,
+  type SaveAuditPlanResult,
+} from './save-audit-plan.ts';
 export { type AuditPlanFormView, getAuditPlanForm } from './get-audit-plan-form.ts';
 export { type AuditRegulationsView, getAuditRegulations } from './get-audit-regulations.ts';
 export { searchAuditSources } from './search-audit-sources.ts';
@@ -55,6 +68,8 @@ export type {
   AuditFormRequest,
   AuditForms,
   AuditFormValues,
+  AuditPlanRecord,
+  AuditPlanState,
   AuditRecord,
   AuditRegulations,
   AuditRepository,

@@ -4,11 +4,13 @@ import {
   auditParticipantsSchema,
   auditPlanFormSchema,
   type AuditPlanOutputDto,
+  auditPlanSchema,
   auditRegulationsSchema,
   auditSchema,
   type ChangeAuditRegulationsRequestDto,
   type CreateAuditRequestDto,
   leadCandidatesSchema,
+  type SaveAuditPlanRequestDto,
 } from '@app/audits/contracts';
 import { idempotencyKeyHeader } from '@app/platform/contracts';
 import { queryOptions } from '@tanstack/react-query';
@@ -85,6 +87,16 @@ export const changeAuditRegulations = (auditId: string, body: ChangeAuditRegulat
 
 const planPath = (auditId: string) => `/api/audits/${encodeURIComponent(auditId)}/plan`;
 
+export const auditPlanQueryOptions = (auditId: string) =>
+  queryOptions({
+    queryKey: ['audits', auditId, 'plan'],
+    queryFn: () => getJson(planPath(auditId), auditPlanSchema),
+    refetchOnWindowFocus: false,
+  });
+
+export const saveAuditPlan = (auditId: string, body: SaveAuditPlanRequestDto) =>
+  putJson(planPath(auditId), auditPlanSchema, { body });
+
 export const auditPlanFormQueryOptions = (auditId: string) =>
   queryOptions({
     queryKey: ['audits', auditId, 'plan-form'],
@@ -130,3 +142,7 @@ export const auditStepStatusLabels: Record<AuditStepDto['status'], string> = {
 const dateFormat = new Intl.DateTimeFormat('es-CO', { dateStyle: 'long' });
 
 export const formatAuditDate = (iso: string) => dateFormat.format(new Date(iso));
+
+const momentFormat = new Intl.DateTimeFormat('es-CO', { dateStyle: 'long', timeStyle: 'short' });
+
+export const formatAuditMoment = (iso: string) => momentFormat.format(new Date(iso));

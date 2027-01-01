@@ -19,6 +19,7 @@ import { Route as AuthenticatedAuditsIndexRouteImport } from './routes/_authenti
 import { Route as AuthenticatedAuditsAuditIdRouteImport } from './routes/_authenticated/audits/$auditId'
 import { Route as AuthenticatedAuditsNewRouteImport } from './routes/_authenticated/audits/new'
 import { Route as AuthenticatedRegulationsIndexRouteImport } from './routes/_authenticated/regulations/index'
+import { Route as AuthenticatedAuditsAuditIdPlanRouteImport } from './routes/_authenticated/audits_.$auditId.plan'
 import { Route as AuthenticatedAuditsAuditIdRegulationsRouteImport } from './routes/_authenticated/audits_.$auditId.regulations'
 import { Route as AuthenticatedRegulationsVersionsVersionIdRouteImport } from './routes/_authenticated/regulations/versions.$versionId'
 
@@ -75,6 +76,12 @@ const AuthenticatedRegulationsIndexRoute =
     path: '/regulations/',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedAuditsAuditIdPlanRoute =
+  AuthenticatedAuditsAuditIdPlanRouteImport.update({
+    id: '/audits_/$auditId/plan',
+    path: '/audits/$auditId/plan',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedAuditsAuditIdRegulationsRoute =
   AuthenticatedAuditsAuditIdRegulationsRouteImport.update({
     id: '/audits_/$auditId/regulations',
@@ -98,6 +105,7 @@ export interface FileRoutesByFullPath {
   '/audits/new': typeof AuthenticatedAuditsNewRoute
   '/audits/': typeof AuthenticatedAuditsIndexRoute
   '/regulations/': typeof AuthenticatedRegulationsIndexRoute
+  '/audits/$auditId/plan': typeof AuthenticatedAuditsAuditIdPlanRoute
   '/audits/$auditId/regulations': typeof AuthenticatedAuditsAuditIdRegulationsRoute
   '/regulations/versions/$versionId': typeof AuthenticatedRegulationsVersionsVersionIdRoute
 }
@@ -111,6 +119,7 @@ export interface FileRoutesByTo {
   '/audits/new': typeof AuthenticatedAuditsNewRoute
   '/audits': typeof AuthenticatedAuditsIndexRoute
   '/regulations': typeof AuthenticatedRegulationsIndexRoute
+  '/audits/$auditId/plan': typeof AuthenticatedAuditsAuditIdPlanRoute
   '/audits/$auditId/regulations': typeof AuthenticatedAuditsAuditIdRegulationsRoute
   '/regulations/versions/$versionId': typeof AuthenticatedRegulationsVersionsVersionIdRoute
 }
@@ -126,6 +135,7 @@ export interface FileRoutesById {
   '/_authenticated/audits/new': typeof AuthenticatedAuditsNewRoute
   '/_authenticated/audits/': typeof AuthenticatedAuditsIndexRoute
   '/_authenticated/regulations/': typeof AuthenticatedRegulationsIndexRoute
+  '/_authenticated/audits_/$auditId/plan': typeof AuthenticatedAuditsAuditIdPlanRoute
   '/_authenticated/audits_/$auditId/regulations': typeof AuthenticatedAuditsAuditIdRegulationsRoute
   '/_authenticated/regulations/versions/$versionId': typeof AuthenticatedRegulationsVersionsVersionIdRoute
 }
@@ -141,6 +151,7 @@ export interface FileRouteTypes {
     | '/audits/new'
     | '/audits/'
     | '/regulations/'
+    | '/audits/$auditId/plan'
     | '/audits/$auditId/regulations'
     | '/regulations/versions/$versionId'
   fileRoutesByTo: FileRoutesByTo
@@ -154,6 +165,7 @@ export interface FileRouteTypes {
     | '/audits/new'
     | '/audits'
     | '/regulations'
+    | '/audits/$auditId/plan'
     | '/audits/$auditId/regulations'
     | '/regulations/versions/$versionId'
   id:
@@ -168,6 +180,7 @@ export interface FileRouteTypes {
     | '/_authenticated/audits/new'
     | '/_authenticated/audits/'
     | '/_authenticated/regulations/'
+    | '/_authenticated/audits_/$auditId/plan'
     | '/_authenticated/audits_/$auditId/regulations'
     | '/_authenticated/regulations/versions/$versionId'
   fileRoutesById: FileRoutesById
@@ -249,6 +262,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRegulationsIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/audits_/$auditId/plan': {
+      id: '/_authenticated/audits_/$auditId/plan'
+      path: '/audits/$auditId/plan'
+      fullPath: '/audits/$auditId/plan'
+      preLoaderRoute: typeof AuthenticatedAuditsAuditIdPlanRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/audits_/$auditId/regulations': {
       id: '/_authenticated/audits_/$auditId/regulations'
       path: '/audits/$auditId/regulations'
@@ -275,6 +295,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedAuditsNewRoute: typeof AuthenticatedAuditsNewRoute
   AuthenticatedAuditsIndexRoute: typeof AuthenticatedAuditsIndexRoute
   AuthenticatedRegulationsIndexRoute: typeof AuthenticatedRegulationsIndexRoute
+  AuthenticatedAuditsAuditIdPlanRoute: typeof AuthenticatedAuditsAuditIdPlanRoute
   AuthenticatedAuditsAuditIdRegulationsRoute: typeof AuthenticatedAuditsAuditIdRegulationsRoute
   AuthenticatedRegulationsVersionsVersionIdRoute: typeof AuthenticatedRegulationsVersionsVersionIdRoute
 }
@@ -288,6 +309,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedAuditsNewRoute: AuthenticatedAuditsNewRoute,
   AuthenticatedAuditsIndexRoute: AuthenticatedAuditsIndexRoute,
   AuthenticatedRegulationsIndexRoute: AuthenticatedRegulationsIndexRoute,
+  AuthenticatedAuditsAuditIdPlanRoute: AuthenticatedAuditsAuditIdPlanRoute,
   AuthenticatedAuditsAuditIdRegulationsRoute:
     AuthenticatedAuditsAuditIdRegulationsRoute,
   AuthenticatedRegulationsVersionsVersionIdRoute:

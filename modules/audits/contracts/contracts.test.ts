@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { auditParticipantRoles } from '../domain/audit-participant.ts';
+import {
+  agendaFields,
+  auditPlanTextFields,
+  emptyAgendaRow,
+  emptyAuditPlan,
+} from '../domain/audit-plan.ts';
 import { auditTypes } from '../domain/audit.ts';
 import { auditSteps, stepsOf } from '../domain/audit-steps.ts';
 import { maxRegulationsPerAudit } from '../domain/audit-regulations.ts';
 import {
   assignAuditLeadRequestSchema,
   auditParticipantRoleSchema,
+  auditPlanContentSchema,
+  auditPlanLimits,
   auditRegulationsSchema,
   auditSchema,
   auditsCatalog,
@@ -94,11 +102,68 @@ describe('audits contracts', () => {
 
   it('answers a chosen norm that is no longer in force without a title', () => {
     const answer = {
-      selected: [{ code: 'LEY-87-1993', title: null, canRemove: false }],
+      selected: [{ code: 'LEY-87-1993', title: null, canRemove: false, usedInCriteria: [2] }],
       available: [{ code: 'DEC-1083-2015', title: 'Decreto 1083 de 2015' }],
       canEdit: true,
     };
 
     expect(auditRegulationsSchema.parse(answer)).toEqual(answer);
+  });
+
+  describe('the content of a plan', () => {
+    const accepts = (content: object) =>
+      auditPlanContentSchema.safeParse({ ...emptyAuditPlan, ...content }).success;
+    const text = (length: number) => 'x'.repeat(length);
+    const times = <T>(length: number, item: T) => Array.from({ length }, () => item);
+
+    it('has the same fields as the domain, and all may be empty', () => {
+      expect(Object.keys(auditPlanContentSchema.shape).sort()).toEqual(
+        [...auditPlanTextFields, 'criteria', 'agenda'].sort(),
+      );
+      expect(Object.keys(auditPlanContentSchema.shape.agenda.element.shape).sort()).toEqual(
+        [...agendaFields].sort(),
+      );
+      expect(auditPlanContentSchema.parse(emptyAuditPlan)).toEqual(emptyAuditPlan);
+    });
+
+    it('limits the length of every text and of the lists', () => {
+      const { short, long, criterion, criteria, agenda } = auditPlanLimits;
+      const oneCriterion = { regulationCode: null, text: 'x' };
+
+      expect([short, long, criterion, criteria, agenda]).toEqual([200, 4000, 2000, 50, 40]);
+      expect(accepts({ auditedArea: text(short), scope: text(long) })).toBe(true);
+      expect(accepts({ auditedArea: text(short + 1) })).toBe(false);
+      expect(accepts({ scope: text(long + 1) })).toBe(false);
+      expect(accepts({ criteria: [{ regulationCode: null, text: text(criterion) }] })).toBe(true);
+      expect(accepts({ criteria: [{ regulationCode: null, text: text(criterion + 1) }] })).toBe(
+        false,
+      );
+      expect(accepts({ criteria: times(criteria, oneCriterion) })).toBe(true);
+      expect(accepts({ criteria: times(criteria + 1, oneCriterion) })).toBe(false);
+      expect(accepts({ agenda: times(agenda, emptyAgendaRow) })).toBe(true);
+      expect(accepts({ agenda: times(agenda + 1, emptyAgendaRow) })).toBe(false);
+      expect(accepts({ agenda: [{ ...emptyAgendaRow, place: text(short + 1) }] })).toBe(false);
+    });
+
+    it('takes real days and 24-hour times, or nothing', () => {
+      expect(accepts({ startDate: '2028-02-29', openingTime: '23:59' })).toBe(true);
+      for (const startDate of ['2026-02-29', '10/12/2026', '12026-12-10']) {
+        expect(accepts({ startDate })).toBe(false);
+      }
+      for (const openingTime of ['24:00', '8:00', '08:00:00', '08:60']) {
+        expect(accepts({ openingTime })).toBe(false);
+      }
+    });
+
+    it('rejects what jsonb cannot keep, and a code that is not of a norm', () => {
+      for (const broken of ['a\u0000b', 'a\ud83d', '\ude42b']) {
+        expect(accepts({ scope: broken })).toBe(false);
+        expect(accepts({ auditedArea: broken })).toBe(false);
+        expect(accepts({ criteria: [{ regulationCode: null, text: broken }] })).toBe(false);
+        expect(accepts({ agenda: [{ ...emptyAgendaRow, activity: broken }] })).toBe(false);
+      }
+      expect(accepts({ scope: 'línea 1\nlínea 2 🙂' })).toBe(true);
+      expect(accepts({ criteria: [{ regulationCode: 'ley 87', text: '' }] })).toBe(false);
+    });
   });
 });

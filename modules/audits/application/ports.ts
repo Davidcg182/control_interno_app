@@ -1,6 +1,7 @@
 import type { Result } from '@app/kernel/result';
 import type { Audit, AuditType } from '../domain/audit.ts';
 import type { AuditParticipant, AuditParticipantRole } from '../domain/audit-participant.ts';
+import type { AuditPlanContent, PlanChange, PlanInForce } from '../domain/audit-plan.ts';
 import type { ChosenRegulation, SelectionChange } from '../domain/audit-regulations.ts';
 import type { AuditStepState } from '../domain/audit-steps.ts';
 import type { FindingProposal } from '../domain/finding-proposal.ts';
@@ -20,6 +21,22 @@ export interface AuditView extends Omit<AuditRecord, 'completedSteps'> {
   steps: AuditStepState[];
   canManageParticipants: boolean;
   canAssignLead: boolean;
+}
+
+export interface AuditPlanRecord extends PlanInForce {
+  id: string;
+  version: number;
+  content: AuditPlanContent;
+  updatedBy: string;
+  updatedAt: Date;
+  // The id of the activity entry of its last change: recording it again leaves one.
+  lastChangeId: string;
+}
+
+export interface AuditPlanState {
+  plan: AuditPlanRecord | null;
+  chosenCodes: readonly string[];
+  completedSteps: number;
 }
 
 // Reads are limited to the audits the user takes part in, or to every audit of the entity with
@@ -56,7 +73,10 @@ export interface AuditRepository {
   updateSelection<E extends string>(
     entityId: string,
     auditId: string,
-    decide: (current: readonly ChosenRegulation[]) => Result<SelectionChange, E>,
+    decide: (
+      current: readonly ChosenRegulation[],
+      usedInPlan: readonly string[],
+    ) => Result<SelectionChange, E>,
   ): Promise<Result<SelectionChange, E | 'not_found'>>;
   // Like updateSelection, for how many steps are completed: decide answers the new number.
   updateProgress<E extends string>(
@@ -64,6 +84,20 @@ export interface AuditRepository {
     auditId: string,
     decide: (completedSteps: number) => Result<number, E>,
   ): Promise<Result<number, E | 'not_found'>>;
+  // The last version of the plan; null until somebody writes it.
+  findPlan(entityId: string, auditId: string): Promise<AuditPlanRecord | null>;
+  // Waits for the changes to the norms and the steps of the audit, and they for it: decide sees
+  // what the last one left. Answers the plan as it stays, written only when it changed.
+  updatePlan<R extends { ok: false }>(
+    entityId: string,
+    auditId: string,
+    change: { planId: string; changeId: string; userId: string },
+    decide: (state: AuditPlanState) => { ok: true; value: PlanChange } | R,
+  ): Promise<
+    | { ok: true; value: { changed: boolean; plan: AuditPlanRecord | null } }
+    | { ok: false; error: 'not_found' }
+    | R
+  >;
   // The version of a form the documents of this audit use; null until one is pinned.
   findFormVersion(entityId: string, auditId: string, formCode: string): Promise<string | null>;
   // One by audit and form: pinning another replaces it.
@@ -84,6 +118,7 @@ export interface AuditActivity {
     | 'audits:audit:created'
     | 'audits:audit:lead_changed'
     | 'audits:audit:regulations_updated'
+    | 'audits:audit:plan_updated'
     | 'audits:audit:plan_downloaded'
     | 'audits:participant:added'
     | 'audits:participant:removed';

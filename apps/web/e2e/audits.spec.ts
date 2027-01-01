@@ -10,7 +10,7 @@ const chosenNorms = (page: Page) =>
 const auditSteps = (page: Page) =>
   page.getByRole('list', { name: 'Pasos de la auditoría' }).getByRole('listitem');
 
-test('the head creates an audit for an auditor, who finds it as its lead and adds norms', async ({
+test('the head creates an audit and starts its plan, and its lead finishes and downloads it', async ({
   browser,
 }) => {
   const title = `Auditoría e2e ${String(Date.now())}`;
@@ -49,7 +49,7 @@ test('the head creates an audit for an auditor, who finds it as its lead and add
     const notice = phone.getByRole('tooltip');
 
     // Forced: Playwright waits for an aria-disabled button to be enabled. The touch is still real.
-    await auditSteps(phone).first().getByRole('button').tap({ force: true });
+    await auditSteps(phone).nth(1).getByRole('button').tap({ force: true });
     await expect(notice).toHaveText('Disponible próximamente');
     // Long enough for a late close: the notice must not vanish on its own.
     await phone.waitForTimeout(1_000);
@@ -69,12 +69,12 @@ test('the head creates an audit for an auditor, who finds it as its lead and add
     const laptop = await short.newPage();
     await laptop.goto(new URL(head.url()).pathname);
     const buttons = auditSteps(laptop).getByRole('button');
-    await expect(buttons).toHaveCount(6);
+    await expect(buttons).toHaveCount(5);
     const scrollTop = () => laptop.evaluate(() => window.scrollY);
     expect(await scrollTop()).toBe(0);
 
     await buttons.first().focus();
-    for (let index = 0; index < 6; index += 1) {
+    for (let index = 0; index < 5; index += 1) {
       if (index > 0) await laptop.keyboard.press('Tab');
       await expect(buttons.nth(index)).toBeFocused();
       // The scroll closes the notice a moment after it opens: look once that is over.
@@ -88,7 +88,7 @@ test('the head creates an audit for an auditor, who finds it as its lead and add
     await expect(laptop.getByRole('tooltip')).toHaveCount(0);
     await laptop.keyboard.press('Shift+Tab');
     await expect(laptop.getByRole('tooltip')).toHaveCount(1);
-    await buttons.nth(4).blur();
+    await buttons.nth(3).blur();
     await expect(laptop.getByRole('tooltip')).toHaveCount(0);
     await short.close();
   });
@@ -101,6 +101,24 @@ test('the head creates an audit for an auditor, who finds it as its lead and add
 
     await expect(chosenNorms(head)).toHaveText([law87]);
     await expect(head.getByText('Faltan las normas')).toHaveCount(0);
+  });
+
+  await test.step('the head opens the plan from its step, and leaving it half written asks first', async () => {
+    await auditSteps(head)
+      .getByRole('link', { name: /Plan de auditoría/ })
+      .click();
+    await expect(head.getByRole('heading', { name: 'Plan de auditoría' })).toBeVisible();
+    await head.getByLabel('Objetivo').fill('Verificar el proceso');
+    await head.getByRole('button', { name: 'Agregar criterio' }).click();
+    const criterion = head.getByRole('group', { name: 'Criterio 1' });
+    await criterion.getByLabel('Norma').selectOption(law87);
+    await criterion.getByLabel('Texto').fill('Artículo 2');
+
+    await head.getByRole('link', { name: '← Auditoría' }).click();
+    await head.getByRole('button', { name: 'Seguir escribiendo' }).click();
+    await expect(head.getByLabel('Objetivo')).toHaveValue('Verificar el proceso');
+    await head.getByRole('button', { name: 'Guardar plan' }).click();
+    await expect(head.getByText('Plan guardado.')).toBeVisible();
   });
 
   await test.step('the auditor leads it and cannot create audits', async () => {
@@ -128,6 +146,38 @@ test('the head creates an audit for an auditor, who finds it as its lead and add
     await expect(chosenNorms(auditor)).toHaveText([law87]);
   });
 
+  await test.step('the auditor finishes the plan the head started', async () => {
+    await auditSteps(auditor)
+      .getByRole('link', { name: /Plan de auditoría/ })
+      .click();
+    await expect(auditor.getByLabel('Objetivo')).toHaveValue('Verificar el proceso');
+    await auditor.getByLabel('Fecha de inicio').fill('2026-12-10');
+    await auditor.getByLabel('Fecha de finalización').fill('2026-12-09');
+    await auditor.getByRole('button', { name: 'Agregar actividad' }).click();
+    const activity = auditor.getByRole('group', { name: 'Actividad 1' });
+    await activity.getByLabel('Proceso o actividad').fill('Reunión de apertura');
+    await activity.getByLabel('Hora de inicio').fill('08:00');
+    await expect(auditor.getByRole('button', { name: 'Descargar Word' })).toBeDisabled();
+    await auditor.getByRole('button', { name: 'Guardar plan' }).click();
+    await expect(
+      auditor.getByText('Debe ser igual o posterior a la fecha de inicio.'),
+    ).toBeVisible();
+
+    await auditor.getByLabel('Fecha de finalización').fill('2026-12-20');
+    await auditor.getByRole('button', { name: 'Guardar plan' }).click();
+    await expect(auditor.getByText('Plan guardado.')).toBeVisible();
+    await auditor.reload();
+    await expect(auditor.getByLabel('Fecha de finalización')).toHaveValue('2026-12-20');
+    await expect(activity.getByLabel('Hora de inicio')).toHaveValue('08:00');
+  });
+
+  await test.step('the norm of a criterion can no longer be removed, not even by the head', async () => {
+    await head.goto(new URL(head.url()).pathname.replace(/\/plan$/, '/regulations'));
+    await expect(head.getByRole('checkbox', { name: law87 })).toBeDisabled();
+    await expect(head.getByText('Usada en el criterio 1 del plan')).toBeVisible();
+    await head.getByRole('link', { name: 'Volver a la auditoría' }).click();
+  });
+
   // Whether the form is the official one or the provisional one depends on the development data.
   for (const [name, extension, signature] of [
     ['Word', 'docx', 'PK'],
@@ -146,12 +196,16 @@ test('the head creates an audit for an auditor, who finds it as its lead and add
     });
   }
 
-  await test.step('the head takes the lead and the auditor stays in the audit', async () => {
+  await test.step('the head takes the lead: the auditor stays in the audit and only reads the plan', async () => {
     await head.getByLabel('Cambiar auditor líder').selectOption('Jefe de desarrollo');
     await head.getByRole('button', { name: 'Cambiar líder' }).click();
     await expect(head.getByRole('definition').filter({ hasText: 'Auditor líder' })).toBeVisible();
 
     await auditor.reload();
+    await expect(auditor.getByLabel('Objetivo')).toHaveValue('Verificar el proceso');
+    await expect(auditor.getByLabel('Objetivo')).not.toBeEditable();
+    await expect(auditor.getByRole('button', { name: 'Guardar plan' })).toHaveCount(0);
+    await auditor.getByRole('link', { name: '← Auditoría' }).click();
     await expect(
       auditor.getByRole('definition').filter({ hasText: 'Auditor acompañante' }),
     ).toBeVisible();

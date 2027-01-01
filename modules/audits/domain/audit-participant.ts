@@ -23,6 +23,12 @@ export const canEditContent = (
   granted: { editAny: boolean },
 ): boolean => granted.editAny || role === 'lead_auditor' || role === 'auditor';
 
+// One person answers for the plan: its lead, or who edits every audit.
+export const canEditPlan = (
+  role: AuditParticipantRole | null,
+  granted: { editAny: boolean },
+): boolean => granted.editAny || role === 'lead_auditor';
+
 // Only the lead shares their audit; who may manage every audit needs no part in it.
 export const canManageParticipants = (
   role: AuditParticipantRole | null,

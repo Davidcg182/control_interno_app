@@ -1,7 +1,9 @@
 import { newId } from '@app/kernel/id';
 import { describe, expect, it } from 'vitest';
+import { emptyAuditPlan } from '../domain/audit-plan.ts';
 import { addAuditParticipant } from './add-audit-participant.ts';
 import { changeAuditRegulations } from './change-audit-regulations.ts';
+import { saveAuditPlan } from './save-audit-plan.ts';
 import {
   createInMemoryAudits,
   plantAssistant,
@@ -114,6 +116,35 @@ describe('changeAuditRegulations', () => {
     });
     expect((await change(head, { add: [decree1083], remove: [law87] })).ok).toBe(true);
     expect(await chosen()).toEqual([{ code: decree1083, addedBy: head.userId }]);
+  });
+
+  const usedIn = (code: string) => ({
+    ...emptyAuditPlan,
+    criteria: [{ regulationCode: code, text: 'Artículo 2' }],
+  });
+
+  it('removes no norm used in a criterion, not even the head (CA6)', async () => {
+    const { audits, ana, luis, head, auditId, change, refused, chosen } = await setup();
+    await change(ana, { add: [law87, law1474] });
+    const write = (revision: number, code: string) =>
+      saveAuditPlan(audits, { actor: ana, auditId, revision, content: usedIn(code) });
+    await write(0, law87);
+    audits.store.activityEntries.length = 0;
+
+    for (const actor of [ana, head]) {
+      expect(await refused(actor, { add: [decree1083], remove: [law87] })).toEqual({
+        ok: false,
+        error: 'regulation_in_use',
+      });
+    }
+    // Who could not remove it anyway is told so first.
+    expect(await refused(luis, { remove: [law87] })).toEqual({
+      ok: false,
+      error: 'regulation_not_removable',
+    });
+    await write(1, law1474);
+    expect((await change(ana, { remove: [law87] })).ok).toBe(true);
+    expect((await chosen()).map((r) => r.code)).toEqual([law1474]);
   });
 
   it('never leaves an audit without norms once it has some (CA5)', async () => {

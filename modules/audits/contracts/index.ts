@@ -97,10 +97,105 @@ export const auditRegulationsSchema = z.object({
       // null: chosen, but no longer in force.
       title: z.string().nullable(),
       canRemove: z.boolean(),
+      // The criteria of the plan that refer to it, from 1: while there is any, nobody removes it.
+      usedInCriteria: z.array(z.int().positive()),
     }),
   ),
   available: z.array(z.object({ code: regulationCode, title: z.string() })),
   canEdit: z.boolean(),
+});
+
+export const auditPlanLimits = {
+  short: 200,
+  long: 4000,
+  criterion: 2000,
+  criteria: 50,
+  agenda: 40,
+} as const;
+
+// jsonb keeps neither the null character nor half of a surrogate pair: they would end in a 500.
+const planText = (max: number) =>
+  z
+    .string()
+    .max(max)
+    .refine((text) => !text.includes('\u0000') && text.isWellFormed(), {
+      error: 'has a character that cannot be kept',
+    });
+const shortText = planText(auditPlanLimits.short);
+const longText = planText(auditPlanLimits.long);
+const notFilled = z.literal('');
+const day = z.union([notFilled, z.iso.date()]);
+const time = z.union([notFilled, z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)]);
+
+// What people write in the plan. Every field is always there; '' is one nobody filled.
+export const auditPlanContentSchema = z.object({
+  startDate: day,
+  endDate: day,
+  auditNumber: shortText,
+  objective: longText,
+  auditedArea: shortText,
+  auditedProcess: shortText,
+  processOwner: shortText,
+  otherNotified: longText,
+  scope: longText,
+  resources: longText,
+  risksAndOpportunities: longText,
+  // null: a criterion that is not in any norm.
+  criteria: z
+    .array(
+      z.object({
+        regulationCode: regulationCode.nullable(),
+        text: planText(auditPlanLimits.criterion),
+      }),
+    )
+    .max(auditPlanLimits.criteria),
+  otherReferenceDocuments: longText,
+  methodology: longText,
+  openingDate: day,
+  openingTime: time,
+  openingPlace: shortText,
+  closingDate: day,
+  closingTime: time,
+  closingPlace: shortText,
+  agenda: z
+    .array(
+      z.object({
+        activity: shortText,
+        auditee: shortText,
+        auditor: shortText,
+        date: day,
+        startTime: time,
+        endTime: time,
+        place: shortText,
+      }),
+    )
+    .max(auditPlanLimits.agenda),
+  observations: longText,
+});
+
+const revision = z
+  .int()
+  .min(0)
+  .max(2 ** 31 - 1);
+
+export const auditPlanSchema = z.object({
+  content: auditPlanContentSchema,
+  // 0 while nobody has written the plan.
+  revision,
+  canEdit: z.boolean(),
+  lastChange: z
+    .object({
+      // null: who made it is disabled.
+      displayName: z.string().nullable(),
+      at: z.iso.datetime({ offset: true }),
+    })
+    .nullable(),
+});
+
+// The revision is the one read before writing: if the plan changed since, nothing is saved.
+export const saveAuditPlanRequestSchema = z.object({
+  revision,
+  content: auditPlanContentSchema,
 });
 
 // Which design the plan comes out with; formVersion is null for the provisional one of the app.
@@ -112,6 +207,9 @@ export const auditPlanFormSchema = z.object({
 export const auditPlanOutputSchema = z.enum(['docx', 'pdf']);
 export const downloadAuditPlanRequestSchema = z.object({ output: auditPlanOutputSchema });
 
+export type AuditPlanContentDto = z.infer<typeof auditPlanContentSchema>;
+export type AuditPlanDto = z.infer<typeof auditPlanSchema>;
+export type SaveAuditPlanRequestDto = z.infer<typeof saveAuditPlanRequestSchema>;
 export type AuditPlanFormDto = z.infer<typeof auditPlanFormSchema>;
 export type AuditPlanOutputDto = z.infer<typeof auditPlanOutputSchema>;
 export type ChangeAuditRegulationsRequestDto = z.infer<typeof changeAuditRegulationsRequestSchema>;

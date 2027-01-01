@@ -1,5 +1,6 @@
 import { err, ok, type Result } from '@app/kernel/result';
 import { canEditContent } from '../domain/audit-participant.ts';
+import { criteriaUsing, emptyAuditPlan } from '../domain/audit-plan.ts';
 import { canRemoveRegulation } from '../domain/audit-regulations.ts';
 import type { AuditActor } from './actor.ts';
 import { findVisibleAudit } from './audit-access.ts';
@@ -12,7 +13,8 @@ import type {
 
 export interface AuditRegulationsView {
   // A null title is a norm no longer in force: it stays chosen, but cannot be added again.
-  selected: { code: string; title: string | null; canRemove: boolean }[];
+  // canRemove says who may; one used in a criterion of the plan stays, whoever asks.
+  selected: { code: string; title: string | null; canRemove: boolean; usedInCriteria: number[] }[];
   available: AvailableRegulation[];
   canEdit: boolean;
 }
@@ -34,6 +36,7 @@ export async function getAuditRegulations(
   const canEdit =
     deps.policy.can(actor, 'audits:audit:update') && canEditContent(audit.role, { editAny });
   const chosen = await deps.audits.findSelection(actor.entityId, auditId);
+  const plan = await deps.audits.findPlan(actor.entityId, auditId);
   const available = await deps.regulations.listAvailable({ asOf: deps.today() });
   const titles = new Map(available.map((r) => [r.code, r.title]));
   return ok({
@@ -41,6 +44,7 @@ export async function getAuditRegulations(
       code: regulation.code,
       title: titles.get(regulation.code) ?? null,
       canRemove: canEdit && canRemoveRegulation(regulation, { userId: actor.userId, editAny }),
+      usedInCriteria: criteriaUsing(plan?.content ?? emptyAuditPlan, regulation.code),
     })),
     available,
     canEdit,

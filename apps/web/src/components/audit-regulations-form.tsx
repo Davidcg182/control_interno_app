@@ -15,6 +15,8 @@ const outdated: Record<string, string> = {
     'Una de las normas ya no está vigente. Actualizamos la lista: revísala y guarda de nuevo.',
   regulation_not_removable:
     'No puedes quitar una norma que agregó otra persona. Actualizamos la lista: revísala y guarda de nuevo.',
+  regulation_in_use:
+    'Una de las normas que quitaste se usa en un criterio del plan. Actualizamos la lista: revísala y guarda de nuevo.',
   regulations_required:
     'La auditoría debe conservar al menos una norma. Actualizamos la lista: revísala y guarda de nuevo.',
 };
@@ -27,18 +29,39 @@ interface Row {
   title: string | null;
   chosen: boolean;
   // Chosen by somebody else: this person cannot remove it.
-  fixed: boolean;
+  ofSomebodyElse: boolean;
+  // Nobody removes a norm while a criterion of the plan refers to it.
+  usedInCriteria: number[];
 }
+
+const listFormat = new Intl.ListFormat('es-CO');
+
+const usedText = (criteria: number[]) =>
+  criteria.length === 1
+    ? `Usada en el criterio ${String(criteria[0])} del plan`
+    : `Usada en los criterios ${listFormat.format(criteria.map(String))} del plan`;
 
 const rowsOf = ({ selected, available }: AuditRegulationsDto): Row[] => {
   const chosen = new Map(selected.map((r) => [r.code, r]));
   return [
     ...selected
       .filter((r) => r.title === null)
-      .map((r) => ({ code: r.code, title: null, chosen: true, fixed: !r.canRemove })),
+      .map(({ code, canRemove, usedInCriteria }) => ({
+        code,
+        title: null,
+        chosen: true,
+        ofSomebodyElse: !canRemove,
+        usedInCriteria,
+      })),
     ...available.map(({ code, title }) => {
       const taken = chosen.get(code);
-      return { code, title, chosen: taken !== undefined, fixed: taken?.canRemove === false };
+      return {
+        code,
+        title,
+        chosen: taken !== undefined,
+        ofSomebodyElse: taken?.canRemove === false,
+        usedInCriteria: taken?.usedInCriteria ?? [],
+      };
     }),
   ];
 };
@@ -68,10 +91,10 @@ export function AuditRegulationsForm({
     },
   });
 
-  const rows = rowsOf(regulations).map((row) => ({
-    ...row,
-    checked: row.fixed || (wanted.get(row.code) ?? row.chosen),
-  }));
+  const rows = rowsOf(regulations).map((row) => {
+    const fixed = row.ofSomebodyElse || row.usedInCriteria.length > 0;
+    return { ...row, fixed, checked: fixed || (wanted.get(row.code) ?? row.chosen) };
+  });
   const add = rows.filter((r) => r.checked && !r.chosen).map((r) => r.code);
   const remove = rows.filter((r) => !r.checked && r.chosen).map((r) => r.code);
   const noneLeft = !rows.some((r) => r.checked);
@@ -135,8 +158,10 @@ function RegulationOption({
   title,
   checked,
   fixed,
+  ofSomebodyElse,
+  usedInCriteria,
   onChange,
-}: Row & { checked: boolean; onChange: (checked: boolean) => void }) {
+}: Row & { checked: boolean; fixed: boolean; onChange: (checked: boolean) => void }) {
   const id = useId();
   return (
     <li className="flex items-start gap-3 py-3">
@@ -157,7 +182,8 @@ function RegulationOption({
         </label>
         <span id={`${id}-notes`} className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
           {title === null ? <span>{noLongerInForce}</span> : <span>{code}</span>}
-          {fixed && <span>Solo quien la agregó o el Jefe puede quitarla</span>}
+          {ofSomebodyElse && <span>Solo quien la agregó o el Jefe puede quitarla</span>}
+          {usedInCriteria.length > 0 && <span>{usedText(usedInCriteria)}</span>}
         </span>
       </div>
     </li>

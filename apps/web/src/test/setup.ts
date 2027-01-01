@@ -1,4 +1,4 @@
-import type { AuditDto } from '@app/audits/contracts';
+import type { AuditDto, AuditPlanContentDto } from '@app/audits/contracts';
 import { cleanup, configure } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
@@ -42,8 +42,33 @@ export const newAuditSteps: AuditDto['steps'] = [
   { step: 'improvement_plan', status: 'locked' },
 ];
 
-// The shell asks for reminder notices on every page, and the audit detail for its participants,
-// norms and plan form; a test that cares overrides these.
+export const emptyPlan: AuditPlanContentDto = {
+  startDate: '',
+  endDate: '',
+  auditNumber: '',
+  objective: '',
+  auditedArea: '',
+  auditedProcess: '',
+  processOwner: '',
+  otherNotified: '',
+  scope: '',
+  resources: '',
+  risksAndOpportunities: '',
+  criteria: [],
+  otherReferenceDocuments: '',
+  methodology: '',
+  openingDate: '',
+  openingTime: '',
+  openingPlace: '',
+  closingDate: '',
+  closingTime: '',
+  closingPlace: '',
+  agenda: [],
+  observations: '',
+};
+
+// The shell asks for reminder notices on every page, and the audit and its plan for the
+// participants, the norms and the form; a test that cares overrides these.
 export const server = setupServer(
   http.get('/api/reminders', () => HttpResponse.json({ notices: [] })),
   http.get('/api/audits/:auditId/participants', () =>
@@ -51,6 +76,9 @@ export const server = setupServer(
   ),
   http.get('/api/audits/:auditId/regulations', () =>
     HttpResponse.json({ selected: [], available: [], canEdit: false }),
+  ),
+  http.get('/api/audits/:auditId/plan', () =>
+    HttpResponse.json({ content: emptyPlan, revision: 0, canEdit: false, lastChange: null }),
   ),
   http.get('/api/audits/:auditId/plan/form', () =>
     HttpResponse.json({ source: 'official', formVersion: '02' }),

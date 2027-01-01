@@ -4,6 +4,7 @@ import {
   createAudit,
   downloadAuditPlan,
   getAudit,
+  getAuditPlan,
   getAuditPlanForm,
   getAuditRegulations,
   listAuditParticipants,
@@ -11,6 +12,7 @@ import {
   listLeadCandidates,
   removeAuditParticipant,
   changeAuditRegulations,
+  saveAuditPlan,
 } from '@app/audits/application';
 import { createInMemoryAudits } from '@app/audits/application/testing';
 import {
@@ -238,6 +240,8 @@ export function inMemoryDeps(
     accessPolicy,
     audits: auditUseCases,
     auditPlan: {
+      getAuditPlan: (input) => getAuditPlan(auditPlanDeps, input),
+      saveAuditPlan: (input) => saveAuditPlan(auditPlanDeps, input),
       getAuditPlanForm: (input) => getAuditPlanForm(auditPlanDeps, input),
       downloadAuditPlan: (input) => downloadAuditPlan(auditPlanDeps, input),
     },
@@ -263,6 +267,7 @@ export function inMemoryDeps(
   return {
     deps,
     auditStore: fakeAudits.store,
+    audits: fakeAudits.audits,
     auditForms: fakeAudits.formsFake,
     regulations,
     formTemplates,

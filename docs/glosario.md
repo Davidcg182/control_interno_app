@@ -193,7 +193,14 @@ Identificadores técnicos de `packages/database`. Por qué y cómo se usan: `pac
 | Auditado / líder del proceso | `Auditee`, `ProcessOwner` |  |
 | Secretario de Evaluación y Control | `HeadOfInternalControl` |  |
 | Proceso auditado / dependencia | `AuditedProcess`, `OrganizationalUnit` |  |
-| Plan de auditoría (FO-EM-03) | `AuditPlan` |  |
+| Plan de auditoría (FO-EM-03) | `AuditPlan` (tabla `audit_plans`) | Una fila por versión (`version`); hoy, solo la 1 |
+| Contenido del plan | `AuditPlanContent` (columna `content`) | Lo que se escribe a mano. Un campo sin llenar es `''` |
+| Criterios del plan | `criteria`: `{ regulationCode, text }` | Con una norma elegida o sin norma (`null`). En el documento, una línea cada uno |
+| Otros documentos de referencia | `otherReferenceDocuments` | Escritos a mano; en el documento van después de las normas elegidas |
+| Revisión del plan | `revision` | Sube con cada cambio guardado; 0 si aún no hay plan. Quien guarda envía la que leyó: si cambió, `plan_changed` |
+| Criterios que usan una norma | `usedInCriteria` | Posiciones desde 1. Una norma en uso no se quita: `regulation_in_use` |
+| Ver / guardar el plan | `getAuditPlan`, `saveAuditPlan` | Lee quien ve la auditoría; guardan el Jefe y el auditor líder (`canEditPlan`) |
+| Plan cambiado (bitácora) | `audits:audit:plan_updated` | Sujeto `audit` + id; `details.planId`. Sin textos |
 | Formatos vistos por Auditorías | `AuditForms` (`describe`, `render`) | Puerto consumidor; la raíz lo conecta a `describeForm` y `renderForm` de `platform` |
 | Versión del formato que usa una auditoría | `audit_form_versions` (`form_code`, `version_id`, `pinned_at`), `findFormVersion`, `pinFormVersion` | Fijada en la primera descarga con una versión oficial; una fila por auditoría y formato |
 | Descargar el plan | `downloadAuditPlan`, `getAuditPlanForm` | Casos de uso; participante + `audits:audit:read` |
@@ -364,7 +371,8 @@ Identificadores técnicos de `apps/web`. Cómo se usan: `apps/web/README.md`.
 | Nueva auditoría | ruta `/audits/new` | Formulario con el título y el auditor líder |
 | Detalle de una auditoría | ruta `/audits/$auditId` | Título, tipo y papel del actor |
 | Línea de tiempo de una auditoría | `AuditTimeline` | Los seis pasos con su estado, en el detalle |
-| Descarga del plan | `AuditPlanDownload` | En el detalle: Word o PDF, con aviso si el formato es provisional |
+| Plan de una auditoría | ruta `/audits/$auditId/plan` | Escribir o leer el plan; se abre desde el paso 1 |
+| Descarga del plan | `AuditPlanDownload` | En la pantalla del plan: Word o PDF, con aviso si el formato es provisional |
 | Normas de una auditoría | ruta `/audits/$auditId/regulations` | Elegir, sumar y quitar normas completas entre las vigentes |
 | Normas | ruta `/regulations` | Operador: fuentes del corpus, cargas, versiones por revisar y solicitudes. Jefe: normas vigentes, sus solicitudes y los documentos de su entidad |
 | Formatos | ruta `/form-templates` | Del Jefe: formatos vigentes, programados e historial; subir y anular versiones |

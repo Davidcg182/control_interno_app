@@ -44,8 +44,8 @@ export async function changeAuditRegulations(
   if (!canEditContent(audit.role, { editAny })) return err('forbidden');
   const unknown = await notInForce(deps, actor.entityId, auditId, add);
   if (unknown.length > 0) return { ok: false, error: 'unknown_codes', codes: unknown };
-  const updated = await deps.audits.updateSelection(actor.entityId, auditId, (current) =>
-    changeSelection(current, { add, remove }, { userId: actor.userId, editAny }),
+  const updated = await deps.audits.updateSelection(actor.entityId, auditId, (current, used) =>
+    changeSelection(current, { add, remove }, { userId: actor.userId, editAny }, used),
   );
   if (!updated.ok) return updated;
   const { added, removed } = updated.value;

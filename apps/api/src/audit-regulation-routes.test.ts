@@ -168,6 +168,34 @@ describe('PATCH /api/audits/:auditId/regulations', () => {
     expect(s.auditStore.selections[0]?.regulations).toHaveLength(1);
   });
 
+  it('answers 409 regulation_in_use to the removal of a norm of a criterion, also to the head (CA6)', async () => {
+    const s = await setup();
+    await patch(s, { add: [law87, decree1083] });
+    const plan = { url: `/api/audits/${s.auditId}/plan`, headers: { cookie: s.cookie } };
+    const { content } = (await s.app.inject({ method: 'GET', ...plan })).json<{
+      content: object;
+    }>();
+    await s.app.inject({
+      method: 'PUT',
+      ...plan,
+      headers: { ...plan.headers, origin: publicOrigin },
+      payload: {
+        revision: 0,
+        content: { ...content, criteria: [{ regulationCode: law87, text: 'Artículo 2' }] },
+      },
+    });
+
+    for (const cookie of [s.cookie, s.headCookie]) {
+      const response = await patch(s, { remove: [law87] }, { cookie });
+      expect(response.statusCode).toBe(409);
+      expect(response.json()).toMatchObject({ status: 409, code: 'regulation_in_use' });
+    }
+    expect(auditRegulationsSchema.parse((await get(s)).json()).selected).toMatchObject([
+      { code: decree1083, usedInCriteria: [] },
+      { code: law87, usedInCriteria: [1] },
+    ]);
+  });
+
   it('answers 400 unknown_regulation_codes with the codes it rejects, and saves nothing (CA7)', async () => {
     const s = await setup();
 
@@ -273,7 +301,7 @@ describe('GET /api/audits/:auditId/regulations', () => {
 
     expect(response.statusCode).toBe(200);
     expect(auditRegulationsSchema.parse(response.json())).toEqual({
-      selected: [{ code: law87, title: 'Ley 87 de 1993', canRemove: false }],
+      selected: [{ code: law87, title: 'Ley 87 de 1993', canRemove: false, usedInCriteria: [] }],
       available: [
         { code: decree1083, title: 'Decreto 1083 de 2015' },
         { code: 'LEY-1474-2011', title: 'Ley 1474 de 2011' },

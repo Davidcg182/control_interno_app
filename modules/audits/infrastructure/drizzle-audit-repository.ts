@@ -1,8 +1,19 @@
 import { type Database, withEntityContext } from '@app/database/client';
-import { err } from '@app/kernel/result';
+import { err, ok } from '@app/kernel/result';
 import { and, desc, eq, inArray, isNotNull, ne, sql, type SQL } from 'drizzle-orm';
-import type { AuditRepository } from '../application/index.ts';
-import { auditFormVersions, auditParticipants, auditRegulations, audits } from './audits.schema.ts';
+import {
+  type AuditPlanRecord,
+  type AuditRepository,
+  codesInCriteria,
+  completeAuditPlan,
+} from '../application/index.ts';
+import {
+  auditFormVersions,
+  auditParticipants,
+  auditPlans,
+  auditRegulations,
+  audits,
+} from './audits.schema.ts';
 
 type Transaction = Parameters<Parameters<typeof withEntityContext>[2]>[0];
 
@@ -53,6 +64,32 @@ const selectionOf = (tx: Transaction, entityId: string, auditId: string) =>
     .from(auditRegulations)
     .where(choice(entityId, auditId))
     .orderBy(auditRegulations.code);
+
+const planColumns = {
+  id: auditPlans.id,
+  version: auditPlans.version,
+  revision: auditPlans.revision,
+  content: auditPlans.content,
+  updatedBy: auditPlans.updatedBy,
+  updatedAt: auditPlans.updatedAt,
+  lastChangeId: auditPlans.lastChangeId,
+};
+
+const planRecordOf = (
+  row:
+    | (Omit<AuditPlanRecord, 'content'> & { content: Partial<AuditPlanRecord['content']> })
+    | undefined,
+): AuditPlanRecord | null => (row ? { ...row, content: completeAuditPlan(row.content) } : null);
+
+const lastPlanOf = async (tx: Transaction, entityId: string, auditId: string) => {
+  const [row] = await tx
+    .select(planColumns)
+    .from(auditPlans)
+    .where(and(eq(auditPlans.entityId, entityId), eq(auditPlans.auditId, auditId)))
+    .orderBy(desc(auditPlans.version))
+    .limit(1);
+  return planRecordOf(row);
+};
 
 // Simultaneous changes queue on the audit row, so each one sees what the last left. Undefined
 // when the entity has no such audit.
@@ -161,7 +198,11 @@ export function createDrizzleAuditRepository(db: Database): AuditRepository {
     updateSelection: (entityId, auditId, decide) =>
       withEntityContext(db, entityId, async (tx) => {
         if (!(await lockAudit(tx, entityId, auditId))) return err('not_found');
-        const decided = decide(await selectionOf(tx, entityId, auditId));
+        const plan = await lastPlanOf(tx, entityId, auditId);
+        const decided = decide(
+          await selectionOf(tx, entityId, auditId),
+          plan ? codesInCriteria(plan.content) : [],
+        );
         if (!decided.ok) return decided;
         const { added, removed } = decided.value;
         if (removed.length > 0) {
@@ -187,6 +228,35 @@ export function createDrizzleAuditRepository(db: Database): AuditRepository {
           .set({ completedSteps: decided.value })
           .where(and(eq(audits.entityId, entityId), eq(audits.id, auditId)));
         return decided;
+      }),
+    findPlan: (entityId, auditId) =>
+      withEntityContext(db, entityId, (tx) => lastPlanOf(tx, entityId, auditId)),
+    updatePlan: (entityId, auditId, { planId, changeId, userId }, decide) =>
+      withEntityContext(db, entityId, async (tx) => {
+        const locked = await lockAudit(tx, entityId, auditId);
+        if (!locked) return err('not_found');
+        const plan = await lastPlanOf(tx, entityId, auditId);
+        const chosen = await selectionOf(tx, entityId, auditId);
+        const decided = decide({
+          plan,
+          chosenCodes: chosen.map((r) => r.code),
+          completedSteps: locked.completedSteps,
+        });
+        if (!decided.ok) return decided;
+        const { changed, revision, content } = decided.value;
+        if (!changed) return ok({ changed, plan });
+        const written = { revision, content, updatedBy: userId, lastChangeId: changeId };
+        const [row] = plan
+          ? await tx
+              .update(auditPlans)
+              .set({ ...written, updatedAt: sql`now()` })
+              .where(and(eq(auditPlans.entityId, entityId), eq(auditPlans.id, plan.id)))
+              .returning(planColumns)
+          : await tx
+              .insert(auditPlans)
+              .values({ ...written, id: planId, entityId, auditId, version: 1 })
+              .returning(planColumns);
+        return ok({ changed, plan: planRecordOf(row) });
       }),
     findFormVersion: async (entityId, auditId, formCode) => {
       const [found] = await withEntityContext(db, entityId, (tx) =>
