@@ -6,6 +6,8 @@ import { createKeycloakIdentityAccounts } from './keycloak-identity-accounts.ts'
 import {
   type AdminReply,
   type AdminRequest,
+  answeredMs,
+  muteMs,
   startAdminServer,
   tokenReply,
 } from './testing/fake-admin-server.ts';
@@ -47,7 +49,7 @@ function keycloak(users: KeycloakUser[]) {
   };
 }
 
-async function setup(override: { reply?: AdminReply | 'mute' } = {}) {
+async function setup(override: { reply?: AdminReply | 'mute' } = {}, timeoutMs = answeredMs) {
   const users: KeycloakUser[] = [];
   const answer = keycloak(users);
   const { origin, requests } = await startAdminServer((request) => {
@@ -60,7 +62,7 @@ async function setup(override: { reply?: AdminReply | 'mute' } = {}) {
     issuer: `${origin}/realms/control-interno`,
     clientId: 'control-interno-accounts',
     clientSecret: 'secret',
-    timeoutMs: 200,
+    timeoutMs,
   });
   return { accounts, users, requests, override };
 }
@@ -130,7 +132,7 @@ describe('Keycloak identity accounts', () => {
     ['answers something else', { status: 200, body: { unexpected: true } }],
     ['refuses the service account', { status: 403 }],
   ])('answers identity_unavailable when the provider %s', async (_case, reply) => {
-    const { accounts } = await setup({ reply });
+    const { accounts } = await setup({ reply }, reply === 'mute' ? muteMs : undefined);
 
     expect(await accounts.find({ email: 'luis@itagui.gov.co' })).toEqual(
       err('identity_unavailable'),

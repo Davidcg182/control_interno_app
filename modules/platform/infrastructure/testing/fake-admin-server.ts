@@ -15,6 +15,11 @@ export interface AdminReply {
   readonly headers?: Record<string, string>;
 }
 
+// How long a test waits: plenty when an answer is expected, so a loaded machine does not fail it,
+// and little when the provider is mute.
+export const answeredMs = 10_000;
+export const muteMs = 200;
+
 // A provider on loopback. 'mute' takes the request and never answers it.
 export async function startAdminServer(answer: (request: AdminRequest) => AdminReply | 'mute') {
   const requests: AdminRequest[] = [];

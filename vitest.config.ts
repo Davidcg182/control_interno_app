@@ -10,6 +10,8 @@ export default defineConfig({
           name: 'unit',
           include: ['{modules,packages,apps,evaluation,tooling}/**/*.test.ts'],
           exclude: ['**/node_modules/**', fixtures, '**/*.int.test.ts', 'apps/web/**'],
+          // Some start processes, which takes seconds on a loaded machine.
+          testTimeout: 30_000,
         },
       },
       {

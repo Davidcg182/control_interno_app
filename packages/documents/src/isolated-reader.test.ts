@@ -7,12 +7,12 @@ import { childrenOf } from '../test/isolation/children.ts';
 import { type IsolationLimits, readIsolated } from './isolated-reader.ts';
 
 const hostile = new URL('../test/isolation/hostile-process.ts', import.meta.url);
-const limits: IsolationLimits = { timeoutMs: 10_000, maxMemoryMb: 512, turnTimeoutMs: 10_000 };
+const limits: IsolationLimits = { timeoutMs: 30_000, maxMemoryMb: 512, turnTimeoutMs: 30_000 };
 const read = (behavior: string, overrides: Partial<IsolationLimits> = {}, path?: string) =>
   readIsolated({ behavior, path }, { ...limits, ...overrides }, hostile);
 const unreadable = { ok: false, error: 'unreadable' };
 
-describe('readIsolated', { timeout: 30_000 }, () => {
+describe('readIsolated', { timeout: 60_000 }, () => {
   it('gives the answer of the process, which is gone by then', async () => {
     expect(await read('answers')).toEqual({ ok: true, value: 'read' });
     expect(childrenOf(process.pid)).toEqual([]);
@@ -30,7 +30,7 @@ describe('readIsolated', { timeout: 30_000 }, () => {
     let ticks = 0;
     const ticking = setInterval(() => (ticks += 1), 20);
 
-    expect(await read('never ends', { timeoutMs: 600 })).toEqual({ ok: false, error: 'timeout' });
+    expect(await read('never ends', { timeoutMs: 1_500 })).toEqual({ ok: false, error: 'timeout' });
 
     clearInterval(ticking);
     expect(ticks).toBeGreaterThan(10);
@@ -43,7 +43,7 @@ describe('readIsolated', { timeout: 30_000 }, () => {
 
   it('reads one at a time: the second waits for its turn', async () => {
     const order: string[] = [];
-    const first = read('never ends', { timeoutMs: 500 }).then(() => order.push('first'));
+    const first = read('never ends', { timeoutMs: 1_500 }).then(() => order.push('first'));
     const second = read('answers').then((answer) => {
       order.push('second');
       return answer;
@@ -57,7 +57,7 @@ describe('readIsolated', { timeout: 30_000 }, () => {
   });
 
   it('answers busy when the turn does not come in time, and leaves the queue', async () => {
-    const first = read('never ends', { timeoutMs: 600 });
+    const first = read('never ends', { timeoutMs: 1_500 });
 
     expect(await read('answers', { turnTimeoutMs: 50 })).toEqual({ ok: false, error: 'busy' });
 
@@ -84,6 +84,6 @@ describe('readIsolated', { timeout: 30_000 }, () => {
 
     const child = stdout.trim();
     expect(child).toMatch(/^\d+$/);
-    await expect.poll(() => existsSync(`/proc/${child}`)).toBe(false);
+    await expect.poll(() => existsSync(`/proc/${child}`), { timeout: 10_000 }).toBe(false);
   });
 });

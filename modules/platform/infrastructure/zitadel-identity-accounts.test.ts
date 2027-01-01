@@ -5,6 +5,8 @@ import { describeIdentityAccountsContract } from '../application/testing/identit
 import {
   type AdminReply,
   type AdminRequest,
+  answeredMs,
+  muteMs,
   startAdminServer,
   tokenReply,
 } from './testing/fake-admin-server.ts';
@@ -96,7 +98,7 @@ function zitadel(users: ZitadelUser[]) {
 
 type Override = (request: AdminRequest) => AdminReply | 'mute' | undefined;
 
-async function setup(override: { reply?: Override } = {}) {
+async function setup(override: { reply?: Override } = {}, timeoutMs = answeredMs) {
   const users: ZitadelUser[] = [];
   const answer = zitadel(users);
   const { origin, requests } = await startAdminServer((request) => {
@@ -109,7 +111,7 @@ async function setup(override: { reply?: Override } = {}) {
     clientSecret: 'secret',
     organizationId,
     applicationName: 'Control Interno',
-    timeoutMs: 200,
+    timeoutMs,
   });
   const plant = (user: Partial<ZitadelUser> & { email: string }) => {
     const planted = {
@@ -220,7 +222,7 @@ describe('ZITADEL identity accounts', () => {
     ['answers something else', { status: 200, body: { user: {}, result: [{}] } }],
     ['refuses the service account', refusal(403, 7)],
   ])('answers identity_unavailable when the provider %s', async (_case, reply) => {
-    const { accounts } = await setup({ reply: () => reply });
+    const { accounts } = await setup({ reply: () => reply }, reply === 'mute' ? muteMs : undefined);
 
     expect(await accounts.find({ email })).toEqual(err('identity_unavailable'));
     expect(await accounts.find({ subject: 'x' })).toEqual(err('identity_unavailable'));

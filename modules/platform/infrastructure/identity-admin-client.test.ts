@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { createIdentityAdminClient } from './identity-admin-client.ts';
-import { type AdminReply, startAdminServer, tokenReply } from './testing/fake-admin-server.ts';
+import {
+  type AdminReply,
+  answeredMs,
+  muteMs,
+  startAdminServer,
+  tokenReply,
+} from './testing/fake-admin-server.ts';
 
 const clientId = 'control-interno-accounts';
 const clientSecret = 'se:cret/+value';
@@ -10,6 +16,7 @@ type Answer = AdminReply | 'mute';
 async function setup(options: {
   token?: (attempt: number) => Answer;
   users?: (authorization: string | undefined) => Answer;
+  timeoutMs?: number;
 }) {
   let issued = 0;
   const token = options.token ?? ((attempt: number) => tokenReply(`token-${String(attempt)}`));
@@ -24,7 +31,7 @@ async function setup(options: {
     clientId,
     clientSecret,
     scope: 'openid',
-    timeoutMs: 200,
+    timeoutMs: options.timeoutMs ?? answeredMs,
   });
   const called = (path: string) => requests.filter((r) => r.url.pathname === path);
   return { client, users: `${origin}/users`, called };
@@ -80,8 +87,8 @@ describe('identity admin client', () => {
   });
 
   it.each<[string, Parameters<typeof setup>[0]]>([
-    ['the call is never answered', { users: () => 'mute' }],
-    ['the token is never answered', { token: () => 'mute' }],
+    ['the call is never answered', { users: () => 'mute', timeoutMs: muteMs }],
+    ['the token is never answered', { token: () => 'mute', timeoutMs: muteMs }],
     ['the token is refused', { token: () => ({ status: 401, body: { error: 'invalid_client' } }) }],
     ['the token answer has no token', { token: () => ({ status: 200, body: { ok: true } }) }],
     [
@@ -100,7 +107,7 @@ describe('identity admin client', () => {
       tokenUrl: 'http://127.0.0.1:1/token',
       clientId,
       clientSecret,
-      timeoutMs: 200,
+      timeoutMs: answeredMs,
     });
 
     expect(await client.request('GET', 'http://127.0.0.1:1/users')).toBeNull();
