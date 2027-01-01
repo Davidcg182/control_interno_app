@@ -10,12 +10,12 @@ export function AppShell() {
   return (
     <div className="min-h-svh">
       <header className="border-b">
-        <div className="mx-auto flex max-w-5xl items-center gap-6 px-4 py-3">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
           <Link to="/home" className="font-semibold">
             {productName}
           </Link>
           <ModuleNav />
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex flex-wrap items-center gap-2">
             <span className="text-sm text-muted-foreground">{displayName}</span>
             <ReminderBell />
             <LogoutButton />

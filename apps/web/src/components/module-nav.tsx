@@ -6,7 +6,7 @@ export function ModuleNav() {
   const modules = visibleModules(useActor());
   return (
     <nav aria-label="Módulos">
-      <ul className="flex gap-1">
+      <ul className="flex flex-wrap gap-1">
         {modules.map(({ label, icon: Icon, to }) => (
           <li key={to}>
             <Link
