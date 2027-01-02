@@ -41,7 +41,11 @@ export async function annulFormTemplateVersion(
   let checked = await check();
   // Refused by the store: another head of control decided first, and checking again says what.
   if (checked.ok && checked.value.status === 'new') {
-    if (!(await deps.templates.saveAnnulment(checked.value.annulment))) checked = await check();
+    if (!(await deps.templates.saveAnnulment(checked.value.annulment))) {
+      checked = await check();
+      // Another version came and was annulled in between: nothing was kept, so nothing is recorded.
+      if (checked.ok && checked.value.status === 'new') return err('not_latest');
+    }
   }
   if (!checked.ok) return checked;
   const { annulment } = checked.value;

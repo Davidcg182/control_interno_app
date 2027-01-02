@@ -66,6 +66,19 @@ describe('annulFormTemplateVersion', () => {
     expect((await annul(first)).ok).toBe(true);
   });
 
+  it('records nothing when the store refused it and it is the last one again', async () => {
+    const { deps, head, last, annulled, effective } = await setup();
+
+    const result = await annulFormTemplateVersion(
+      { ...deps, templates: { ...deps.templates, saveAnnulment: () => Promise.resolve(false) } },
+      { actor: head, versionId: last, note: 'Archivo equivocado' },
+    );
+
+    expect(result).toEqual({ ok: false, error: 'not_latest' });
+    expect(annulled()).toEqual([]);
+    expect(await effective()).toBe(last);
+  });
+
   it('repeats without a second annulment and completes the missing entry (CA11)', async () => {
     const { annul, last, templates, annulled, team } = await setup();
     const first = await annul(last);
