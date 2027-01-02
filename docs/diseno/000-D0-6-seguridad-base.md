@@ -62,6 +62,14 @@ Con el despliegue, **antes de entregar la Fase 1**:
   conexiones.
 - Cloud Scheduler → Cloud Run Job para `pnpm sessions:purge` y para `pnpm idempotency:purge` (diario;
   F0-07).
+- Limpieza de archivos huérfanos (usuario, 01/01/2027), sin implementar: Cloud Scheduler → Cloud Run Job, cada semana, el
+  domingo en la madrugada, sobre **todo** el almacenamiento. Borra lo que ninguna fila nombra. Reglas:
+  - Solo archivos de más de un día: uno reciente puede ser de una carga en curso.
+  - Cada módulo declara, por un puerto, sus carpetas y los archivos que usa; ninguno lee las tablas de otro.
+  - Si la base o un módulo no responde, no se borra nada. Una carpeta que nadie reconoce no se toca y queda un aviso.
+  - Las normas y los documentos de la entidad se guardan por su *hash*, y `put` no reescribe uno que ya existe: volver a subir
+    un huérfano viejo no le cambia la fecha, y la regla del día no lo protege. Hay que resolverlo antes de borrar esas carpetas.
+  - Pide listar y borrar en `ObjectStorage`, que hoy no lo permite.
 - Cabeceras de la SPA en Cloudflare (F0-06): `Content-Security-Policy` con `script-src 'self'` y
   `frame-ancestors 'none'`, `X-Frame-Options: DENY`, HSTS y `X-Content-Type-Options: nosniff`. Un
   `<meta>` de CSP no sirve: no admite `frame-ancestors`.

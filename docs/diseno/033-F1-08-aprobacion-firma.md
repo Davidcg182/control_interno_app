@@ -72,5 +72,5 @@ Del 01/01/2027, con Gotenberg local y el FO-EM-03 oficial:
 
 - La app prueba quién aprobó, no quién trazó cada firma.
 - Un PDF subido no pasa por antivirus: revisarlo al planear el despliegue.
-- Limpieza de PDF huérfanos (con firmas y sin fila que los nombre): con el despliegue, al cerrar la fase 1.
+- Limpieza de PDF huérfanos (con firmas y sin fila que los nombre): con el despliegue, en la limpieza semanal de todo el almacenamiento (`000-D0-6-seguridad-base.md`).
 - El paso pausado y las firmas pendientes en Inicio: F1-09.
