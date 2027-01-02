@@ -63,8 +63,9 @@ El comportamiento de una librería se consulta, no se recuerda.
   (`docs/diseno/014-F0-10-corpus-normativo.md`).
 - **Todo lo normativo está versionado:** plantillas, esquemas, instrucciones de la IA,
   procedimientos y corpus. Cada documento generado guarda las versiones que usó.
-- **Sin fuente, no hay afirmación:** cada hallazgo cita su fragmento de evidencia y cada norma cita
-  su fragmento vigente; si no hay fuente, la IA responde "sin fuente".
+- **Sin fuente, no hay afirmación:** cada norma cita su fragmento vigente, y lo que la IA afirme a partir
+  de evidencias cita su fragmento; si no hay fuente, la IA responde "sin fuente". El hallazgo lo escribe
+  la persona y puede llevar imágenes adjuntas, que la IA no interpreta.
 - **Datos personales:** nunca se versionan datos personales ni credenciales. En el MVP los documentos
   reales pueden usarse sin seudonimizar (decisión del 08/12/2026); lo que se versione a partir de ellos
   lleva los nombres de personas reemplazados por etiquetas.
