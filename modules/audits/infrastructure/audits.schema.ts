@@ -265,3 +265,51 @@ export const auditPlanAnnulments = entityScopedTable(
     }),
   ],
 );
+
+// The annual plan as it was uploaded, one row by version, and its annulments. Apart from the
+// audits on purpose. Append-only, by the annual-audit-plans-append-only migration.
+
+export const annualAuditPlanVersions = entityScopedTable(
+  'annual_audit_plan_versions',
+  {
+    id: uuid('id').primaryKey(),
+    year: smallint('year').notNull(),
+    version: integer('version').notNull(),
+    objectKey: text('object_key').notNull(),
+    sha256: text('sha256').notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    uploadedBy: uuid('uploaded_by').notNull(),
+    uploadedAt: timestamp('uploaded_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique('annual_audit_plan_versions_id_entity_unique').on(t.id, t.entityId),
+    unique('annual_audit_plan_versions_number_unique').on(t.entityId, t.year, t.version),
+    check('annual_audit_plan_versions_year_range', sql`${t.year} between 2000 and 2100`),
+    check('annual_audit_plan_versions_version_positive', sql`${t.version} > 0`),
+    check('annual_audit_plan_versions_sha256_format', sql`${t.sha256} ~ '^[0-9a-f]{64}$'`),
+    check('annual_audit_plan_versions_size_positive', sql`${t.sizeBytes} > 0`),
+  ],
+);
+
+export const annualAuditPlanAnnulments = entityScopedTable(
+  'annual_audit_plan_annulments',
+  {
+    id: uuid('id').primaryKey(),
+    versionId: uuid('version_id').notNull(),
+    reason: text('reason').notNull(),
+    annulledBy: uuid('annulled_by').notNull(),
+    annulledAt: timestamp('annulled_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique('annual_audit_plan_annulments_version_unique').on(t.entityId, t.versionId),
+    check(
+      'annual_audit_plan_annulments_reason_length',
+      sql`char_length(${t.reason}) between 10 and 500`,
+    ),
+    foreignKey({
+      name: 'annual_audit_plan_annulments_version_fk',
+      columns: [t.versionId, t.entityId],
+      foreignColumns: [annualAuditPlanVersions.id, annualAuditPlanVersions.entityId],
+    }),
+  ],
+);

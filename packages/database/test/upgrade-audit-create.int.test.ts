@@ -74,7 +74,11 @@ it('leaves creating audits, and editing any of them, only to the roles of a head
       group by r.name`,
   );
   expect(Object.fromEntries(rows.map((r) => [r.name, r.capabilities]))).toEqual({
+    // The annual plan too, since the F1-04 migration.
     Jefatura: [
+      'audits:annual_plan:annul',
+      'audits:annual_plan:read',
+      'audits:annual_plan:register',
       'audits:audit:create',
       'audits:audit:update',
       'audits:audit:update_all',

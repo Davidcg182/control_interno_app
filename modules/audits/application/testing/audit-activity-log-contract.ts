@@ -5,7 +5,7 @@ import type { AuditActivity, AuditActivityLog } from '../ports.ts';
 export interface AuditActivityLogContractSetup {
   activityLog: AuditActivityLog;
   plantUser: () => Promise<{ entityId: string; userId: string }>;
-  entriesOf: (entityId: string, auditId: string) => Promise<AuditActivity[]>;
+  entriesOf: (entityId: string, subjectId: string) => Promise<AuditActivity[]>;
 }
 
 // Consumer side of the platform activity log: runs against the fake and against the adapter the
@@ -43,6 +43,19 @@ export function describeAuditActivityLogContract(
         ...createdBy(await plantUser()),
         action: 'audits:audit:lead_changed',
         details: { previousLeadUserId: newId(), leadUserId: newId() },
+      };
+
+      await activityLog.record(entry);
+
+      expect(await entriesOf(entry.entityId, entry.subject.id)).toEqual([entry]);
+    });
+
+    it('stores an entry whose subject is not an audit', async () => {
+      const { activityLog, plantUser, entriesOf } = await setup();
+      const entry: AuditActivity = {
+        ...createdBy(await plantUser()),
+        action: 'audits:annual_plan:registered',
+        subject: { type: 'annual_audit_plan_version', id: newId() },
       };
 
       await activityLog.record(entry);

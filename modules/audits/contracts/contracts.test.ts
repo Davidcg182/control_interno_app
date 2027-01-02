@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import * as annualPlan from '../domain/annual-audit-plan.ts';
 import { auditParticipantRoles } from '../domain/audit-participant.ts';
 import {
   agendaFields,
@@ -9,11 +10,14 @@ import {
 import { auditTypes } from '../domain/audit.ts';
 import { auditSteps, stepsOf } from '../domain/audit-steps.ts';
 import { maxRegulationsPerAudit } from '../domain/audit-regulations.ts';
-import { maxSignedDocumentBytes } from '../application/add-signed-plan-document.ts';
+import { annualPlanStatuses } from '../application/list-annual-audit-plans.ts';
+import { maxPdfBytes } from '../application/pdf-file.ts';
 import { planSigners, signatureCanvas } from '../domain/drawn-signature.ts';
 import { reasonLimits } from '../domain/plan-approval.ts';
 import { planAttentionStatuses, startAlerts } from '../domain/plan-attention.ts';
 import {
+  annualPlanReasonLimits,
+  annualPlanStatusSchema,
   approveAuditPlanRequestSchema,
   assignAuditLeadRequestSchema,
   auditOverviewSchema,
@@ -27,7 +31,9 @@ import {
   auditStepStatusSchema,
   changeAuditRegulationsRequestSchema,
   createAuditRequestSchema,
+  firstAnnualPlanYear,
   leadCandidatesSchema,
+  maxAnnualPlanBytes,
   maxSignedPlanDocumentBytes,
   planReasonLimits,
   planSignerSchema,
@@ -130,7 +136,14 @@ describe('audits contracts', () => {
     expect(at(signatureCanvas.width + 1, 0)).toBe(false);
     expect(at(0, signatureCanvas.height + 1)).toBe(false);
     expect(planReasonLimits).toEqual(reasonLimits);
-    expect(maxSignedPlanDocumentBytes).toBe(maxSignedDocumentBytes);
+    expect(maxSignedPlanDocumentBytes).toBe(maxPdfBytes);
+  });
+
+  it('takes an annual plan with the limits and the statuses of the application', () => {
+    expect(annualPlanStatusSchema.options).toEqual([...annualPlanStatuses]);
+    expect(annualPlanReasonLimits).toEqual(annualPlan.annualPlanReasonLimits);
+    expect(firstAnnualPlanYear).toBe(annualPlan.firstAnnualPlanYear);
+    expect(maxAnnualPlanBytes).toBe(maxPdfBytes);
   });
 
   it('answers what is pending in a plan as the domain says it', () => {

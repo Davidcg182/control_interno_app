@@ -1,9 +1,11 @@
 import {
   addAuditParticipant,
   addSignedPlanDocument,
+  annulAnnualAuditPlan,
   approveAuditPlan,
   assignAuditLead,
   createAudit,
+  downloadAnnualAuditPlan,
   downloadAuditPlan,
   downloadPlanDocument,
   getAudit,
@@ -14,15 +16,21 @@ import {
   startPlanVersion,
   suggestAuditPlan,
   getAuditRegulations,
+  listAnnualAuditPlans,
   listAuditParticipants,
   getAuditOverview,
   listAudits,
   listLeadCandidates,
+  registerAnnualAuditPlan,
   removeAuditParticipant,
   changeAuditRegulations,
   saveAuditPlan,
 } from '@app/audits/application';
-import { createFakePlanAdvisor, createInMemoryAudits } from '@app/audits/application/testing';
+import {
+  createFakePlanAdvisor,
+  createInMemoryAnnualAuditPlans,
+  createInMemoryAudits,
+} from '@app/audits/application/testing';
 import {
   acceptInvitation,
   type AccessPolicy,
@@ -135,6 +143,13 @@ export function inMemoryDeps(
       return fakeAudits.backupAdvisor;
     },
     dayStart: fakeAudits.dayStart,
+  };
+  const annualPlansFake = createInMemoryAnnualAuditPlans(now);
+  const annualPlanDeps = {
+    ...auditDeps,
+    annualPlans: annualPlansFake.annualPlans,
+    annualPlanFiles: annualPlansFake.annualPlanFiles,
+    today: todayIn(entityTimeZone, now),
   };
   const auditUseCases = {
     claimIdempotencyKey: (input) => claimIdempotencyKey({ keys: platform.idempotencyKeys }, input),
@@ -273,6 +288,13 @@ export function inMemoryDeps(
       startPlanVersion: (input) => startPlanVersion(auditPlanDeps, input),
       downloadPlanDocument: (input) => downloadPlanDocument(auditPlanDeps, input),
     },
+    annualAuditPlans: {
+      claimIdempotencyKey: auditUseCases.claimIdempotencyKey,
+      listAnnualAuditPlans: (input) => listAnnualAuditPlans(annualPlanDeps, input),
+      registerAnnualAuditPlan: (input) => registerAnnualAuditPlan(annualPlanDeps, input),
+      annulAnnualAuditPlan: (input) => annulAnnualAuditPlan(annualPlanDeps, input),
+      downloadAnnualAuditPlan: (input) => downloadAnnualAuditPlan(annualPlanDeps, input),
+    },
     reminders: {
       scheduleReminder: (input) => scheduleReminder(reminderDeps, input),
       getReminder: (input) => getReminder(reminderDeps, input),
@@ -285,6 +307,7 @@ export function inMemoryDeps(
     | 'accessPolicy'
     | 'audits'
     | 'auditPlan'
+    | 'annualAuditPlans'
     | 'reminders'
     | 'team'
     | 'operator'
@@ -295,6 +318,7 @@ export function inMemoryDeps(
   return {
     deps,
     auditStore: fakeAudits.store,
+    annualPlanStore: annualPlansFake.store,
     audits: fakeAudits.audits,
     advisor: fakeAudits.advisor,
     plantBackupAdvisor: () => (fakeAudits.backupAdvisor = createFakePlanAdvisor()),

@@ -6,12 +6,7 @@ import {
 } from '@app/audits/contracts';
 import { useMutation } from '@tanstack/react-query';
 import { type SubmitEvent, useId, useState } from 'react';
-import {
-  addSignedPlanDocument,
-  downloadPlanDocument,
-  formatAuditMoment,
-  startPlanVersion,
-} from '@/api/audits';
+import { addSignedPlanDocument, downloadPlanDocument, startPlanVersion } from '@/api/audits';
 import { fileIdentity } from '@/api/uploads';
 import { useAttemptKey } from '@/api/use-attempt-key';
 import { AuditPlanProblem, isOutdated } from '@/components/audit-plan-problem';
@@ -22,9 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { signerList } from '@/lib/plan-signers';
 import { saveFile } from '@/lib/save-file';
-
-const whoAndWhen = ({ displayName, at }: { displayName: string | null; at: string }) =>
-  `${displayName ?? 'usuario deshabilitado'} el ${formatAuditMoment(at)}`;
+import { whoAndWhen } from '@/lib/who-and-when';
 
 interface ApprovedPlanProps {
   auditId: string;

@@ -17,6 +17,7 @@ import { Route as AuthenticatedHomeRouteImport } from './routes/_authenticated/h
 import { Route as AuthenticatedTeamRouteImport } from './routes/_authenticated/team'
 import { Route as AuthenticatedAuditsIndexRouteImport } from './routes/_authenticated/audits/index'
 import { Route as AuthenticatedAuditsAuditIdRouteImport } from './routes/_authenticated/audits/$auditId'
+import { Route as AuthenticatedAuditsAnnualPlansRouteImport } from './routes/_authenticated/audits/annual-plans'
 import { Route as AuthenticatedAuditsNewRouteImport } from './routes/_authenticated/audits/new'
 import { Route as AuthenticatedRegulationsIndexRouteImport } from './routes/_authenticated/regulations/index'
 import { Route as AuthenticatedAuditsAuditIdPlanRouteImport } from './routes/_authenticated/audits_.$auditId.plan'
@@ -65,6 +66,12 @@ const AuthenticatedAuditsAuditIdRoute =
     path: '/audits/$auditId',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedAuditsAnnualPlansRoute =
+  AuthenticatedAuditsAnnualPlansRouteImport.update({
+    id: '/audits/annual-plans',
+    path: '/audits/annual-plans',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedAuditsNewRoute = AuthenticatedAuditsNewRouteImport.update({
   id: '/audits/new',
   path: '/audits/new',
@@ -102,6 +109,7 @@ export interface FileRoutesByFullPath {
   '/home': typeof AuthenticatedHomeRoute
   '/team': typeof AuthenticatedTeamRoute
   '/audits/$auditId': typeof AuthenticatedAuditsAuditIdRoute
+  '/audits/annual-plans': typeof AuthenticatedAuditsAnnualPlansRoute
   '/audits/new': typeof AuthenticatedAuditsNewRoute
   '/audits/': typeof AuthenticatedAuditsIndexRoute
   '/regulations/': typeof AuthenticatedRegulationsIndexRoute
@@ -116,6 +124,7 @@ export interface FileRoutesByTo {
   '/home': typeof AuthenticatedHomeRoute
   '/team': typeof AuthenticatedTeamRoute
   '/audits/$auditId': typeof AuthenticatedAuditsAuditIdRoute
+  '/audits/annual-plans': typeof AuthenticatedAuditsAnnualPlansRoute
   '/audits/new': typeof AuthenticatedAuditsNewRoute
   '/audits': typeof AuthenticatedAuditsIndexRoute
   '/regulations': typeof AuthenticatedRegulationsIndexRoute
@@ -132,6 +141,7 @@ export interface FileRoutesById {
   '/_authenticated/home': typeof AuthenticatedHomeRoute
   '/_authenticated/team': typeof AuthenticatedTeamRoute
   '/_authenticated/audits/$auditId': typeof AuthenticatedAuditsAuditIdRoute
+  '/_authenticated/audits/annual-plans': typeof AuthenticatedAuditsAnnualPlansRoute
   '/_authenticated/audits/new': typeof AuthenticatedAuditsNewRoute
   '/_authenticated/audits/': typeof AuthenticatedAuditsIndexRoute
   '/_authenticated/regulations/': typeof AuthenticatedRegulationsIndexRoute
@@ -148,6 +158,7 @@ export interface FileRouteTypes {
     | '/home'
     | '/team'
     | '/audits/$auditId'
+    | '/audits/annual-plans'
     | '/audits/new'
     | '/audits/'
     | '/regulations/'
@@ -162,6 +173,7 @@ export interface FileRouteTypes {
     | '/home'
     | '/team'
     | '/audits/$auditId'
+    | '/audits/annual-plans'
     | '/audits/new'
     | '/audits'
     | '/regulations'
@@ -177,6 +189,7 @@ export interface FileRouteTypes {
     | '/_authenticated/home'
     | '/_authenticated/team'
     | '/_authenticated/audits/$auditId'
+    | '/_authenticated/audits/annual-plans'
     | '/_authenticated/audits/new'
     | '/_authenticated/audits/'
     | '/_authenticated/regulations/'
@@ -248,6 +261,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAuditsAuditIdRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/audits/annual-plans': {
+      id: '/_authenticated/audits/annual-plans'
+      path: '/audits/annual-plans'
+      fullPath: '/audits/annual-plans'
+      preLoaderRoute: typeof AuthenticatedAuditsAnnualPlansRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/audits/new': {
       id: '/_authenticated/audits/new'
       path: '/audits/new'
@@ -292,6 +312,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedHomeRoute: typeof AuthenticatedHomeRoute
   AuthenticatedTeamRoute: typeof AuthenticatedTeamRoute
   AuthenticatedAuditsAuditIdRoute: typeof AuthenticatedAuditsAuditIdRoute
+  AuthenticatedAuditsAnnualPlansRoute: typeof AuthenticatedAuditsAnnualPlansRoute
   AuthenticatedAuditsNewRoute: typeof AuthenticatedAuditsNewRoute
   AuthenticatedAuditsIndexRoute: typeof AuthenticatedAuditsIndexRoute
   AuthenticatedRegulationsIndexRoute: typeof AuthenticatedRegulationsIndexRoute
@@ -306,6 +327,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedHomeRoute: AuthenticatedHomeRoute,
   AuthenticatedTeamRoute: AuthenticatedTeamRoute,
   AuthenticatedAuditsAuditIdRoute: AuthenticatedAuditsAuditIdRoute,
+  AuthenticatedAuditsAnnualPlansRoute: AuthenticatedAuditsAnnualPlansRoute,
   AuthenticatedAuditsNewRoute: AuthenticatedAuditsNewRoute,
   AuthenticatedAuditsIndexRoute: AuthenticatedAuditsIndexRoute,
   AuthenticatedRegulationsIndexRoute: AuthenticatedRegulationsIndexRoute,

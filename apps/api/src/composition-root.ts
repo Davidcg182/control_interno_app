@@ -1,5 +1,6 @@
 import {
   addAuditParticipant,
+  annulAnnualAuditPlan,
   assignAuditLead,
   type AuditActivityLog,
   type AuditForms,
@@ -12,6 +13,7 @@ import {
   createAudit,
   addSignedPlanDocument,
   approveAuditPlan,
+  downloadAnnualAuditPlan,
   downloadAuditPlan,
   downloadPlanDocument,
   startPlanVersion,
@@ -19,10 +21,12 @@ import {
   getAuditPlan,
   getAuditPlanForm,
   getAuditRegulations,
+  listAnnualAuditPlans,
   listAuditParticipants,
   getAuditOverview,
   listAudits,
   listLeadCandidates,
+  registerAnnualAuditPlan,
   removeAuditParticipant,
   searchAuditSources,
   changeAuditRegulations,
@@ -30,7 +34,9 @@ import {
 } from '@app/audits/application';
 import {
   auditForms,
+  createDrizzleAnnualAuditPlanRepository,
   createDrizzleAuditPlanProposals,
+  createObjectStorageAnnualAuditPlans,
   createObjectStoragePlanDocuments,
   createDrizzleAuditRepository,
   createModelPlanAdvisor,
@@ -194,6 +200,9 @@ const headOfControlCapabilities = [
   'audits:audit:read_all',
   'audits:audit:update_all',
   'audits:participant:assign_all',
+  'audits:annual_plan:read',
+  'audits:annual_plan:register',
+  'audits:annual_plan:annul',
   ...platformCatalog.capabilities,
   'regulations:access',
   'regulations:request:create',
@@ -483,6 +492,33 @@ export function composeAuditPlan(
     startPlanVersion: (input: InputOf<typeof startPlanVersion>) => startPlanVersion(deps, input),
     downloadPlanDocument: (input: InputOf<typeof downloadPlanDocument>) =>
       downloadPlanDocument(deps, input),
+  };
+}
+
+// Apart from composeAudits, so the reminders job needs no storage.
+export function composeAnnualAuditPlans(
+  db: Database,
+  platform: Platform,
+  objectStorage: ObjectStorage,
+) {
+  const deps = {
+    annualPlans: createDrizzleAnnualAuditPlanRepository(db),
+    annualPlanFiles: createObjectStorageAnnualAuditPlans(objectStorage),
+    activityLog: auditActivityLogOf(platform),
+    policy: platform.accessPolicy,
+    team: auditTeamDirectoryOf(platform),
+    today: todayIn(entityTimeZone),
+  };
+  return {
+    claimIdempotencyKey: platform.claimIdempotencyKey,
+    listAnnualAuditPlans: (input: InputOf<typeof listAnnualAuditPlans>) =>
+      listAnnualAuditPlans(deps, input),
+    registerAnnualAuditPlan: (input: InputOf<typeof registerAnnualAuditPlan>) =>
+      registerAnnualAuditPlan(deps, input),
+    annulAnnualAuditPlan: (input: InputOf<typeof annulAnnualAuditPlan>) =>
+      annulAnnualAuditPlan(deps, input),
+    downloadAnnualAuditPlan: (input: InputOf<typeof downloadAnnualAuditPlan>) =>
+      downloadAnnualAuditPlan(deps, input),
   };
 }
 

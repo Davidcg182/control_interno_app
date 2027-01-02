@@ -17,6 +17,10 @@ export {
   plantPlanToApprove,
   signedPdf,
 } from './plan-approval-fixture.ts';
+export {
+  createInMemoryAnnualAuditPlans,
+  type InMemoryAnnualAuditPlans,
+} from './in-memory-annual-audit-plans.ts';
 export { createInMemoryAuditForms, type InMemoryAuditForms } from './in-memory-audit-forms.ts';
 export { describeAuditActivityLogContract } from './audit-activity-log-contract.ts';
 export {

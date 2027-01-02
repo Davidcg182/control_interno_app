@@ -1,3 +1,8 @@
+export {
+  annualPlanReasonLimits,
+  type AnnualPlanVersion,
+  firstAnnualPlanYear,
+} from '../domain/annual-audit-plan.ts';
 export type { AuditType } from '../domain/audit.ts';
 export type { AuditParticipantRole } from '../domain/audit-participant.ts';
 export {
@@ -66,7 +71,17 @@ export {
   type ApproveAuditPlanInput,
   type ApproveAuditPlanResult,
 } from './approve-audit-plan.ts';
-export { addSignedPlanDocument, maxSignedDocumentBytes } from './add-signed-plan-document.ts';
+export { addSignedPlanDocument } from './add-signed-plan-document.ts';
+export { maxPdfBytes } from './pdf-file.ts';
+export { annulAnnualAuditPlan } from './annul-annual-audit-plan.ts';
+export { downloadAnnualAuditPlan } from './download-annual-audit-plan.ts';
+export {
+  type AnnualAuditPlansView,
+  type AnnualPlanStatus,
+  annualPlanStatuses,
+  listAnnualAuditPlans,
+} from './list-annual-audit-plans.ts';
+export { registerAnnualAuditPlan } from './register-annual-audit-plan.ts';
 export { startPlanVersion } from './start-plan-version.ts';
 export { downloadPlanDocument } from './download-plan-document.ts';
 export { downloadAuditPlan, type DownloadAuditPlanInput } from './download-audit-plan.ts';
@@ -95,6 +110,8 @@ export {
 } from './change-audit-regulations.ts';
 export { auditListLimit, listAudits } from './list-audits.ts';
 export type {
+  AnnualAuditPlanFiles,
+  AnnualAuditPlanRepository,
   AuditAccessPolicy,
   AuditActivity,
   AuditActivityLog,
@@ -120,6 +137,7 @@ export type {
   FindingDraftFailure,
   FindingDrafter,
   FindingDraftRequest,
+  NewAnnualPlanVersion,
   NewPlanApproval,
   NewPlanProposal,
   PlanAdviceFailure,

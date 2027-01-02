@@ -4,6 +4,7 @@ import { buildApp } from './app.ts';
 import {
   auditFormsOf,
   auditRegulationsOf,
+  composeAnnualAuditPlans,
   composeAuditPlan,
   composeAudits,
   composeCorpusAdministration,
@@ -91,6 +92,7 @@ const app = buildApp({
     planAdvisorOf(assistantConfig, onAssistantFailure),
     assistantConfig.backup && planAdvisorOf(assistantConfig.backup, onAssistantFailure),
   ),
+  annualAuditPlans: composeAnnualAuditPlans(db, platform, objectStorage),
   reminders: composeReminders(db, audits, mail),
 });
 

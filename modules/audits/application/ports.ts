@@ -1,4 +1,5 @@
 import type { Result } from '@app/kernel/result';
+import type { AnnualPlanVersion, NewAnnualPlanAnnulment } from '../domain/annual-audit-plan.ts';
 import type { Audit, AuditType } from '../domain/audit.ts';
 import type { AuditParticipant, AuditParticipantRole } from '../domain/audit-participant.ts';
 import type { AuditPlanContent, PlanChange, PlanInForce } from '../domain/audit-plan.ts';
@@ -240,6 +241,28 @@ export interface AuditPlanDocuments {
   get(file: Pick<PlanDocumentFile, 'objectKey' | 'sha256'>): Promise<Uint8Array>;
 }
 
+export type NewAnnualPlanVersion = Omit<AnnualPlanVersion, 'version' | 'uploadedAt' | 'annulment'>;
+
+// Apart from the audits, which the annual plan never touches. Append-only, and the changes to a
+// year wait for each other.
+export interface AnnualAuditPlanRepository {
+  // Every version of every year, the annulled ones too, in no particular order.
+  list(entityId: string): Promise<AnnualPlanVersion[]>;
+  find(entityId: string, versionId: string): Promise<AnnualPlanVersion | null>;
+  // Gives it the next number of its year. Idempotent by id: a repeat keeps the first one.
+  save(entityId: string, version: NewAnnualPlanVersion): Promise<void>;
+  // false: it is no longer the last live one, or somebody annulled it first.
+  saveAnnulment(entityId: string, annulment: NewAnnualPlanAnnulment): Promise<boolean>;
+}
+
+type AnnualPlanFile = Pick<AnnualPlanVersion, 'objectKey' | 'sha256' | 'sizeBytes'>;
+
+// Like AuditPlanDocuments: never overwritten, and what comes back is what was kept.
+export interface AnnualAuditPlanFiles {
+  put(file: { entityId: string; versionId: string }, bytes: Uint8Array): Promise<AnnualPlanFile>;
+  get(file: Pick<AnnualPlanFile, 'objectKey' | 'sha256'>): Promise<Uint8Array>;
+}
+
 export interface NewPlanProposal extends Omit<PlanProposalRecord, 'decisions'> {
   entityId: string;
   auditId: string;
@@ -309,8 +332,10 @@ export interface AuditActivity {
     | 'audits:plan:signed_document_added'
     | 'audits:plan:version_started'
     | 'audits:participant:added'
-    | 'audits:participant:removed';
-  subject: { type: 'audit'; id: string };
+    | 'audits:participant:removed'
+    | 'audits:annual_plan:registered'
+    | 'audits:annual_plan:annulled';
+  subject: { type: 'audit' | 'annual_audit_plan_version'; id: string };
   correlationId?: string;
   // Identifiers only; the platform log rejects anything else.
   details?: Readonly<Record<string, string>>;

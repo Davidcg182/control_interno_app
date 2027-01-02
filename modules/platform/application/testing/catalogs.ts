@@ -27,6 +27,9 @@ export const auditsCatalog = {
     'audits:audit:read_all',
     'audits:participant:assign',
     'audits:participant:assign_all',
+    'audits:annual_plan:read',
+    'audits:annual_plan:register',
+    'audits:annual_plan:annul',
   ],
 };
 

@@ -10,6 +10,10 @@ import type { Config } from './config.ts';
 import { healthRoutes } from './health-routes.ts';
 import type { IdentityProvider } from './identity/identity-provider.ts';
 import {
+  annualAuditPlanRoutes,
+  type AnnualAuditPlanRouteUseCases,
+} from './modules/audits/annual-audit-plan-routes.ts';
+import {
   type AuditRegulationRouteUseCases,
   auditRegulationRoutes,
 } from './modules/audits/audit-regulation-routes.ts';
@@ -64,6 +68,7 @@ export interface AppDeps {
   auditPlan: AuditPlanRouteUseCases &
     AuditPlanSuggestionRouteUseCases &
     AuditPlanApprovalRouteUseCases;
+  annualAuditPlans: AnnualAuditPlanRouteUseCases;
   audits: AuditRouteUseCases & AuditRegulationRouteUseCases & ParticipantRouteUseCases;
   reminders: ReminderRouteUseCases;
   team: TeamRouteUseCases;
@@ -141,6 +146,7 @@ export function buildApp(deps: AppDeps) {
   app.register(auditPlanRoutes, { auditPlan: deps.auditPlan });
   app.register(auditPlanSuggestionRoutes, { auditPlan: deps.auditPlan });
   app.register(auditPlanApprovalRoutes, { auditPlan: deps.auditPlan });
+  app.register(annualAuditPlanRoutes, { annualAuditPlans: deps.annualAuditPlans });
   app.register(participantRoutes, { audits: deps.audits });
   app.register(reminderRoutes, { reminders: deps.reminders });
   return app;

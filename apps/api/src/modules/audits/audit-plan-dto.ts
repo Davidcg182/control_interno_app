@@ -1,7 +1,7 @@
 import type { AuditPlanView } from '@app/audits/application';
 import type { AuditPlanDto } from '@app/audits/contracts';
 
-const signedDto = <T extends { at: Date }>(signed: T) => ({
+export const signedDto = <T extends { at: Date }>(signed: T) => ({
   ...signed,
   at: signed.at.toISOString(),
 });

@@ -1,6 +1,7 @@
 import { err, ok, type Result } from '@app/kernel/result';
 import type { AuditActor } from './actor.ts';
 import { findAuditToPlan } from './audit-access.ts';
+import { checkPdf } from './pdf-file.ts';
 import type {
   AuditAccessPolicy,
   AuditActivityLog,
@@ -9,11 +10,6 @@ import type {
   PlanVersionRecord,
 } from './ports.ts';
 import { recordPlanEvent } from './record-plan-event.ts';
-
-export const maxSignedDocumentBytes = 20 * 1024 * 1024;
-
-const isPdf = (bytes: Uint8Array) =>
-  new TextDecoder('latin1').decode(bytes.subarray(0, 5)) === '%PDF-';
 
 const checkVersion = (
   version: PlanVersionRecord | undefined,
@@ -58,8 +54,8 @@ export async function addSignedPlanDocument(
   if (!kept) {
     const allowed = checkVersion(version);
     if (!allowed.ok) return allowed;
-    if (!isPdf(bytes)) return err('not_a_pdf');
-    if (bytes.byteLength > maxSignedDocumentBytes) return err('too_large');
+    const pdf = checkPdf(bytes);
+    if (!pdf.ok) return pdf;
     const file = await deps.planDocuments.put({ entityId, auditId, planId, documentId }, bytes);
     const added = await deps.audits.addSignedDocument(
       entityId,

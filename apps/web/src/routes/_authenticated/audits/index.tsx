@@ -21,14 +21,21 @@ function AuditsPage() {
   if (!modules.includes('audits')) return <NoAccess />;
   return (
     <section className="flex flex-col gap-6">
-      <header className="flex items-center justify-between gap-4">
+      <header className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold">Auditorías</h1>
-        {/* Hiding the button is not the barrier: the API checks audits:audit:create. */}
-        {capabilities.includes('audits:audit:create') && (
-          <Button asChild>
-            <Link to="/audits/new">Nueva auditoría</Link>
-          </Button>
-        )}
+        {/* Hiding a button is not the barrier: the API checks each capability. */}
+        <div className="flex flex-wrap gap-2">
+          {capabilities.includes('audits:annual_plan:read') && (
+            <Button asChild variant="outline">
+              <Link to="/audits/annual-plans">Plan anual</Link>
+            </Button>
+          )}
+          {capabilities.includes('audits:audit:create') && (
+            <Button asChild>
+              <Link to="/audits/new">Nueva auditoría</Link>
+            </Button>
+          )}
+        </div>
       </header>
       <AuditList />
     </section>

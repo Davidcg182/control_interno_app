@@ -193,6 +193,12 @@ Identificadores técnicos de `packages/database`. Por qué y cómo se usan: `pac
 | Auditado / líder del proceso | `Auditee`, `ProcessOwner` |  |
 | Secretario de Evaluación y Control | `HeadOfInternalControl` |  |
 | Proceso auditado / dependencia | `AuditedProcess`, `OrganizationalUnit` |  |
+| Plan anual de auditorías (FO-EM-02) | `AnnualAuditPlan`, `AnnualPlanVersion` (tabla `annual_audit_plan_versions`) | El PDF que el Jefe sube ya elaborado, una versión por carga (`year`, `version`). Distinto de `AuditPlan`, el plan de una auditoría. De solo escritura |
+| Estado de una versión del plan anual | `effective`, `superseded`, `annulled` | «Vigente», «Reemplazada», «Anulada». Se calcula: rige la viva de mayor número (`latestLiveOf`) |
+| Anulación del plan anual | `AnnualPlanAnnulment` (tabla `annual_audit_plan_annulments`), `checkAnnualPlanAnnulment` | Con motivo y solo de la última viva del año (`not_latest`); vuelve a regir la anterior. De solo escritura |
+| Listar / subir / anular / descargar el plan anual | `listAnnualAuditPlans`, `registerAnnualAuditPlan`, `annulAnnualAuditPlan`, `downloadAnnualAuditPlan` | Casos de uso del Jefe: `audits:annual_plan:read`, `:register` y `:annul` |
+| Repositorio y archivos del plan anual | `AnnualAuditPlanRepository`, `AnnualAuditPlanFiles` | Puertos; adaptadores Drizzle y sobre `ObjectStorage` |
+| Plan anual en la bitácora | `audits:annual_plan:registered`, `audits:annual_plan:annulled` | Sujeto `annual_audit_plan_version` + id. Sin motivo ni nombre del archivo |
 | Plan de auditoría (FO-EM-03) | `AuditPlan` (tabla `audit_plans`) | Una fila por versión (`version`); se escribe solo en la última, mientras no esté aprobada |
 | Contenido del plan | `AuditPlanContent` (columna `content`) | Lo que se escribe a mano. Un campo sin llenar es `''` |
 | Criterios del plan | `criteria`: `{ regulationCode, text }` | Con una norma elegida o sin norma (`null`). En el documento, una línea cada uno |
@@ -394,6 +400,7 @@ Identificadores técnicos de `apps/web`. Cómo se usan: `apps/web/README.md`.
 | Por hacer / Cómo va | `HomeTasks`, `HomeProgress` | Bloques de Inicio: pendientes con enlace a donde se resuelven; avance de auditorías, invitaciones y solicitudes |
 | Consultas de Inicio | `useHomeSummary` | Una por bloque, en paralelo y solo con su capacidad |
 | Página del módulo Auditorías | ruta `/audits` | La ruta de cada módulo es su clave; lista las auditorías del actor |
+| Plan anual | `AnnualAuditPlans`, `AnnualAuditPlanForm` | Pantalla `/audits/annual-plans`, solo del Jefe: el vigente de cada año, su historial, subir y anular |
 | Nueva auditoría | ruta `/audits/new` | Formulario con el título y el auditor líder |
 | Detalle de una auditoría | ruta `/audits/$auditId` | Título, tipo y papel del actor |
 | Línea de tiempo de una auditoría | `AuditTimeline` | Los seis pasos con su estado, en el detalle |

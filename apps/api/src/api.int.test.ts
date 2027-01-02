@@ -12,6 +12,7 @@ import { buildApp } from './app.ts';
 import {
   auditFormsOf,
   auditRegulationsOf,
+  composeAnnualAuditPlans,
   composeAuditPlan,
   composeAudits,
   composeEntityAdministration,
@@ -76,6 +77,7 @@ const app = buildApp({
     objectStorage,
     createFakePlanAdvisor(),
   ),
+  annualAuditPlans: composeAnnualAuditPlans(db, platform, objectStorage),
   reminders: composeReminders(db, audits, noMail),
 });
 

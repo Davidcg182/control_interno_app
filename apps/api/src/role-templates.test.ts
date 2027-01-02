@@ -88,6 +88,23 @@ describe('default roles', () => {
     }
   });
 
+  it('gives the annual plan only to the head of control (F1-04 CA6)', () => {
+    const capabilities = [
+      'audits:annual_plan:read',
+      'audits:annual_plan:register',
+      'audits:annual_plan:annul',
+    ];
+
+    expect(capabilitiesOf('Jefe de Control')).toEqual(expect.arrayContaining(capabilities));
+    for (const others of [
+      capabilitiesOf('Auditor'),
+      capabilitiesOf('Auxiliar'),
+      operatorRole.capabilities,
+    ]) {
+      expect(others.filter((c) => capabilities.includes(c))).toEqual([]);
+    }
+  });
+
   it('lets an assistant only read', () => {
     expect(capabilitiesOf('Auxiliar')).toEqual(['audits:access', 'audits:audit:read']);
   });

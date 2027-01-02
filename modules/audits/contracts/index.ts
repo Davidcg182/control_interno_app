@@ -12,6 +12,9 @@ export const auditsCatalog = {
     'audits:audit:read_all',
     'audits:participant:assign',
     'audits:participant:assign_all',
+    'audits:annual_plan:read',
+    'audits:annual_plan:register',
+    'audits:annual_plan:annul',
   ],
 } as const;
 
@@ -291,6 +294,38 @@ export const startPlanVersionRequestSchema = z.object({
   reason: z.string().trim().min(planReasonLimits.min).max(planReasonLimits.max),
 });
 
+// The annual plan of audits (FO-EM-02), as it was uploaded.
+export const annualPlanContentType = 'application/pdf';
+export const maxAnnualPlanBytes = 20 * 1024 * 1024;
+export const firstAnnualPlanYear = 2000;
+export const annualPlanReasonLimits = { min: 10, max: 500 } as const;
+
+export const annualPlanStatusSchema = z.enum(['effective', 'superseded', 'annulled']);
+
+export const annualAuditPlansSchema = z.object({
+  // The last year first.
+  years: z.array(
+    z.object({
+      year: z.int(),
+      // The last one first. Only the effective one is annullable.
+      versions: z.array(
+        z.object({
+          ...signed,
+          id: z.uuid(),
+          version: z.int().positive(),
+          status: annualPlanStatusSchema,
+          annullable: z.boolean(),
+          annulment: z.object({ ...signed, reason: z.string() }).nullable(),
+        }),
+      ),
+    }),
+  ),
+});
+
+export const annulAnnualAuditPlanRequestSchema = z.object({
+  reason: z.string().trim().min(annualPlanReasonLimits.min).max(annualPlanReasonLimits.max),
+});
+
 export const signedPlanDocumentContentType = 'application/pdf';
 export const maxSignedPlanDocumentBytes = 20 * 1024 * 1024;
 
@@ -344,6 +379,7 @@ export type PlanSignerDto = z.infer<typeof planSignerSchema>;
 export type DrawnSignatureDto = z.infer<typeof drawnSignatureSchema>;
 export type ApproveAuditPlanRequestDto = z.infer<typeof approveAuditPlanRequestSchema>;
 export type PlanDocumentDto = z.infer<typeof planDocuments>[number];
+export type AnnualAuditPlansDto = z.infer<typeof annualAuditPlansSchema>;
 export type AuditPlanDto = z.infer<typeof auditPlanSchema>;
 export type PlanSuggestionDto = z.infer<typeof planSuggestionSchema>;
 export type PlanSuggestionsDto = z.infer<typeof planSuggestionsSchema>;

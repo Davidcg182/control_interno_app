@@ -622,6 +622,9 @@ const headCapabilities = [
   'audits:audit:read_all',
   'audits:audit:update_all',
   'audits:participant:assign_all',
+  'audits:annual_plan:read',
+  'audits:annual_plan:register',
+  'audits:annual_plan:annul',
 ];
 
 function plantMember(
