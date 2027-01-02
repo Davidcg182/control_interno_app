@@ -28,6 +28,14 @@ export {
   reopenStep,
 } from '../domain/audit-steps.ts';
 export {
+  type ChecklistItem,
+  type ChecklistItemContent,
+  type ChecklistState,
+  type ItemChange,
+  type PdcaPhase,
+  pdcaPhases,
+} from '../domain/checklist.ts';
+export {
   type DrawnSignature,
   type PlanSigner,
   planSigners,
@@ -54,6 +62,11 @@ export {
   type SuggestionCitation,
 } from '../domain/plan-suggestions.ts';
 export type { AuditActor } from './actor.ts';
+export { addChecklistItem, type AddChecklistItemInput } from './add-checklist-item.ts';
+export { changeChecklistItem, type ChangeChecklistItemInput } from './change-checklist-item.ts';
+export { moveChecklistItem, type MoveChecklistItemInput } from './move-checklist-item.ts';
+export { removeChecklistItem, type RemoveChecklistItemInput } from './remove-checklist-item.ts';
+export { type ChecklistItemView, type ChecklistView, getChecklist } from './get-checklist.ts';
 export { addAuditParticipant } from './add-audit-participant.ts';
 export {
   type AuditParticipantsView,
@@ -101,6 +114,8 @@ export {
   type SuggestAuditPlanResult,
 } from './suggest-audit-plan.ts';
 export { type AuditPlanFormView, getAuditPlanForm } from './get-audit-plan-form.ts';
+export { type ChecklistFormView, getChecklistForm } from './get-checklist-form.ts';
+export { downloadChecklist, type DownloadChecklistInput } from './download-checklist.ts';
 export { type AuditRegulationsView, getAuditRegulations } from './get-audit-regulations.ts';
 export { searchAuditSources } from './search-audit-sources.ts';
 export {
@@ -133,6 +148,8 @@ export type {
   AuditTeamMember,
   AuditView,
   AvailableRegulation,
+  ChecklistItemRecord,
+  ChecklistRepository,
   FindingDraftChunkKind,
   FindingDraftFailure,
   FindingDrafter,

@@ -7,7 +7,7 @@ import type {
 import {
   auditPlanFormSchema,
   auditPlanSchema,
-  downloadAuditPlanRequestSchema,
+  downloadAuditFormRequestSchema,
   saveAuditPlanRequestSchema,
 } from '@app/audits/contracts';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
@@ -119,7 +119,7 @@ export const auditPlanRoutes: FastifyPluginAsyncZod<{ auditPlan: AuditPlanRouteU
     {
       preValidation,
       config: { rateLimit: { max: 20, timeWindow: '1 minute' } },
-      schema: { params, body: downloadAuditPlanRequestSchema },
+      schema: { params, body: downloadAuditFormRequestSchema },
     },
     async (request, reply) => {
       const { output } = request.body;

@@ -1,4 +1,4 @@
-const names: Record<string, string> = {
+const planNames: Record<string, string> = {
   startDate: 'Fecha de inicio',
   endDate: 'Fecha de finalización',
   auditNumber: 'Auditoría No.',
@@ -39,8 +39,42 @@ const names: Record<string, string> = {
   processOwnerSignature: 'Firma del líder del proceso',
 };
 
-/** What the FO-EM-03 calls each tag; a tag without a name here shows as it is. */
-export const planFieldName = (path: string): string => names[path] ?? path;
+const phaseNames = (field: string, phase: string) => ({
+  [field]: phase,
+  [`${field}.startsPhase`]: `${phase}: inicio de la fase`,
+  [`${field}.question`]: `${phase}: pregunta`,
+  [`${field}.finding`]: `${phase}: hallazgo`,
+  [`${field}.observationMark`]: `${phase}: observación`,
+  [`${field}.nonconformityMark`]: `${phase}: no conformidad`,
+});
+
+const checklistNames: Record<string, string> = {
+  auditType: 'Tipo de auditoría',
+  auditNumber: 'Auditoría No.',
+  date: 'Fecha',
+  auditedArea: 'Área auditada',
+  auditedProcess: 'Proceso auditado',
+  processOwner: 'Líder del proceso',
+  criteria: 'Criterios',
+  leadAuditor: 'Auditor líder',
+  companionAuditors: 'Auditores acompañantes',
+  ...phaseNames('planItems', 'Planear'),
+  ...phaseNames('doItems', 'Hacer'),
+  ...phaseNames('checkItems', 'Verificar'),
+  ...phaseNames('actItems', 'Actuar'),
+};
+
+// By form: two of them may call the same tag in different ways.
+const namesByForm: Record<string, Record<string, string>> = {
+  'FO-EM-03': planNames,
+  'FO-EM-04': checklistNames,
+};
+
+/** What a form calls each of its tags; a tag without a name here shows as it is. */
+export const formFieldName = (code: string, path: string): string =>
+  namesByForm[code]?.[path] ?? path;
+
+export const planFieldName = (path: string): string => formFieldName('FO-EM-03', path);
 
 const agendaCell = /^agenda\.(\d+)\.(\w+)$/;
 

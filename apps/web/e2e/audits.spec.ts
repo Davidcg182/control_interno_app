@@ -20,6 +20,7 @@ const auditSteps = (page: Page) =>
 type Session = Awaited<ReturnType<BrowserContext['storageState']>>;
 let headSession: Session;
 let auditorSession: Session;
+let assistantSession: Session;
 
 // Once for the file: every sign-in counts for the limit of the API, which the whole suite shares.
 test.beforeAll(async ({ browser }) => {
@@ -33,6 +34,7 @@ test.beforeAll(async ({ browser }) => {
   };
   headSession = await sessionOf('jefe');
   auditorSession = await sessionOf('auditor');
+  assistantSession = await sessionOf('auxiliar');
 });
 
 test('the head creates an audit and starts its plan, and its lead finishes and downloads it', async ({
@@ -76,7 +78,7 @@ test('the head creates an audit and starts its plan, and its lead finishes and d
     const notice = phone.getByRole('tooltip');
 
     // Forced: Playwright waits for an aria-disabled button to be enabled. The touch is still real.
-    await auditSteps(phone).nth(1).getByRole('button').tap({ force: true });
+    await auditSteps(phone).nth(2).getByRole('button').tap({ force: true });
     await expect(notice).toHaveText('Disponible próximamente');
     // Long enough for a late close: the notice must not vanish on its own.
     await phone.waitForTimeout(1_000);
@@ -96,12 +98,12 @@ test('the head creates an audit and starts its plan, and its lead finishes and d
     const laptop = await short.newPage();
     await laptop.goto(new URL(head.url()).pathname);
     const buttons = auditSteps(laptop).getByRole('button');
-    await expect(buttons).toHaveCount(5);
+    await expect(buttons).toHaveCount(4);
     const scrollTop = () => laptop.evaluate(() => window.scrollY);
     expect(await scrollTop()).toBe(0);
 
     await buttons.first().focus();
-    for (let index = 0; index < 5; index += 1) {
+    for (let index = 0; index < 4; index += 1) {
       if (index > 0) await laptop.keyboard.press('Tab');
       await expect(buttons.nth(index)).toBeFocused();
       // The scroll closes the notice a moment after it opens: look once that is over.
@@ -115,7 +117,7 @@ test('the head creates an audit and starts its plan, and its lead finishes and d
     await expect(laptop.getByRole('tooltip')).toHaveCount(0);
     await laptop.keyboard.press('Shift+Tab');
     await expect(laptop.getByRole('tooltip')).toHaveCount(1);
-    await buttons.nth(3).blur();
+    await buttons.nth(2).blur();
     await expect(laptop.getByRole('tooltip')).toHaveCount(0);
     await short.close();
   });
@@ -287,10 +289,10 @@ async function downloadFrom(page: Page, button: Locator) {
   return { name: download.suggestedFilename(), bytes: await readFile(await download.path()) };
 }
 
-test('the lead approves and signs the plan, uploads it signed and starts a new version', async ({
+test('the lead approves and signs the plan, starts a new version, and the team writes the checklist', async ({
   browser,
 }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(120_000);
   const title = `Aprobación e2e ${String(Date.now())}`;
   const head = await (await browser.newContext({ storageState: headSession })).newPage();
   const lead = await (await browser.newContext({ storageState: auditorSession })).newPage();
@@ -464,6 +466,52 @@ test('the lead approves and signs the plan, uploads it signed and starts a new v
       await expect(phone.getByText(/Versión 2, aprobada/)).toBeVisible({ timeout: 20_000 });
       await expect(phone.getByText(/Falta la firma/)).toHaveCount(0);
       await touch.close();
+    });
+
+    await test.step('the assistant adds a question on a narrow phone', async () => {
+      await head.goto(auditPath);
+      await head.getByLabel('Agregar participante').selectOption('Auxiliar de desarrollo');
+      await head.getByRole('button', { name: 'Agregar', exact: true }).click();
+      await expect(head.getByRole('list', { name: 'Participantes' })).toContainText(
+        'Auxiliar de desarrollo',
+      );
+      const touch = await browser.newContext({
+        ...devices['Pixel 7'],
+        viewport: { width: 360, height: 740 },
+        storageState: assistantSession,
+      });
+      const phone = await touch.newPage();
+      await phone.goto(auditPath);
+      await auditSteps(phone)
+        .getByRole('link', { name: /Lista de verificación/ })
+        .tap();
+      await phone.getByRole('button', { name: 'Agregar pregunta en Planear' }).tap();
+      await phone.getByLabel('Pregunta', { exact: true }).fill('¿Existe un manual vigente?');
+      await phone.getByLabel('Criterio del plan').selectOption(`${law87} · Artículo 2`);
+      // Wider than the screen, the page would scroll sideways (CA15).
+      const width = () => phone.evaluate(() => document.documentElement.scrollWidth);
+      expect(await width()).toBe(360);
+      await phone.getByRole('button', { name: 'Guardar pregunta' }).tap();
+
+      await expect(phone.getByText('Pregunta guardada.')).toBeVisible();
+      await expect(phone.getByRole('region', { name: 'Planear (1)' })).toContainText(
+        'Último cambio: Auxiliar de desarrollo',
+      );
+      expect(await width()).toBe(360);
+      await touch.close();
+    });
+
+    await test.step('the lead edits that question and downloads the checklist', async () => {
+      await lead.goto(`${auditPath}/checklist`);
+      await lead.getByRole('button', { name: 'Editar pregunta 1 de Planear' }).click();
+      await lead.getByLabel('Pregunta', { exact: true }).fill('¿El manual está vigente?');
+      await lead.getByRole('button', { name: 'Guardar pregunta' }).click();
+      await expect(lead.getByRole('region', { name: 'Planear (1)' })).toContainText(
+        '¿El manual está vigente?',
+      );
+      const word = await downloadFrom(lead, lead.getByRole('button', { name: 'Descargar Word' }));
+      expect(word.name).toBe(`FO-EM-04 - ${title}.docx`);
+      expect(word.bytes.subarray(0, 2).toString('latin1')).toBe('PK');
     });
   } finally {
     await restoreForm();

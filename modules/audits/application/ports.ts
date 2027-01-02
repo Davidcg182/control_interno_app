@@ -3,6 +3,12 @@ import type { AnnualPlanVersion, NewAnnualPlanAnnulment } from '../domain/annual
 import type { Audit, AuditType } from '../domain/audit.ts';
 import type { AuditParticipant, AuditParticipantRole } from '../domain/audit-participant.ts';
 import type { AuditPlanContent, PlanChange, PlanInForce } from '../domain/audit-plan.ts';
+import type {
+  ChecklistItem,
+  ChecklistItemContent,
+  ChecklistState,
+  ItemChange,
+} from '../domain/checklist.ts';
 import type { ChosenRegulation, SelectionChange } from '../domain/audit-regulations.ts';
 import type { AuditStepState } from '../domain/audit-steps.ts';
 import type { DrawnSignature, PlanSigner } from '../domain/drawn-signature.ts';
@@ -231,6 +237,51 @@ export interface AuditRepository {
   ): Promise<void>;
 }
 
+export interface ChecklistItemRecord extends ChecklistItem {
+  createdBy: string;
+  updatedBy: string;
+  updatedAt: Date;
+  // The id of the activity entry of its last change; until there is one, its own id.
+  lastChangeId: string;
+}
+
+// Apart from AuditRepository, but its changes wait on the same audit: decide sees what the last
+// change to the plan, the steps or the checklist left, and a refusal writes nothing. An item that
+// was removed, or of another audit, is not_found.
+export interface ChecklistRepository {
+  // Without the removed ones, by phase and in the order of each.
+  list(entityId: string, auditId: string): Promise<ChecklistItemRecord[]>;
+  // At the end of its phase. Idempotent by id, and decide is not asked again: a repeat answers who
+  // added it, even if it was removed since.
+  add<E extends string>(
+    entityId: string,
+    auditId: string,
+    item: { itemId: string; userId: string },
+    decide: (state: ChecklistState & { itemCount: number }) => Result<ChecklistItemContent, E>,
+  ): Promise<Result<{ createdBy: string }, E | 'not_found'>>;
+  // Answers the item as it stays, written only when it changed. In another phase it goes last.
+  update<E extends string>(
+    entityId: string,
+    auditId: string,
+    change: { itemId: string; changeId: string; userId: string },
+    decide: (current: ChecklistItem, state: ChecklistState) => Result<ItemChange, E>,
+  ): Promise<Result<ChecklistItemRecord, E | 'not_found'>>;
+  // decide gets the ids of the phase of the item and answers them in their new order.
+  move<E extends string>(
+    entityId: string,
+    auditId: string,
+    itemId: string,
+    decide: (ids: readonly string[], state: ChecklistState) => Result<readonly string[], E>,
+  ): Promise<Result<undefined, E | 'not_found'>>;
+  // The row stays. Removing twice answers the first removal.
+  remove<E extends string>(
+    entityId: string,
+    auditId: string,
+    removal: { itemId: string; changeId: string; userId: string },
+    decide: (state: ChecklistState) => Result<undefined, E>,
+  ): Promise<Result<{ removedBy: string; changeId: string }, E | 'not_found'>>;
+}
+
 // Where the PDF of each plan is kept, never to be overwritten. Both throw when the storage does not
 // answer, and get also when the file is not the one that was kept.
 export interface AuditPlanDocuments {
@@ -331,6 +382,10 @@ export interface AuditActivity {
     | 'audits:plan:approved'
     | 'audits:plan:signed_document_added'
     | 'audits:plan:version_started'
+    | 'audits:checklist_item:added'
+    | 'audits:checklist_item:updated'
+    | 'audits:checklist_item:removed'
+    | 'audits:checklist:downloaded'
     | 'audits:participant:added'
     | 'audits:participant:removed'
     | 'audits:annual_plan:registered'

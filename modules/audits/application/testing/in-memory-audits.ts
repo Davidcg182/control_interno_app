@@ -20,6 +20,7 @@ import type {
   AuditRepository,
   AuditTeamDirectory,
   AvailableRegulation,
+  ChecklistRepository,
   NewPlanProposal,
   PlanAdviceFailure,
   PlanAdviceRequest,
@@ -32,6 +33,7 @@ import type {
 } from '../ports.ts';
 import { testPlanDraft } from './test-plan-draft.ts';
 import { createInMemoryAuditForms, type InMemoryAuditForms } from './in-memory-audit-forms.ts';
+import { createInMemoryChecklists, type StoredChecklistItem } from './in-memory-checklists.ts';
 import {
   createInMemoryPlanDocuments,
   type InMemoryPlanDocuments,
@@ -184,7 +186,9 @@ export interface InMemoryAudits {
     formVersions: { entityId: string; auditId: string; formCode: string; versionId: string }[];
     proposals: (NewPlanProposal & { createdAt: Date })[];
     decisions: (SuggestionDecision & { entityId: string; proposalId: string })[];
+    checklistItems: StoredChecklistItem[];
   };
+  checklists: ChecklistRepository;
   proposals: AuditPlanProposals;
   advisor: FakePlanAdvisor;
   backupAdvisor?: FakePlanAdvisor;
@@ -221,6 +225,7 @@ export function createInMemoryAudits(
     formVersions: [],
     proposals: [],
     decisions: [],
+    checklistItems: [],
   };
 
   const partOf = (entityId: string, auditId: string, userId: string) =>
@@ -588,6 +593,19 @@ export function createInMemoryAudits(
       store.members = store.members.map((m) => (m.userId === userId ? { ...m, active: false } : m));
     },
     store,
+    checklists: createInMemoryChecklists({
+      store,
+      now: options.now,
+      stateOf: (entityId, auditId) => {
+        const audit = auditOf(entityId, auditId);
+        return (
+          audit && {
+            completedSteps: audit.completedSteps,
+            criteria: planOf(entityId, auditId)?.content.criteria ?? [],
+          }
+        );
+      },
+    }),
     regulationsStore: regulations.store,
     audits,
     proposals,
@@ -610,7 +628,7 @@ export function createInMemoryAudits(
   };
 }
 
-const assistantCapabilities = ['audits:access', 'audits:audit:read'];
+const assistantCapabilities = ['audits:access', 'audits:audit:read', 'audits:checklist:update'];
 export const auditorCapabilities = [
   ...assistantCapabilities,
   'audits:audit:update',

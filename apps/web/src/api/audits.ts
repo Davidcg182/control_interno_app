@@ -5,7 +5,7 @@ import {
   auditOverviewSchema,
   auditParticipantsSchema,
   auditPlanFormSchema,
-  type AuditPlanOutputDto,
+  type AuditFormOutputDto,
   auditPlanSchema,
   auditRegulationsSchema,
   auditSchema,
@@ -137,7 +137,7 @@ export const auditPlanFormQueryOptions = (auditId: string) =>
     refetchOnWindowFocus: false,
   });
 
-export const downloadAuditPlan = (auditId: string, output: AuditPlanOutputDto) =>
+export const downloadAuditPlan = (auditId: string, output: AuditFormOutputDto) =>
   postForFile(`${planPath(auditId)}/downloads`, { body: { output } });
 
 export const approveAuditPlan = (

@@ -25,6 +25,7 @@ export const auditsCatalog = {
     'audits:audit:update',
     'audits:audit:update_all',
     'audits:audit:read_all',
+    'audits:checklist:update',
     'audits:participant:assign',
     'audits:participant:assign_all',
     'audits:annual_plan:read',
@@ -81,7 +82,7 @@ export const testCatalogs: readonly ModuleCatalog[] = [
   regulationsCatalog,
 ];
 
-const assistantCapabilities = ['audits:access', 'audits:audit:read'];
+const assistantCapabilities = ['audits:access', 'audits:audit:read', 'audits:checklist:update'];
 
 export const assistantTemplate: RoleTemplate = {
   name: 'Auxiliar',

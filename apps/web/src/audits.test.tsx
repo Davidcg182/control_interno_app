@@ -403,6 +403,22 @@ describe('audit steps', () => {
     },
   );
 
+  it.each(['locked', 'available'] as const)(
+    'opens the checklist from its step when it is %s (F2-01)',
+    async (status) => {
+      const { user, list, router } = await showing([
+        { step: 'plan', status: status === 'locked' ? 'available' : 'completed' },
+        { step: 'checklist', status },
+        ...newAuditSteps.slice(2),
+      ]);
+
+      await user.click(within(list).getByRole('link', { name: /Lista de verificación/ }));
+
+      expect(await screen.findByRole('heading', { name: 'Lista de verificación' })).toBeTruthy();
+      expect(router.state.location.pathname).toBe(`/audits/${auditOf().id}/checklist`);
+    },
+  );
+
   it('offers the document of the plan in its own screen, no longer here (D14)', async () => {
     await showing();
 
@@ -413,7 +429,7 @@ describe('audit steps', () => {
     const { user, step } = await showing();
     expect(screen.queryByRole('tooltip')).toBeNull();
 
-    await user.hover(step(/Lista de verificación/));
+    await user.hover(step(/Informe preliminar/));
 
     expect((await screen.findByRole('tooltip')).textContent).toBe(notice);
   });
@@ -421,7 +437,7 @@ describe('audit steps', () => {
   it('says so on keyboard focus, and Escape closes it (CA7)', async () => {
     const { user, step } = await showing();
 
-    while (document.activeElement !== step(/Lista de verificación/)) await user.tab();
+    while (document.activeElement !== step(/Informe preliminar/)) await user.tab();
     expect((await screen.findByRole('tooltip')).textContent).toBe(notice);
     await user.keyboard('{Escape}');
 
@@ -434,7 +450,7 @@ describe('audit steps', () => {
     const { user, step, router } = await showing();
     const { pathname } = router.state.location;
 
-    for (const name of [/Lista de verificación/, /Informe definitivo/]) {
+    for (const name of [/Informe preliminar/, /Informe definitivo/]) {
       await user.click(step(name));
 
       expect(step(name).getAttribute('aria-disabled')).toBe('true');

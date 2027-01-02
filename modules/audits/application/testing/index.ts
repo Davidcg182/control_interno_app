@@ -21,6 +21,7 @@ export {
   createInMemoryAnnualAuditPlans,
   type InMemoryAnnualAuditPlans,
 } from './in-memory-annual-audit-plans.ts';
+export { article2, manual, plantChecklist } from './checklist-fixture.ts';
 export { createInMemoryAuditForms, type InMemoryAuditForms } from './in-memory-audit-forms.ts';
 export { describeAuditActivityLogContract } from './audit-activity-log-contract.ts';
 export {

@@ -14,6 +14,7 @@ import {
   auditRegulationsOf,
   composeAnnualAuditPlans,
   composeAuditPlan,
+  composeChecklist,
   composeAudits,
   composeEntityAdministration,
   composeEntityDocuments,
@@ -69,6 +70,7 @@ const app = buildApp({
   documents: composeEntityDocuments(db, platform, { objectStorage, embedder: noEmbeddingModel }),
   regulations: { ...corpus.administration, ...regulationRequests },
   audits,
+  checklist: composeChecklist(db, platform, auditRegulations, auditFormsOf(formTemplates)),
   auditPlan: composeAuditPlan(
     db,
     platform,
@@ -168,6 +170,7 @@ describe('API over the real composition root (two municipalities)', () => {
         'audits:access',
         'audits:audit:read',
         'audits:audit:update',
+        'audits:checklist:update',
         'audits:participant:assign',
       ],
       modules: ['audits'],

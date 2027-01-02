@@ -1,10 +1,8 @@
 import type { AuditActivity, AuditActivityLog } from './ports.ts';
 
-export const recordPlanEvent = (
+export const recordAuditEvent = (
   deps: { activityLog: AuditActivityLog },
-  event: Pick<AuditActivity, 'id' | 'recordedBy' | 'action'> & {
-    details: Readonly<Record<string, string>>;
-  },
+  event: Pick<AuditActivity, 'id' | 'recordedBy' | 'action' | 'details'>,
   where: { entityId: string; auditId: string; correlationId: string | undefined },
 ): Promise<void> => {
   const { entityId, auditId, correlationId } = where;

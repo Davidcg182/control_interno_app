@@ -8,7 +8,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 
 type StepState = AuditDto['steps'][number];
 
-/** The six steps of an audit in order, each with its status. Only the plan has a screen yet. */
+/** The six steps of an audit in order, each with its status. The last four have no screen yet. */
 export function AuditTimeline({ auditId, steps }: { auditId: string; steps: StepState[] }) {
   return (
     <section className="flex flex-col gap-3">
@@ -21,9 +21,9 @@ export function AuditTimeline({ auditId, steps }: { auditId: string; steps: Step
               aria-current={status === 'available' ? 'step' : undefined}
               className="relative pb-2 not-last:before:absolute not-last:before:top-6 not-last:before:-bottom-2 not-last:before:left-6 not-last:before:w-px not-last:before:bg-border"
             >
-              {step === 'plan' ? (
+              {step === 'plan' || step === 'checklist' ? (
                 <Link
-                  to="/audits/$auditId/plan"
+                  to={step === 'plan' ? '/audits/$auditId/plan' : '/audits/$auditId/checklist'}
                   params={{ auditId }}
                   className={cn(stepClasses(status), 'hover:bg-muted')}
                 >

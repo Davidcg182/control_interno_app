@@ -137,9 +137,9 @@ async function write(user: User, input: HTMLElement, text: string) {
   await user.click(input);
   await user.paste(text);
 }
-async function fillNew(user: User, file = design()) {
+async function fillNew(user: User, file = design(), code = 'FO-EM-05') {
   const form = await newForm();
-  await write(user, form.getByLabelText('Código'), 'FO-EM-05');
+  await write(user, form.getByLabelText('Código'), code);
   await write(user, form.getByLabelText('Título'), 'Informe de auditoría');
   await write(user, form.getByLabelText('Versión'), '03');
   await user.type(form.getByLabelText('Rige desde'), '2027-01-01');
@@ -476,7 +476,7 @@ describe('a form the app fills', () => {
         knownFields: { unknown: [], mismatched: [], missing: ['scope', 'agenda.place', 'other'] },
       },
     });
-    const form = await fillNew(user);
+    const form = await fillNew(user, design(), 'FO-EM-03');
 
     expect(
       await form.findByText('Este formato no incluye: Alcance, Agenda: lugar, other.'),
@@ -484,6 +484,18 @@ describe('a form the app fills', () => {
     expect(
       form.getByRole<HTMLButtonElement>('button', { name: 'Registrar versión' }).disabled,
     ).toBe(false);
+  });
+
+  it('names them as the form they belong to does (F2-01)', async () => {
+    const missing = ['criteria', 'planItems', 'actItems.finding'];
+    const { user } = setup({
+      inspection: { ...inspected, knownFields: { unknown: [], mismatched: [], missing } },
+    });
+    const form = await fillNew(user, design(), 'FO-EM-04');
+
+    expect(
+      await form.findByText('Este formato no incluye: Criterios, Planear, Actuar: hallazgo.'),
+    ).toBeTruthy();
   });
 
   it('refuses the tags it does not know or that are of another kind (CA6)', async () => {

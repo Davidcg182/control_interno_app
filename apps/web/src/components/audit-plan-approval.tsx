@@ -12,7 +12,7 @@ import { AuditPlanProblem } from '@/components/audit-plan-problem';
 import { ApprovedPlan, PreviousPlanVersions } from '@/components/audit-plan-versions';
 import { Button } from '@/components/ui/button';
 import { planControlId } from '@/lib/plan-controls';
-import { missingBoxName } from '@/lib/plan-field-names';
+import { missingBoxName } from '@/lib/form-field-names';
 
 interface AuditPlanApprovalProps {
   auditId: string;

@@ -74,7 +74,7 @@ it('leaves creating audits, and editing any of them, only to the roles of a head
       group by r.name`,
   );
   expect(Object.fromEntries(rows.map((r) => [r.name, r.capabilities]))).toEqual({
-    // The annual plan too, since the F1-04 migration.
+    // The annual plan too, since the F1-04 migration, and the checklist since the F2-01 one.
     Jefatura: [
       'audits:annual_plan:annul',
       'audits:annual_plan:read',
@@ -82,10 +82,11 @@ it('leaves creating audits, and editing any of them, only to the roles of a head
       'audits:audit:create',
       'audits:audit:update',
       'audits:audit:update_all',
+      'audits:checklist:update',
       'audits:participant:assign',
       'platform:role:assign',
     ],
-    Auditor: ['audits:audit:update', 'audits:participant:assign'],
+    Auditor: ['audits:audit:update', 'audits:checklist:update', 'audits:participant:assign'],
     Apoyo: ['audits:audit:read'],
   });
 }, 60_000);

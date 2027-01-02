@@ -22,7 +22,7 @@ import type {
   AuditRegulations,
   AuditTeamDirectory,
 } from './ports.ts';
-import { recordPlanEvent } from './record-plan-event.ts';
+import { recordAuditEvent } from './record-audit-event.ts';
 
 export interface ApproveAuditPlanInput {
   actor: AuditActor;
@@ -82,7 +82,7 @@ export async function approveAuditPlan(
   const repeated = versions.find((v) => v.approval?.id === approvalId);
   if (repeated?.approval) {
     const document = repeated.documents.find((d) => d.kind === 'approved');
-    await recordPlanEvent(
+    await recordAuditEvent(
       deps,
       approvalEvent(approvalId, repeated.approval.approvedBy, repeated.id, document?.id ?? ''),
       where,
@@ -159,7 +159,7 @@ export async function approveAuditPlan(
     },
   );
   if (!approved.ok) return approved;
-  await recordPlanEvent(deps, approvalEvent(approvalId, userId, plan.id, documentId), where);
+  await recordAuditEvent(deps, approvalEvent(approvalId, userId, plan.id, documentId), where);
   return ok(undefined);
 }
 

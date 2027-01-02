@@ -1,5 +1,9 @@
 import { err, ok, type Result } from '@app/kernel/result';
-import { canEditPlan, canManageParticipants } from '../domain/audit-participant.ts';
+import {
+  canEditChecklist,
+  canEditPlan,
+  canManageParticipants,
+} from '../domain/audit-participant.ts';
 import { stepsOf } from '../domain/audit-steps.ts';
 import type { AuditActor } from './actor.ts';
 import type {
@@ -59,6 +63,26 @@ export async function findAuditToPlan(
   if (!audit) return err('not_found');
   const editAny = deps.policy.can(actor, 'audits:audit:update_all');
   return canEditPlan(audit.role, { editAny }) ? ok(audit) : err('forbidden');
+}
+
+export const mayEditChecklist = (
+  policy: AuditAccessPolicy,
+  actor: AuditActor,
+  audit: AuditRecord,
+): boolean =>
+  policy.can(actor, 'audits:checklist:update') &&
+  canEditChecklist(audit.role, { editAny: policy.can(actor, 'audits:audit:update_all') });
+
+// The audit, for who may write its checklist: everybody who takes part, or who edits every audit.
+export async function findAuditToCheck(
+  deps: { audits: AuditRepository; policy: AuditAccessPolicy },
+  actor: AuditActor,
+  auditId: string,
+): Promise<Result<AuditRecord, 'forbidden' | 'not_found'>> {
+  if (!deps.policy.can(actor, 'audits:checklist:update')) return err('forbidden');
+  const audit = await findVisibleAudit(deps, actor, auditId);
+  if (!audit) return err('not_found');
+  return mayEditChecklist(deps.policy, actor, audit) ? ok(audit) : err('forbidden');
 }
 
 export const listVisibleAudits = (

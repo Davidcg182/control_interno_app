@@ -105,8 +105,12 @@ describe('default roles', () => {
     }
   });
 
-  it('lets an assistant only read', () => {
-    expect(capabilitiesOf('Auxiliar')).toEqual(['audits:access', 'audits:audit:read']);
+  it('lets an assistant only read, and write the checklist (F2-01)', () => {
+    expect(capabilitiesOf('Auxiliar')).toEqual([
+      'audits:access',
+      'audits:audit:read',
+      'audits:checklist:update',
+    ]);
   });
 
   it('keeps the operator capabilities out of every entity role, and gives the operator only those and the access (CA2)', () => {

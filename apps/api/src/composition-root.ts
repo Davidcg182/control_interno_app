@@ -1,8 +1,15 @@
 import {
   addAuditParticipant,
+  addChecklistItem,
   annulAnnualAuditPlan,
   assignAuditLead,
   type AuditActivityLog,
+  changeChecklistItem,
+  downloadChecklist,
+  getChecklist,
+  getChecklistForm,
+  moveChecklistItem,
+  removeChecklistItem,
   type AuditForms,
   type AuditRegulations,
   type AuditTeamDirectory,
@@ -39,6 +46,7 @@ import {
   createObjectStorageAnnualAuditPlans,
   createObjectStoragePlanDocuments,
   createDrizzleAuditRepository,
+  createDrizzleChecklistRepository,
   createModelPlanAdvisor,
 } from '@app/audits/infrastructure';
 import { auditsCatalog } from '@app/audits/contracts';
@@ -188,7 +196,7 @@ type InputOf<T> = T extends (deps: never, input: infer I) => unknown ? I : never
 export const moduleCatalogs = [platformCatalog, auditsCatalog, operatorCatalog, regulationsCatalog];
 
 // Hierarchical: each role holds everything the one below it holds.
-const assistantCapabilities = ['audits:access', 'audits:audit:read'];
+const assistantCapabilities = ['audits:access', 'audits:audit:read', 'audits:checklist:update'];
 const auditorCapabilities = [
   ...assistantCapabilities,
   'audits:audit:update',
@@ -356,7 +364,7 @@ export function composePlatform(
 
 type Platform = ReturnType<typeof composePlatform>;
 
-// Every form the app fills, by the module that owns its data: today, the audit plan of audits.
+// Every form the app fills, by the module that owns its data: today, the ones of audits.
 const formDefinitions: FormDefinitions = {
   list: () => auditForms,
   baseDesign: async (code) => {
@@ -492,6 +500,38 @@ export function composeAuditPlan(
     startPlanVersion: (input: InputOf<typeof startPlanVersion>) => startPlanVersion(deps, input),
     downloadPlanDocument: (input: InputOf<typeof downloadPlanDocument>) =>
       downloadPlanDocument(deps, input),
+  };
+}
+
+// Apart from composeAudits, like the plan: it fills a form.
+export function composeChecklist(
+  db: Database,
+  platform: Platform,
+  regulations: AuditRegulations,
+  forms: AuditForms,
+) {
+  const deps = {
+    audits: createDrizzleAuditRepository(db),
+    checklists: createDrizzleChecklistRepository(db),
+    activityLog: auditActivityLogOf(platform),
+    policy: platform.accessPolicy,
+    regulations,
+    team: auditTeamDirectoryOf(platform),
+    forms,
+    today: todayIn(entityTimeZone),
+    dayOf: (instant: Date) => todayIn(entityTimeZone, () => instant)(),
+  };
+  return {
+    claimIdempotencyKey: platform.claimIdempotencyKey,
+    getChecklist: (input: InputOf<typeof getChecklist>) => getChecklist(deps, input),
+    addChecklistItem: (input: InputOf<typeof addChecklistItem>) => addChecklistItem(deps, input),
+    changeChecklistItem: (input: InputOf<typeof changeChecklistItem>) =>
+      changeChecklistItem(deps, input),
+    moveChecklistItem: (input: InputOf<typeof moveChecklistItem>) => moveChecklistItem(deps, input),
+    removeChecklistItem: (input: InputOf<typeof removeChecklistItem>) =>
+      removeChecklistItem(deps, input),
+    getChecklistForm: (input: InputOf<typeof getChecklistForm>) => getChecklistForm(deps, input),
+    downloadChecklist: (input: InputOf<typeof downloadChecklist>) => downloadChecklist(deps, input),
   };
 }
 

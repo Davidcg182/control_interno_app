@@ -1,5 +1,12 @@
 import {
   addAuditParticipant,
+  addChecklistItem,
+  changeChecklistItem,
+  downloadChecklist,
+  getChecklist,
+  getChecklistForm,
+  moveChecklistItem,
+  removeChecklistItem,
   addSignedPlanDocument,
   annulAnnualAuditPlan,
   approveAuditPlan,
@@ -134,6 +141,7 @@ export function inMemoryDeps(
     Parameters<typeof addAuditParticipant>[0];
   const auditPlanDeps = {
     ...auditDeps,
+    checklists: fakeAudits.checklists,
     forms: fakeAudits.forms,
     planDocuments: fakeAudits.planDocuments,
     dayOf: fakeAudits.dayOf,
@@ -288,6 +296,16 @@ export function inMemoryDeps(
       startPlanVersion: (input) => startPlanVersion(auditPlanDeps, input),
       downloadPlanDocument: (input) => downloadPlanDocument(auditPlanDeps, input),
     },
+    checklist: {
+      claimIdempotencyKey: auditUseCases.claimIdempotencyKey,
+      getChecklist: (input) => getChecklist(auditPlanDeps, input),
+      addChecklistItem: (input) => addChecklistItem(auditPlanDeps, input),
+      changeChecklistItem: (input) => changeChecklistItem(auditPlanDeps, input),
+      moveChecklistItem: (input) => moveChecklistItem(auditPlanDeps, input),
+      removeChecklistItem: (input) => removeChecklistItem(auditPlanDeps, input),
+      getChecklistForm: (input) => getChecklistForm(auditPlanDeps, input),
+      downloadChecklist: (input) => downloadChecklist(auditPlanDeps, input),
+    },
     annualAuditPlans: {
       claimIdempotencyKey: auditUseCases.claimIdempotencyKey,
       listAnnualAuditPlans: (input) => listAnnualAuditPlans(annualPlanDeps, input),
@@ -307,6 +325,7 @@ export function inMemoryDeps(
     | 'accessPolicy'
     | 'audits'
     | 'auditPlan'
+    | 'checklist'
     | 'annualAuditPlans'
     | 'reminders'
     | 'team'

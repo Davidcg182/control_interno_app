@@ -7,6 +7,7 @@ import {
   composeAnnualAuditPlans,
   composeAuditPlan,
   composeAudits,
+  composeChecklist,
   composeCorpusAdministration,
   composeCorpusOutbound,
   composeEntityAdministration,
@@ -83,6 +84,7 @@ const app = buildApp({
   documents: composeEntityDocuments(db, platform, outbound),
   regulations: { ...corpus, ...regulationRequests },
   audits,
+  checklist: composeChecklist(db, platform, auditRegulations, auditFormsOf(formTemplates)),
   auditPlan: composeAuditPlan(
     db,
     platform,

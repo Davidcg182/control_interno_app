@@ -8,7 +8,7 @@ import type {
   AuditPlanDocuments,
   AuditRepository,
 } from './ports.ts';
-import { recordPlanEvent } from './record-plan-event.ts';
+import { recordAuditEvent } from './record-audit-event.ts';
 
 // The bytes that were kept, also of an annulled version, for whoever sees the audit.
 export async function downloadPlanDocument(
@@ -29,7 +29,7 @@ export async function downloadPlanDocument(
   const document = version?.documents.find((d) => d.id === documentId);
   if (!version || !document) return err('not_found');
   const bytes = await deps.planDocuments.get(document);
-  await recordPlanEvent(
+  await recordAuditEvent(
     deps,
     {
       id: newId(),

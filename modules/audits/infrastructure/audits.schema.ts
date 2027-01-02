@@ -17,7 +17,8 @@ import {
 } from 'drizzle-orm/pg-core';
 import { auditTypes } from '../domain/audit.ts';
 import { auditParticipantRoles } from '../domain/audit-participant.ts';
-import type { AuditPlanContent } from '../domain/audit-plan.ts';
+import type { AuditPlanContent, PlanCriterion } from '../domain/audit-plan.ts';
+import { pdcaPhases } from '../domain/checklist.ts';
 import { planSigners } from '../domain/drawn-signature.ts';
 import { type PlanSuggestion, proposalDecisions } from '../domain/plan-suggestions.ts';
 
@@ -26,6 +27,7 @@ import { type PlanSuggestion, proposalDecisions } from '../domain/plan-suggestio
 
 export const auditType = pgEnum('audit_type', auditTypes);
 export const auditParticipantRole = pgEnum('audit_participant_role', auditParticipantRoles);
+export const pdcaPhase = pgEnum('pdca_phase', pdcaPhases);
 export const auditSuggestionDecision = pgEnum('audit_suggestion_decision', proposalDecisions);
 
 export const auditPlanSigner = pgEnum('audit_plan_signer', planSigners);
@@ -107,6 +109,39 @@ export const auditPlans = entityScopedTable(
     unique('audit_plans_version_unique').on(t.entityId, t.auditId, t.version),
     foreignKey({
       name: 'audit_plans_audit_fk',
+      columns: [t.auditId, t.entityId],
+      foreignColumns: [audits.id, audits.entityId],
+    }),
+  ],
+);
+
+// The questions of the checklist, one row each, so two people write different ones at once. A
+// removed one keeps its row, for the retry that completes the activity log.
+export const checklistItems = entityScopedTable(
+  'checklist_items',
+  {
+    id: uuid('id').primaryKey(),
+    auditId: uuid('audit_id').notNull(),
+    phase: pdcaPhase('phase').notNull(),
+    position: integer('position').notNull(),
+    question: text('question').notNull(),
+    criterion: jsonb('criterion').$type<PlanCriterion>(),
+    revision: integer('revision').notNull(),
+    createdBy: uuid('created_by').notNull(),
+    updatedBy: uuid('updated_by').notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    lastChangeId: uuid('last_change_id').notNull(),
+    removedBy: uuid('removed_by'),
+    removedAt: timestamp('removed_at', { withTimezone: true }),
+  },
+  (t) => [
+    unique('checklist_items_id_entity_unique').on(t.id, t.entityId),
+    index('checklist_items_audit_idx')
+      .on(t.entityId, t.auditId)
+      .where(sql`${t.removedAt} is null`),
+    check('checklist_items_question_length', sql`char_length(${t.question}) between 1 and 1000`),
+    foreignKey({
+      name: 'checklist_items_audit_fk',
       columns: [t.auditId, t.entityId],
       foreignColumns: [audits.id, audits.entityId],
     }),

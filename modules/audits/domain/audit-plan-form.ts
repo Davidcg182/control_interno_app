@@ -1,15 +1,5 @@
+import { type AuditFormField, texts } from './audit-form-field.ts';
 import type { PlanSigner } from './drawn-signature.ts';
-
-export type AuditFormFieldKind = 'text' | 'condition' | 'list' | 'photos';
-
-export interface AuditFormField {
-  readonly name: string;
-  readonly kind: AuditFormFieldKind;
-  readonly fields?: readonly AuditFormField[];
-}
-
-const texts = (...names: string[]): AuditFormField[] =>
-  names.map((name) => ({ name, kind: 'text' }));
 
 // Every tag an entity may put in its FO-EM-03. The approval and the signatures are here before the
 // app fills them, so approving a plan will not force anyone to upload the form again.

@@ -18,6 +18,10 @@ import {
   auditRegulationRoutes,
 } from './modules/audits/audit-regulation-routes.ts';
 import {
+  auditChecklistRoutes,
+  type AuditChecklistRouteUseCases,
+} from './modules/audits/audit-checklist-routes.ts';
+import {
   type AuditPlanApprovalRouteUseCases,
   auditPlanApprovalRoutes,
 } from './modules/audits/audit-plan-approval-routes.ts';
@@ -68,6 +72,7 @@ export interface AppDeps {
   auditPlan: AuditPlanRouteUseCases &
     AuditPlanSuggestionRouteUseCases &
     AuditPlanApprovalRouteUseCases;
+  checklist: AuditChecklistRouteUseCases;
   annualAuditPlans: AnnualAuditPlanRouteUseCases;
   audits: AuditRouteUseCases & AuditRegulationRouteUseCases & ParticipantRouteUseCases;
   reminders: ReminderRouteUseCases;
@@ -146,6 +151,7 @@ export function buildApp(deps: AppDeps) {
   app.register(auditPlanRoutes, { auditPlan: deps.auditPlan });
   app.register(auditPlanSuggestionRoutes, { auditPlan: deps.auditPlan });
   app.register(auditPlanApprovalRoutes, { auditPlan: deps.auditPlan });
+  app.register(auditChecklistRoutes, { checklist: deps.checklist });
   app.register(annualAuditPlanRoutes, { annualAuditPlans: deps.annualAuditPlans });
   app.register(participantRoutes, { audits: deps.audits });
   app.register(reminderRoutes, { reminders: deps.reminders });

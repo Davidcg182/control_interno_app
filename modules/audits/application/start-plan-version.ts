@@ -3,7 +3,7 @@ import { type NewVersionRefusal, startNewVersion } from '../domain/plan-approval
 import type { AuditActor } from './actor.ts';
 import { findAuditToPlan } from './audit-access.ts';
 import type { AuditAccessPolicy, AuditActivityLog, AuditRepository } from './ports.ts';
-import { recordPlanEvent } from './record-plan-event.ts';
+import { recordAuditEvent } from './record-audit-event.ts';
 
 // An approved plan never changes: a new version starts as a copy of it, and the approved one is
 // annulled, with its reason and its documents. The later steps wait for the new approval.
@@ -37,7 +37,7 @@ export async function startPlanVersion(
     if (!started.ok) return started;
     previousPlanId = started.value.previousPlanId;
   }
-  await recordPlanEvent(
+  await recordAuditEvent(
     deps,
     {
       id: planId,

@@ -10,6 +10,7 @@ export const auditsCatalog = {
     'audits:audit:update',
     'audits:audit:update_all',
     'audits:audit:read_all',
+    'audits:checklist:update',
     'audits:participant:assign',
     'audits:participant:assign_all',
     'audits:annual_plan:read',
@@ -118,18 +119,26 @@ export const auditPlanLimits = {
 } as const;
 
 // jsonb keeps neither the null character nor half of a surrogate pair: they would end in a 500.
+const canBeKept = [
+  (text: string) => !text.includes('\u0000') && text.isWellFormed(),
+  { error: 'has a character that cannot be kept' },
+] as const;
 const planText = (max: number) =>
   z
     .string()
     .max(max)
-    .refine((text) => !text.includes('\u0000') && text.isWellFormed(), {
-      error: 'has a character that cannot be kept',
-    });
+    .refine(...canBeKept);
 const shortText = planText(auditPlanLimits.short);
 const longText = planText(auditPlanLimits.long);
 const notFilled = z.literal('');
 const day = z.union([notFilled, z.iso.date()]);
 const time = z.union([notFilled, z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)]);
+
+const planCriterionSchema = z.object({
+  // null: a criterion that is not in any norm.
+  regulationCode: regulationCode.nullable(),
+  text: planText(auditPlanLimits.criterion),
+});
 
 // What people write in the plan. Every field is always there; '' is one nobody filled.
 export const auditPlanContentSchema = z.object({
@@ -144,15 +153,7 @@ export const auditPlanContentSchema = z.object({
   scope: longText,
   resources: longText,
   risksAndOpportunities: longText,
-  // null: a criterion that is not in any norm.
-  criteria: z
-    .array(
-      z.object({
-        regulationCode: regulationCode.nullable(),
-        text: planText(auditPlanLimits.criterion),
-      }),
-    )
-    .max(auditPlanLimits.criteria),
+  criteria: z.array(planCriterionSchema).max(auditPlanLimits.criteria),
   otherReferenceDocuments: longText,
   methodology: longText,
   openingDate: day,
@@ -371,8 +372,53 @@ export const auditPlanFormSchema = z.object({
   signers: z.array(planSignerSchema),
 });
 
-export const auditPlanOutputSchema = z.enum(['docx', 'pdf']);
-export const downloadAuditPlanRequestSchema = z.object({ output: auditPlanOutputSchema });
+export const auditFormOutputSchema = z.enum(['docx', 'pdf']);
+export const downloadAuditFormRequestSchema = z.object({ output: auditFormOutputSchema });
+
+export const checklistLimits = { question: 1000, items: 200 } as const;
+
+// PHVA: planear, hacer, verificar, actuar.
+export const checklistPhaseSchema = z.enum(['plan', 'do', 'check', 'act']);
+
+const checklistItemContent = {
+  phase: checklistPhaseSchema,
+  question: z
+    .string()
+    .trim()
+    .min(1)
+    .max(checklistLimits.question)
+    .refine(...canBeKept),
+  // Copied from the criteria of the plan, both parts of it; null is a question on none of them.
+  criterion: planCriterionSchema.nullable(),
+};
+
+export const addChecklistItemRequestSchema = z.object(checklistItemContent);
+// The revision is the one read before writing: if the question changed since, nothing is saved.
+export const changeChecklistItemRequestSchema = z.object({ ...checklistItemContent, revision });
+// The question of the same phase it goes after; null puts it first.
+export const moveChecklistItemRequestSchema = z.object({ afterItemId: z.uuid().nullable() });
+
+// The checklist (FO-EM-04) as it is now: every change answers it whole.
+export const checklistSchema = z.object({
+  // locked: the plan is not approved. With questions in it, the checklist is paused.
+  status: auditStepStatusSchema,
+  canEdit: z.boolean(),
+  // The ones a question can take: none until the plan is approved.
+  criteria: z.array(planCriterionSchema),
+  // By phase and in the order of each.
+  items: z.array(
+    z.object({
+      ...checklistItemContent,
+      id: z.uuid(),
+      revision,
+      // false: the approved plan no longer has it. null: no criterion, or no approved plan.
+      criterionInPlan: z.boolean().nullable(),
+      lastChange: z.object(signed),
+    }),
+  ),
+});
+
+export const checklistFormSchema = auditPlanFormSchema.omit({ signers: true });
 
 export type AuditPlanContentDto = z.infer<typeof auditPlanContentSchema>;
 export type PlanSignerDto = z.infer<typeof planSignerSchema>;
@@ -385,7 +431,14 @@ export type PlanSuggestionDto = z.infer<typeof planSuggestionSchema>;
 export type PlanSuggestionsDto = z.infer<typeof planSuggestionsSchema>;
 export type SaveAuditPlanRequestDto = z.input<typeof saveAuditPlanRequestSchema>;
 export type AuditPlanFormDto = z.infer<typeof auditPlanFormSchema>;
-export type AuditPlanOutputDto = z.infer<typeof auditPlanOutputSchema>;
+export type AuditFormOutputDto = z.infer<typeof auditFormOutputSchema>;
+export type PlanCriterionDto = z.infer<typeof planCriterionSchema>;
+export type ChecklistPhaseDto = z.infer<typeof checklistPhaseSchema>;
+export type ChecklistDto = z.infer<typeof checklistSchema>;
+export type ChecklistItemDto = ChecklistDto['items'][number];
+export type ChecklistItemContentDto = z.infer<typeof addChecklistItemRequestSchema>;
+export type ChangeChecklistItemRequestDto = z.infer<typeof changeChecklistItemRequestSchema>;
+export type ChecklistFormDto = z.infer<typeof checklistFormSchema>;
 export type ChangeAuditRegulationsRequestDto = z.infer<typeof changeAuditRegulationsRequestSchema>;
 export type AuditRegulationsDto = z.infer<typeof auditRegulationsSchema>;
 export type LeadCandidatesDto = z.infer<typeof leadCandidatesSchema>;

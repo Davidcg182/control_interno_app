@@ -115,6 +115,7 @@ export function FormVersionForm({ template }: { template?: { code: string; title
       {inspection.isError && <FormTemplateProblem error={inspection.error} />}
       {inspected && (
         <InspectedDesign
+          code={comparedCode}
           inspected={inspected}
           optional={sections}
           onOptionalChange={(paths) => {
@@ -141,10 +142,12 @@ export function FormVersionForm({ template }: { template?: { code: string; title
 }
 
 function InspectedDesign({
+  code,
   inspected: { fields, comparison, knownFields },
   optional,
   onOptionalChange,
 }: {
+  code: string;
   inspected: InspectedFormDesignDto;
   optional: readonly string[];
   onOptionalChange: (paths: string[]) => void;
@@ -162,7 +165,7 @@ function InspectedDesign({
       </p>
       <FieldTree label="Campos del formato" fields={fields} optional={optional} onToggle={toggle} />
       {comparison && <Changes comparison={comparison} />}
-      {knownFields && <KnownFieldsNotice known={knownFields} />}
+      {knownFields && <KnownFieldsNotice code={code} known={knownFields} />}
     </div>
   );
 }

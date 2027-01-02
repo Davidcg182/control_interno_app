@@ -94,6 +94,7 @@ describe('inviteMember', () => {
     const clerk = await team.plantCustomMember(entityId, 'clerk', [
       'audits:access',
       'audits:audit:read',
+      'audits:checklist:update',
       'platform:user:invite',
     ]);
 

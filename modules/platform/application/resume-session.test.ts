@@ -39,6 +39,7 @@ describe('resumeSession', () => {
         'audits:access',
         'audits:audit:read',
         'audits:audit:update',
+        'audits:checklist:update',
         'audits:participant:assign',
       ],
       modules: ['audits'],

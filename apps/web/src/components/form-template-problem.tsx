@@ -7,7 +7,7 @@ import {
 import { z } from 'zod';
 import { ApiProblem } from '@/api/client';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { planFieldName } from '@/lib/plan-field-names';
+import { formFieldName } from '@/lib/form-field-names';
 
 const messages: Record<string, string> = {
   validation_failed: 'Revisa los datos: el código, el título, la versión y la fecha.',
@@ -94,7 +94,7 @@ type KnownFieldsDto = NonNullable<InspectedFormDesignDto['knownFields']>;
 export const hasUnusableTags = (known: KnownFieldsDto | null | undefined): boolean =>
   !!known && known.unknown.length + known.mismatched.length > 0;
 
-export function KnownFieldsNotice({ known }: { known: KnownFieldsDto }) {
+export function KnownFieldsNotice({ code, known }: { code: string; known: KnownFieldsDto }) {
   const { unknown, mismatched, missing } = known;
   return (
     <>
@@ -115,7 +115,9 @@ export function KnownFieldsNotice({ known }: { known: KnownFieldsDto }) {
         </Alert>
       )}
       {missing.length > 0 && (
-        <p>Este formato no incluye: {missing.map(planFieldName).join(', ')}.</p>
+        <p>
+          Este formato no incluye: {missing.map((path) => formFieldName(code, path)).join(', ')}.
+        </p>
       )}
     </>
   );

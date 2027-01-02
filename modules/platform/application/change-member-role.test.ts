@@ -26,7 +26,11 @@ describe('changeMemberRole', () => {
 
     expect(roleOf(ana.userId)).toBe(team.roleIdOf(entityId, 'Auxiliar'));
     const actor = await resolveActor(team.deps, { issuer: testIssuer, subject: 'ana' });
-    expect(actor.ok && actor.value.capabilities).toEqual(['audits:access', 'audits:audit:read']);
+    expect(actor.ok && actor.value.capabilities).toEqual([
+      'audits:access',
+      'audits:audit:read',
+      'audits:checklist:update',
+    ]);
     expect(team.platform.store.activityEntries).toMatchObject([
       {
         recordedBy: head.userId,

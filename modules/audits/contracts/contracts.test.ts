@@ -10,6 +10,7 @@ import {
 import { auditTypes } from '../domain/audit.ts';
 import { auditSteps, stepsOf } from '../domain/audit-steps.ts';
 import { maxRegulationsPerAudit } from '../domain/audit-regulations.ts';
+import * as checklist from '../domain/checklist.ts';
 import { annualPlanStatuses } from '../application/list-annual-audit-plans.ts';
 import { maxPdfBytes } from '../application/pdf-file.ts';
 import { planSigners, signatureCanvas } from '../domain/drawn-signature.ts';
@@ -29,7 +30,10 @@ import {
   auditsCatalog,
   auditStepSchema,
   auditStepStatusSchema,
+  addChecklistItemRequestSchema,
   changeAuditRegulationsRequestSchema,
+  checklistLimits,
+  checklistPhaseSchema,
   createAuditRequestSchema,
   firstAnnualPlanYear,
   leadCandidatesSchema,
@@ -151,6 +155,17 @@ describe('audits contracts', () => {
 
     expect(plan.shape.status.options).toEqual([...planAttentionStatuses]);
     expect(plan.shape.start.unwrap().shape.alert.options).toEqual([...startAlerts]);
+  });
+
+  it('takes the questions of a checklist the domain takes', () => {
+    const accepts = (question: string) =>
+      addChecklistItemRequestSchema.safeParse({ phase: 'act', question, criterion: null }).success;
+
+    expect(checklistPhaseSchema.options).toEqual([...checklist.pdcaPhases]);
+    expect(checklistLimits).toEqual(checklist.checklistLimits);
+    expect(accepts(` ${'x'.repeat(checklistLimits.question)} `)).toBe(true);
+    expect(accepts('x'.repeat(checklistLimits.question + 1))).toBe(false);
+    expect(accepts(' \n ')).toBe(false);
   });
 
   describe('the content of a plan', () => {

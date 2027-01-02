@@ -29,6 +29,12 @@ export const canEditPlan = (
   granted: { editAny: boolean },
 ): boolean => granted.editAny || role === 'lead_auditor';
 
+// Everybody who takes part writes the checklist, the assistant too, and who edits every audit.
+export const canEditChecklist = (
+  role: AuditParticipantRole | null,
+  granted: { editAny: boolean },
+): boolean => granted.editAny || role !== null;
+
 // Only the lead shares their audit; who may manage every audit needs no part in it.
 export const canManageParticipants = (
   role: AuditParticipantRole | null,

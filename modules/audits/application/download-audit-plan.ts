@@ -1,11 +1,11 @@
-import { newId } from '@app/kernel/id';
-import { err, ok, type Result } from '@app/kernel/result';
+import { err, type Result } from '@app/kernel/result';
 import { auditPlanForm } from '../domain/audit-plan-form.ts';
 import { emptyAuditPlan, isPlanApproved } from '../domain/audit-plan.ts';
 import type { AuditActor } from './actor.ts';
 import { findVisibleAudit } from './audit-access.ts';
 import { type AuditFormRequestDeps, formRequestOf } from './audit-form-request.ts';
 import { auditPlanValues } from './audit-plan-document.ts';
+import { deliverAuditForm } from './deliver-audit-form.ts';
 import type {
   AuditAccessPolicy,
   AuditActivityLog,
@@ -24,8 +24,8 @@ export interface DownloadAuditPlanInput {
 }
 
 // Whoever sees the audit may download its plan: it shows nothing they do not see on the screen.
-// An approved one is delivered as it was kept (downloadPlanDocument), and without norms there is none. Pinning the version and leaving the trace come before
-// delivering: if either fails, so does this.
+// An approved one is delivered as it was kept (downloadPlanDocument), and without norms there is
+// none.
 export async function downloadAuditPlan(
   deps: AuditFormRequestDeps & {
     policy: AuditAccessPolicy;
@@ -60,23 +60,13 @@ export async function downloadAuditPlan(
     available: await deps.regulations.listAvailable({ asOf: deps.today() }),
     content: (await deps.audits.findPlan(entityId, auditId))?.content ?? emptyAuditPlan,
   });
-  const rendered = await deps.forms.render({ ...request, values, output });
-  if (!rendered.ok) return rendered;
-
-  const { bytes, form } = rendered.value;
-  const versionId = form.source === 'official' ? form.versionId : null;
-  if (versionId !== null && versionId !== request.pinnedVersionId) {
-    await deps.audits.pinFormVersion(entityId, auditId, request.code, versionId);
-  }
-  await deps.activityLog.record({
-    id: newId(),
-    entityId,
-    recordedBy: actor.userId,
-    origin: 'user',
+  return deliverAuditForm(deps, {
+    actor,
+    auditId,
+    request,
+    values,
+    output,
     action: 'audits:audit:plan_downloaded',
-    subject: { type: 'audit', id: auditId },
-    ...(versionId === null ? {} : { details: { formVersionId: versionId } }),
-    ...(correlationId === undefined ? {} : { correlationId }),
+    correlationId,
   });
-  return ok(bytes);
 }

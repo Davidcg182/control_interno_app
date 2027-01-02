@@ -6,7 +6,7 @@ import {
   type SaveAuditPlanRequestDto,
 } from '@app/audits/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useBlocker } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import { type ReactNode, type SubmitEvent, useId, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { z } from 'zod';
@@ -31,8 +31,9 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FormField } from '@/components/form-field';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { UnsavedChangesGuard } from '@/components/unsaved-changes-guard';
 import { planControlId } from '@/lib/plan-controls';
-import { planFieldName } from '@/lib/plan-field-names';
+import { planFieldName } from '@/lib/form-field-names';
 import { fitsInPlan, withSuggestion } from '@/lib/plan-suggestions';
 
 type TextField = Exclude<keyof AuditPlanContentDto, 'criteria' | 'agenda'>;
@@ -139,11 +140,6 @@ export function AuditPlanForm({
         });
       }
     },
-  });
-  const blocker = useBlocker({
-    shouldBlockFn: () => unsaved,
-    enableBeforeUnload: () => unsaved,
-    withResolver: true,
   });
 
   const change = (changes: Partial<AuditPlanContentDto>) => {
@@ -371,15 +367,7 @@ export function AuditPlanForm({
           setDiscarding(false);
         }}
       />
-      <ConfirmDialog
-        open={blocker.status === 'blocked'}
-        title="Tienes cambios sin guardar"
-        warning="Si sales ahora, se pierde lo que escribiste."
-        confirmLabel="Salir sin guardar"
-        cancelLabel="Seguir escribiendo"
-        onConfirm={() => blocker.proceed?.()}
-        onCancel={() => blocker.reset?.()}
-      />
+      <UnsavedChangesGuard unsaved={unsaved} />
     </>
   );
 }

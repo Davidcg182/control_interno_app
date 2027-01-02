@@ -351,6 +351,7 @@ describe('managing members', () => {
     expect(actorSchema.parse(me.json()).capabilities).toEqual([
       'audits:access',
       'audits:audit:read',
+      'audits:checklist:update',
     ]);
   });
 

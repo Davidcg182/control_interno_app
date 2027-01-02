@@ -101,6 +101,12 @@ export const server = setupServer(
     HttpResponse.json({ selected: [], available: [], canEdit: false, planApproved: false }),
   ),
   http.get('/api/audits/:auditId/plan', () => HttpResponse.json(unwrittenPlan)),
+  http.get('/api/audits/:auditId/checklist', () =>
+    HttpResponse.json({ status: 'locked', canEdit: false, criteria: [], items: [] }),
+  ),
+  http.get('/api/audits/:auditId/checklist/form', () =>
+    HttpResponse.json({ source: 'official', formVersion: '02' }),
+  ),
   http.get('/api/audits/:auditId/plan/suggestions', () =>
     HttpResponse.json({ suggestions: [], uncoveredCodes: [], discarded: 0 }),
   ),

@@ -83,6 +83,10 @@ export const putJson = <T>(path: string, schema: z.ZodType<T>, options?: Request
 export const patchJson = <T>(path: string, schema: z.ZodType<T>, options?: RequestOptions) =>
   request('PATCH', path, schema, options);
 
+// For what answers how things are after removing.
+export const deleteJson = <T>(path: string, schema: z.ZodType<T>) =>
+  request('DELETE', path, schema);
+
 // The answer is a file; a refusal is still an ApiProblem.
 const requestFile = async (method: 'GET' | 'POST', path: string, options: RequestOptions) =>
   (await send(method, path, options)).response.blob();
@@ -92,4 +96,4 @@ export const getFile = (path: string) => requestFile('GET', path, {});
 export const postForFile = (path: string, options: RequestOptions) =>
   requestFile('POST', path, options);
 
-export const deleteResource = (path: string) => request('DELETE', path, z.undefined());
+export const deleteResource = (path: string) => deleteJson(path, z.undefined());

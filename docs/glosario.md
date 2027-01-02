@@ -21,7 +21,7 @@ Los valores de enumeraciones van en `snake_case`; los tipos y clases en `PascalC
 | Capacidades de un rol | `role_capabilities` | Tabla: rol + capacidad como texto validado contra el catálogo |
 | Estado del usuario | `UserStatus`: `invited`, `active`, `disabled` | Solo `active` resuelve su identidad. `invited` es la invitación |
 | Jefe de Control | `headOfControl` (rol sembrado «Jefe de Control») | En las reglas es quien tiene `platform:role:assign`; nunca se compara el nombre. Mínimo 1 activo, máximo 2 |
-| Auxiliar | rol sembrado «Auxiliar» | Lee las auditorías en las que participa |
+| Auxiliar | rol sembrado «Auxiliar» | Lee las auditorías en las que participa y edita su lista de verificación |
 | Correo | `EmailAddress` | `trim` y minúsculas, ≤ 254; único en toda la plataforma |
 | Equipo | `TeamMember`, `TeamRepository` | Usuarios de la entidad (invitados incluidos) con su rol; el puerto cambia el equipo bajo un bloqueo por entidad |
 | Capacidades de la plataforma | `platform:access`, `platform:user:read`, `platform:user:invite`, `platform:user:disable`, `platform:role:assign`, `platform:form_template:read`, `platform:form_template:register`, `platform:form_template:annul` | Catálogo `platformCatalog` |
@@ -160,7 +160,7 @@ Identificadores técnicos de `packages/database`. Por qué y cómo se usan: `pac
 | Tipo de auditoría | `AuditType`: `internal_control`, `quality`, `occupational_health_safety` (enum `audit_type`) | MVP: solo `internal_control` (Control Interno de Gestión) |
 | Expediente | `Dossier` | Datos, documentos y evidencias de una auditoría |
 | Participación en la auditoría | `AuditParticipant` (tabla `audit_participants`) | Usuario + auditoría + papel; una auditoría tiene un solo líder |
-| Auditor líder / acompañante / auxiliar | `role`: `lead_auditor`, `auditor`, `assistant` (enum `audit_participant_role`) | Papel dentro de la auditoría, no rol de plataforma. `assistant` solo lee |
+| Auditor líder / acompañante / auxiliar | `role`: `lead_auditor`, `auditor`, `assistant` (enum `audit_participant_role`) | Papel dentro de la auditoría, no rol de plataforma. `assistant` lee la auditoría y edita solo su lista de verificación |
 | Compartir una auditoría | `listAuditParticipants`, `addAuditParticipant`, `removeAuditParticipant`; eventos `audits:participant:added` y `removed` | Solo el líder, o quien tiene `audits:participant:assign_all` |
 | Capacidades de participación | `audits:participant:assign`, `audits:participant:assign_all`, `audits:audit:read_all` | `manage` está prohibido como segmento (comodín de CASL) |
 | Equipo visto desde Auditorías | `AuditTeamDirectory` | Puerto consumidor: usuarios activos con nombre y si pueden editar |
@@ -231,7 +231,18 @@ Identificadores técnicos de `packages/database`. Por qué y cómo se usan: `pac
 | Campos del FO-EM-03: agenda | `agenda` (lista): `activity`, `auditee`, `auditor`, `date`, `startTime`, `endTime`, `place` | Una fila por actividad |
 | Campos del FO-EM-03: aprobación | `approvedMark`, `rejectedMark`, `deliveryDay`, `deliveryMonth`, `deliveryYear`, `leadAuditorSignature`, `processOwnerSignature` | Casillas, fecha de entrega y firmas (`photos`) |
 | Objetivo / alcance / criterio | `objective`, `scope`, `AuditCriterion` |  |
-| Lista de verificación (FO-EM-04) | `Checklist`, `ChecklistItem` |  |
+| Lista de verificación (FO-EM-04) | `Checklist`, `ChecklistItem` (tabla `checklist_items`) | Una fila por pregunta, con su propia `revision`: dos personas editan preguntas distintas sin estorbarse. Quitarla conserva la fila (`removed_at`) |
+| Contenido de una pregunta | `ChecklistItemContent`: `phase`, `question`, `criterion` | El criterio es una copia del que trae el plan (`PlanCriterion`), o `null` si no tiene |
+| Criterio vigente en el plan | `isInPlan`, `criterionInPlan` | `false`: el plan aprobado ya no lo trae («criterio retirado del plan»). `null`: sin criterio, o lista en pausa |
+| Lista en pausa | `checklist_locked` | El plan no está aprobado: se lee, pero no cambia ni se descarga |
+| Editar la lista de verificación | `audits:checklist:update`, `canEditChecklist` | Capacidad de Jefe, Auditor y Auxiliar; además hay que participar, con cualquier papel, o tener `audits:audit:update_all` |
+| Ver / cambiar la lista | `getChecklist`, `addChecklistItem`, `changeChecklistItem`, `moveChecklistItem`, `removeChecklistItem` | Casos de uso. Mover solo cambia el orden dentro de la fase |
+| Repositorio de la lista | `ChecklistRepository` (`list`, `add`, `update`, `move`, `remove`) | Puerto; adaptador Drizzle. Los cambios esperan la misma fila de la auditoría que el plan |
+| Descargar la lista | `downloadChecklist`, `getChecklistForm` | Casos de uso; participante + `audits:audit:read` |
+| Lista en la bitácora | `audits:checklist_item:added`, `audits:checklist_item:updated`, `audits:checklist_item:removed`, `audits:checklist:downloaded` | Sujeto `audit` + id; `details.itemId`, o `details.formVersionId` si el formato es oficial. Sin textos; mover no se registra |
+| Errores de la lista | `checklist_locked`, `checklist_item_changed`, `criterion_not_in_plan`, `too_many_checklist_items` | 409 |
+| Campos del FO-EM-04: encabezado | `auditType`, `auditNumber`, `date`, `auditedArea`, `auditedProcess`, `processOwner`, `criteria`, `leadAuditor`, `companionAuditors` | Salen del plan aprobado. `date` queda vacía hasta que la lista se finaliza |
+| Campos del FO-EM-04: fases | `planItems`, `doItems`, `checkItems`, `actItems` (listas): `startsPhase`, `question`, `finding`, `observationMark`, `nonconformityMark` | Una fila del formato por elemento. `startsPhase` (condición) solo en la primera fila de la fase |
 | Ciclo PHVA | `PdcaPhase`: `plan`, `do`, `check`, `act` |  |
 | Evidencia | `Evidence` | Con origen, página o región, quién la cargó y *hash* |
 | Fragmento recuperable (RAG) | `Chunk` |  |
@@ -408,6 +419,8 @@ Identificadores técnicos de `apps/web`. Cómo se usan: `apps/web/README.md`.
 | Aprobación del plan | `AuditPlanApproval` | En la pantalla del plan: aprobar, firmas pendientes, documento firmado y versiones |
 | Recuadro para firmar | `SignaturePad` | Se dibuja con mouse o con el dedo; entrega puntos, no una imagen |
 | Descarga del plan | `AuditPlanDownload` | En la pantalla del plan: Word o PDF, con aviso si el formato es provisional |
+| Lista de verificación de una auditoría | ruta `/audits/$auditId/checklist`, `AuditChecklist`, `ChecklistItemForm` | Las preguntas por fase; se abre desde el paso 2. Pensada primero para celular |
+| Descarga de un formato | `FormDownload` | Word o PDF, con aviso si el formato es provisional; la usan el plan y la lista |
 | Normas de una auditoría | ruta `/audits/$auditId/regulations` | Elegir, sumar y quitar normas completas entre las vigentes |
 | Normas | ruta `/regulations` | Operador: fuentes del corpus, cargas, versiones por revisar y solicitudes. Jefe: normas vigentes, sus solicitudes y los documentos de su entidad |
 | Formatos | ruta `/form-templates` | Del Jefe: formatos vigentes, programados e historial; subir y anular versiones |

@@ -9,7 +9,7 @@ import type {
   AuditRepository,
   PlanVersionRecord,
 } from './ports.ts';
-import { recordPlanEvent } from './record-plan-event.ts';
+import { recordAuditEvent } from './record-audit-event.ts';
 
 const checkVersion = (
   version: PlanVersionRecord | undefined,
@@ -65,7 +65,7 @@ export async function addSignedPlanDocument(
     );
     if (!added.ok) return added;
   }
-  await recordPlanEvent(
+  await recordAuditEvent(
     deps,
     {
       id: documentId,
